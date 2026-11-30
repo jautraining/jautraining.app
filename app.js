@@ -4144,7 +4144,7 @@ document.addEventListener('click', e => {
   if (act === 'anf-paste'){ const t = document.getElementById('anf-paste'); const n = anfPaste(t ? t.value : ''); ANF.pasteMsg = n ? n + ' respostas preenchidas. Confira etapa por etapa e salve na revisão.' : 'Não reconheci as respostas. Copie a linha inteira da planilha, de preferência junto com a linha de títulos.'; render(); return; }
   if (act === 'ph-zoom'){ phZoom(b.dataset.src); return; }
   if (act === 'asm-toggle'){ state.asmOpen = state.asmOpen === v ? null : v; render(); return; }
-  if (act === 'asm-create'){ const a = asmAll().find(x => x.id === v); if (!a) return; const x = a.data.answers || {}; state.newPre = {name: x.nome || '', email: a.email || '', focus: x.obj || '', asm: a.id}; state.newOpen = true; render(); const f = document.getElementById('newst'); if (f) f.scrollIntoView({block: 'center', behavior: 'smooth'}); return; }
+  if (act === 'asm-create'){ const a = asmAll().find(x => x.id === v); if (!a) return; const x = a.data.answers || {}; state.newPre = {name: x.nome || '', email: a.email || '', focus: x.obj || '', asm: a.id}; state.newOpen = true; state.psec = 'alunos'; state.pview = 'list'; render(); window.scrollTo(0, 0); const f = document.getElementById('newst'); if (f) f.scrollIntoView({block: 'center', behavior: 'smooth'}); return; }
   if (act === 'ask-photos'){ const s = db.students.find(x => x.id === v); if (!s) return; s.askPhotos = new Date().toISOString(); save(); render(); toast('Pedido enviado. Aparece no app de ' + s.name.split(' ')[0] + '.'); return; }
   if (act === 'ask-photos-off'){ const s = db.students.find(x => x.id === v); if (!s) return; delete s.askPhotos; save(); render(); return; }
   if (act === 'push-on'){ pushOn(); return; }
