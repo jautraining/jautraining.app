@@ -1653,8 +1653,8 @@ body.pm .setbtn{display:flex;align-items:center;justify-content:center}
   .edmain > .week{position:sticky;top:0;z-index:8;margin-left:-16px;margin-right:-16px;padding:8px 16px;background:var(--bg);box-shadow:0 8px 16px -12px rgba(0,0,0,.35)}
   .edit-ex{scroll-margin-top:84px}
   .edit-ex .exsum{display:flex;width:100%;align-items:center;gap:12px;text-align:left;border:0;background:none;color:inherit;font:inherit;padding:4px 0;min-height:52px;cursor:pointer}
-  .edit-ex:not(.exopen) > :not(.exsum){display:none!important}
-  .edit-ex:not(.exopen){padding-top:10px;padding-bottom:10px}
+  .edit-ex[data-exc]:not(.exopen) > :not(.exsum){display:none!important}
+  .edit-ex[data-exc]:not(.exopen){padding-top:10px;padding-bottom:10px}
   .edit-ex.exopen .exsum{border-bottom:1px solid var(--line);margin-bottom:10px;padding-bottom:10px}
   .exn{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:.8rem;background:var(--grad,#C8141B);color:#fff}
   .ext{display:grid;gap:2px;min-width:0;flex:1 1 auto}
