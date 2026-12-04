@@ -2058,14 +2058,16 @@ function feedItem(st, l){
   const seen = isSeen(l), sx = logStats(l), prMap = prHistory(st).prs[l.id] || [], byLib = {};
   prMap.forEach(p => { if (beats(p, byLib[p.libId])) byLib[p.libId] = p; });
   const prs = Object.values(byLib), cmts = l.entries.filter(e => e.comment);
+  const notes = [].concat(l.effortMsg ? [['Recado do treino', l.effortMsg]] : [], l.cardioCmt ? [['Cardio', l.cardioCmt]] : [], cmts.map(e => [e.items.map(i => lib(i).name).join(' + '), e.comment]));
+  const more = (n, one, many) => n > 0 ? `<span class="fmore">+${n} ${n === 1 ? one : many}</span>` : '';
   return `<article class="fitem ${seen ? '' : 'unread'}">
     <div class="fhead"><span class="fav" aria-hidden="true">${esc(st.name.trim().charAt(0).toUpperCase())}</span>
       <div class="fwho"><b>${esc(st.name)}</b><span>${esc(whenTxt(l.date))}${l.protocol ? ' · ' + esc(l.protocol) : ''}${l.sample ? ' · exemplo' : ''}</span></div>
       ${seen ? '' : '<span class="fdot" title="Não lido"></span>'}</div>
-    <p class="ftitle"><b>${esc(l.title || 'Treino')}</b>${l.dur ? ' · ' + durTxt(l.dur) : ''}${l.effort ? ' · esforço ' + effTxt(l.effort).toLowerCase() : ''}${l.cardioOnly ? ' · cardio' : ` · ${sx.sets} ${sx.sets === 1 ? 'série' : 'séries'}${sx.vol ? ' · ' + sx.vol.toLocaleString('pt-BR') + ' kg' : ''}`}</p>
-    ${prs.length ? `<div class="fprs">${prs.map(p => `<span class="mpill gold">${ICON_TROPHY}${esc(lib(p.libId).name)}: ${esc(markTxt(p))}</span>`).join('')}</div>` : ''}
-    ${l.effortMsg ? `<div class="cmt"><b>Recado do treino</b>${esc(l.effortMsg)}</div>` : ''}${l.cardioCmt ? `<div class="cmt"><b>Cardio</b>${esc(l.cardioCmt)}</div>` : ''}${cmts.map(e => `<div class="cmt"><b>${esc(e.items.map(i => lib(i).name).join(' + '))}</b>${esc(e.comment)}</div>`).join('')}
-    <div class="row"><button type="button" class="btn sm quiet" data-act="feed-open" data-v="${st.id}" data-log="${l.id}">Ver treino completo</button><button type="button" class="linkbtn" data-act="feed-seen" data-v="${l.id}">${seen ? 'Marcar como não lido' : 'Marcar como lido'}</button></div>
+    <p class="ftitle"><b>${esc(l.title || 'Treino')}</b>${l.dur ? ' · ' + durTxt(l.dur) : ''}${l.effort ? ' · esforço ' + effTxt(l.effort).toLowerCase() : ''}${l.cardioOnly ? ' · cardio' : ` · ${sx.sets} ${sx.sets === 1 ? 'série' : 'séries'}${sx.vol ? ' · ' + sx.vol.toLocaleString('pt-BR') + ' kg' : ''}`}${l.auto ? ' · finalizado automaticamente' : ''}</p>
+    <div class="fprs">${prs.length ? `<span class="mpill gold" title="${esc(prs.map(p => lib(p.libId).name + ': ' + markTxt(p)).join(' · '))}">${ICON_TROPHY}<span class="fpt">${esc(lib(prs[0].libId).name)}: ${esc(markTxt(prs[0]))}</span></span>${more(prs.length - 1, 'recorde', 'recordes')}` : '<span class="fnone">Sem recorde neste treino</span>'}</div>
+    <div class="fnote">${notes.length ? `<div class="cmt"><b>${esc(notes[0][0])}</b><span class="fclamp">${esc(notes[0][1])}</span></div>${more(notes.length - 1, 'observação', 'observações')}` : '<span class="fnone">Sem observações</span>'}</div>
+    <div class="row factions"><button type="button" class="btn sm quiet" data-act="feed-open" data-v="${st.id}" data-log="${l.id}">Ver treino completo</button><button type="button" class="linkbtn" data-act="feed-seen" data-v="${l.id}">${seen ? 'Marcar como não lido' : 'Marcar como lido'}</button></div>
   </article>`;
 }
 
