@@ -2054,6 +2054,7 @@ function feedView(){
     ${items.length > shown.length ? '<button class="btn block quiet" type="button" data-act="feed-more">Ver mais</button>' : ''}
   </main>`;
 }
+const ICON_NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
 function feedItem(st, l){
   const seen = isSeen(l), sx = logStats(l), prMap = prHistory(st).prs[l.id] || [], byLib = {};
   prMap.forEach(p => { if (beats(p, byLib[p.libId])) byLib[p.libId] = p; });
@@ -2063,7 +2064,7 @@ function feedItem(st, l){
   return `<article class="fitem ${seen ? '' : 'unread'}">
     <div class="fhead"><span class="fav" aria-hidden="true">${esc(st.name.trim().charAt(0).toUpperCase())}</span>
       <div class="fwho"><b>${esc(st.name)}</b><span>${esc(whenTxt(l.date))}${l.protocol ? ' · ' + esc(l.protocol) : ''}${l.sample ? ' · exemplo' : ''}</span></div>
-      ${seen ? '' : '<span class="fdot" title="Não lido"></span>'}</div>
+      ${notes.length ? `<span class="fcnt" title="Anotações do aluno neste treino">${ICON_NOTE}${notes.length}<span class="fcntl"> ${notes.length === 1 ? 'anotação' : 'anotações'}</span></span>` : ''}${seen ? '' : '<span class="fdot" title="Não lido"></span>'}</div>
     <p class="ftitle"><b>${esc(l.title || 'Treino')}</b>${l.dur ? ' · ' + durTxt(l.dur) : ''}${l.effort ? ' · esforço ' + effTxt(l.effort).toLowerCase() : ''}${l.cardioOnly ? ' · cardio' : ` · ${sx.sets} ${sx.sets === 1 ? 'série' : 'séries'}${sx.vol ? ' · ' + sx.vol.toLocaleString('pt-BR') + ' kg' : ''}`}${l.auto ? ' · finalizado automaticamente' : ''}</p>
     <div class="fprs">${prs.length ? `<span class="mpill gold" title="${esc(prs.map(p => lib(p.libId).name + ': ' + markTxt(p)).join(' · '))}">${ICON_TROPHY}<span class="fpt">${esc(lib(prs[0].libId).name)}: ${esc(markTxt(prs[0]))}</span></span>${more(prs.length - 1, 'recorde', 'recordes')}` : '<span class="fnone">Sem recorde neste treino</span>'}</div>
     <div class="fnote">${notes.length ? `<div class="cmt"><b>${esc(notes[0][0])}</b><span class="fclamp">${esc(notes[0][1])}</span></div>${more(notes.length - 1, 'observação', 'observações')}` : '<span class="fnone">Sem observações</span>'}</div>

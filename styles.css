@@ -1733,3 +1733,10 @@ body.pm .setbtn{display:flex;align-items:center;justify-content:center}
   body.pm .fgrid > .fitem{height:100%}
   body.pm .fitem .fnote{min-height:76px}
 }
+
+/* Atividade: mesmo visual dos outros cartões (sem a faixa vermelha) e contagem de anotações ao lado do nome */
+.fitem.unread{border-color:var(--line)!important;box-shadow:none!important}
+.fcnt{flex:none;display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:var(--soft);color:var(--accent);font-size:.75rem;font-weight:800;white-space:nowrap}
+.fcnt svg{width:14px;height:14px;flex:none}
+.fitem .fwho b,.fitem .fwho span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:420px){.fcntl{display:none}}
