@@ -1789,3 +1789,14 @@ body.pm .setbtn{display:flex;align-items:center;justify-content:center}
 @media (max-width:1099px){
   .panel .pm1{display:contents}
 }
+
+/* Painel: bloco "Hoje" maior no computador */
+@media (min-width:1100px){
+  .pm1 > .phoje{flex:2 1 auto;padding:20px 22px}
+  .pm1 > .pchartc{flex:3 1 auto}
+  .phoje .phd .muted{font-size:.9rem}
+  .phoje .pchips{gap:10px}
+  .phoje .pchip{min-height:44px;padding:8px 16px;font-size:.9rem;border-width:1.5px}
+  .phoje .pchip svg{width:16px;height:16px}
+  .phoje .plabel{margin:16px 0 10px;font-size:.72rem}
+}
