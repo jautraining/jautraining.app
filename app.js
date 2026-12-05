@@ -2396,7 +2396,9 @@ const ANAM_STEPS = [
   {t: 'Revisar', review: 1}
 ];
 const FOTO_STEPS = [{t: 'Fotos', photos: 1, q: [{k: 'peso', l: 'Seu peso hoje', type: 'text', ph: 'Ex.: 63,5 kg', im: 'decimal'}, {k: 'obs', l: 'Quer contar algo para o personal?', type: 'area', ph: 'Como estão os treinos, a alimentação, o sono...'}]}, {t: 'Revisar', review: 1}];
-const POSES = [['frente', 'Frente'], ['lado', 'Lado'], ['costas', 'Costas']];
+const POSES = [['frente', 'Frente'], ['ladoe', 'Lado esquerdo'], ['ladod', 'Lado direito'], ['costas', 'Costas']];
+// fotos antigas tinham só um "lado": quando existir, aparece também
+const posesFor = arr => arr.some(a => ((a && a.photos) || []).some(p => p.pose === 'lado')) ? [POSES[0], ['lado', 'Lado'], ...POSES.slice(1)] : POSES;
 const FOTO_STEPS_P = [{t: 'Fotos', photos: 1, q: [{k: 'data', l: 'Data das fotos', type: 'date', h: 'O dia em que as fotos foram tiradas. Elas entram na comparação por essa data.'}, {k: 'peso', l: 'Peso na data', type: 'text', ph: 'Ex.: 63,5 kg', im: 'decimal'}, {k: 'obs', l: 'Observação', type: 'area', ph: 'Ex.: avaliação inicial, fotos enviadas pelo WhatsApp'}]}, {t: 'Revisar', review: 1}];
 const anfSteps = () => ANF.kind === 'fotos' ? (ANF.manual ? FOTO_STEPS_P : FOTO_STEPS) : ANF.edit ? ANAM_STEPS.filter(x => !x.photos) : ANAM_STEPS;
 function asmAll(){ asmSeed(); return asmCloud() ? ASM.list : (db.assessments || []); }
@@ -2633,7 +2635,7 @@ function anamForm(){
 function asmPrompt(st){
   if (ANF.open) return '';
   if (needAnam(st)) return `<section class="card asmcta"><span class="asmic">${ICON_CLIP}</span><div><p class="eyebrow">Primeiro passo</p><h3>Preencha a sua anamnese</h3><p class="small muted">São perguntas sobre a sua rotina, saúde e objetivo. Leva uns 10 minutos e o personal monta o treino a partir delas.</p></div><button class="btn" type="button" data-act="anf-open" data-v="anamnese">Preencher agora</button></section>`;
-  if (needPhotos(st)) return `<section class="card asmcta"><span class="asmic">${ICON_CAM}</span><div><p class="eyebrow">Pedido do personal</p><h3>Envie novas fotos de avaliação</h3><p class="small muted">Frente, lado e costas, para comparar com as anteriores.</p></div><button class="btn" type="button" data-act="anf-open" data-v="fotos">Enviar fotos</button></section>`;
+  if (needPhotos(st)) return `<section class="card asmcta"><span class="asmic">${ICON_CAM}</span><div><p class="eyebrow">Pedido do personal</p><h3>Envie novas fotos de avaliação</h3><p class="small muted">Frente, lado esquerdo, lado direito e costas, para comparar com as anteriores.</p></div><button class="btn" type="button" data-act="anf-open" data-v="fotos">Enviar fotos</button></section>`;
   return '';
 }
 function waitingAnam(){
@@ -2721,7 +2723,7 @@ function asmPhotosHTML(list){
   asmUrls(withPh.flatMap(a => a.photos.map(p => p.path)).filter(Boolean));
   return `<div class="asmph" role="region" aria-label="Fotos por data" tabindex="0"><div class="asmphg" style="grid-template-columns:auto repeat(${withPh.length},minmax(104px,150px))">
     <span></span>${withPh.map(a => `<b class="small">${esc(dateBR(a.created_at))}${a.data && a.data.answers && a.data.answers.peso ? `<small>${esc(a.data.answers.peso)}</small>` : ''}</b>`).join('')}
-    ${POSES.map(([k, l]) => `<span class="phl">${l}</span>${withPh.map(a => { const p = (a.photos || []).find(x => x.pose === k), src = p && phSrc(p);
+    ${posesFor(withPh).map(([k, l]) => `<span class="phl">${l}</span>${withPh.map(a => { const p = (a.photos || []).find(x => x.pose === k), src = p && phSrc(p);
       return p ? (src ? `<button type="button" class="phbtn" data-act="ph-zoom" data-src="${esc(src)}" aria-label="Ampliar ${l.toLowerCase()} de ${esc(dateBR(a.created_at))}"><img src="${esc(src)}" alt="" loading="lazy"></button>` : `<span class="phload">${ASM.tried[p.path] && !ASM.urlLoading ? 'Indisponível' : 'Carregando'}</span>`) : '<span class="phnone">—</span>'; }).join('')}`).join('')}
   </div></div>`;
 }
@@ -2838,7 +2840,7 @@ function profView(){
       <section class="card pfcard"><p class="eyebrow">Rotina e hábitos</p><div class="pfkvs">${kv('Trabalho', x.trabalho)}${kv('No dia a dia', x.dia)}${kv('Esforço no trabalho', x.esforco)}${kv('Outras atividades', x.outra)}${kv('Água', x.agua)}${kv('Álcool', x.alcool)}${kv('Fumante', x.fuma)}${kv('Alimentação', x.dieta)}</div></section>` : ''}
       <section class="card pfcard"><p class="eyebrow">Treinos</p><div class="pfkvs">${kv('Nesta semana', f.week + ' de ' + f.plan)}${kv('No mês', String(f.month))}${kv('Sequência', f.streak + (f.streak === 1 ? ' semana' : ' semanas'))}${kv('Último treino', lastLog ? dateBR(lastLog.date) : 'Nenhum ainda')}${kv('Total registrado', s.logs.length + (s.logs.length === 1 ? ' treino' : ' treinos'))}${fb ? kv('Último feedback', ddmm(fb.d)) : ''}</div></section>
       <section class="card pfcard"><div class="pfcardh"><p class="eyebrow">Fotos de avaliação</p>${lp ? `<span class="small muted">${esc(dateBR(lp.created_at))}</span>` : ''}</div>
-        ${lp ? `<div class="pfph">${POSES.map(([k, l]) => { const p = lp.photos.find(z => z.pose === k), src = p && phSrc(p); return p ? (src ? `<button type="button" class="phbtn" data-act="ph-zoom" data-src="${esc(src)}" aria-label="Ampliar ${l.toLowerCase()}"><img src="${esc(src)}" alt=""></button>` : '<span class="phload">Carregando</span>') : '<span class="phnone">—</span>'; }).join('')}</div>` : '<p class="small muted">Nenhuma foto ainda.</p>'}
+        ${lp ? `<div class="pfph" style="grid-template-columns:repeat(${posesFor([lp]).length},minmax(0,1fr))">${posesFor([lp]).map(([k, l]) => { const p = lp.photos.find(z => z.pose === k), src = p && phSrc(p); return p ? (src ? `<button type="button" class="phbtn" data-act="ph-zoom" data-src="${esc(src)}" aria-label="Ampliar ${l.toLowerCase()}"><img src="${esc(src)}" alt=""></button>` : '<span class="phload">Carregando</span>') : '<span class="phnone">—</span>'; }).join('')}</div>` : '<p class="small muted">Nenhuma foto ainda.</p>'}
         <div class="pfphacts"><button type="button" class="linkbtn" data-act="${lp ? 'p-anam' : 'ask-photos'}" data-v="${s.id}">${lp ? 'Ver e comparar todas' : 'Pedir fotos ao aluno'}</button><button type="button" class="linkbtn" data-act="anf-fotos-p" data-v="${s.id}">Adicionar fotos</button></div></section>
       <section class="card pfcard pfwide"><label class="privn">Anotações privadas <span class="hint">Só você vê.</span><textarea id="p-priv" data-sf="privNotes" rows="3" placeholder="Lesões, preferências, horários, combinados...">${esc(s.privNotes || '')}</textarea></label></section>
     </div>
