@@ -1809,3 +1809,15 @@ body.pm .setbtn{display:flex;align-items:center;justify-content:center}
 .anph{grid-template-columns:repeat(4,minmax(0,1fr))!important}
 @media (max-width:600px){.anph{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 .pfph{gap:6px}
+
+/* Painel: ajuste fino (alinhamento da coluna da esquerda e bloco Hoje mais compacto) */
+@media (min-width:1100px){
+  .pl1 > :last-child{flex:1 1 auto}
+  .pl2 > :last-child{height:100%}
+  .pm1 > .phoje{flex:0 0 auto!important;padding:16px 18px!important}
+  .phoje .phd .muted{font-size:.82rem!important}
+  .phoje .pchips{gap:8px!important}
+  .phoje .pchip{min-height:36px!important;padding:6px 12px!important;font-size:.8rem!important;border-width:1px!important}
+  .phoje .pchip svg{width:14px!important;height:14px!important}
+  .phoje .plabel{margin:12px 0 8px!important;font-size:.68rem!important}
+}
