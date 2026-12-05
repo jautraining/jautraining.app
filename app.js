@@ -2397,7 +2397,8 @@ const ANAM_STEPS = [
 ];
 const FOTO_STEPS = [{t: 'Fotos', photos: 1, q: [{k: 'peso', l: 'Seu peso hoje', type: 'text', ph: 'Ex.: 63,5 kg', im: 'decimal'}, {k: 'obs', l: 'Quer contar algo para o personal?', type: 'area', ph: 'Como estão os treinos, a alimentação, o sono...'}]}, {t: 'Revisar', review: 1}];
 const POSES = [['frente', 'Frente'], ['lado', 'Lado'], ['costas', 'Costas']];
-const anfSteps = () => ANF.kind === 'fotos' ? FOTO_STEPS : ANF.edit ? ANAM_STEPS.filter(x => !x.photos) : ANAM_STEPS;
+const FOTO_STEPS_P = [{t: 'Fotos', photos: 1, q: [{k: 'data', l: 'Data das fotos', type: 'date', h: 'O dia em que as fotos foram tiradas. Elas entram na comparação por essa data.'}, {k: 'peso', l: 'Peso na data', type: 'text', ph: 'Ex.: 63,5 kg', im: 'decimal'}, {k: 'obs', l: 'Observação', type: 'area', ph: 'Ex.: avaliação inicial, fotos enviadas pelo WhatsApp'}]}, {t: 'Revisar', review: 1}];
+const anfSteps = () => ANF.kind === 'fotos' ? (ANF.manual ? FOTO_STEPS_P : FOTO_STEPS) : ANF.edit ? ANAM_STEPS.filter(x => !x.photos) : ANAM_STEPS;
 function asmAll(){ asmSeed(); return asmCloud() ? ASM.list : (db.assessments || []); }
 function asmMatch(a, s){ return a.student_id === s.id || (!a.student_id && a.email && s.email && a.email.toLowerCase() === String(s.email).toLowerCase()); }
 function asmFor(s){ return asmAll().filter(a => asmMatch(a, s)).sort((a, b) => a.created_at < b.created_at ? -1 : 1); }
@@ -2595,36 +2596,36 @@ function anfField(q){
   return `<label class="anf ${miss ? 'miss' : ''}" for="${id}">${lab}${ctl}${q.no ? `<button type="button" class="anno" data-act="anf-no" data-k="${q.k}" aria-pressed="${NEG.test(v)}">Não</button>` : ''}</label>`;
 }
 function anfPhotos(){
-  const tips = ANF.kind === 'fotos' ? '' : `<p class="small muted">Se preferir, pode enviar depois. O seu personal também pode pedir as fotos pelo app.</p>`;
-  return `<div class="antips"><b>Como tirar as fotos</b><ul><li>Corpo inteiro, da cabeça aos pés</li><li>Lugar bem iluminado, de preferência com luz de frente</li><li>Roupa de treino ou de banho, braços relaxados</li><li>Mesma distância e mesmo lugar nas próximas avaliações</li></ul></div>
+  const tips = ANF.kind === 'fotos' || ANF.manual ? '' : `<p class="small muted">Se preferir, pode enviar depois. O seu personal também pode pedir as fotos pelo app.</p>`;
+  return `${ANF.manual ? '' : `<div class="antips"><b>Como tirar as fotos</b><ul><li>Corpo inteiro, da cabeça aos pés</li><li>Lugar bem iluminado, de preferência com luz de frente</li><li>Roupa de treino ou de banho, braços relaxados</li><li>Mesma distância e mesmo lugar nas próximas avaliações</li></ul></div>`}
     <div class="anph">${POSES.map(([k, l]) => { const p = ANF.photos[k]; return `<label class="phslot ${p ? 'has' : ''}" for="anp-${k}">${p ? `<img src="${p.url}" alt="Foto de ${l.toLowerCase()}">` : `<span class="phic">${ICON_CAM}</span>`}<b>${l}</b><span class="small">${p ? 'Toque para trocar' : 'Toque para escolher'}</span><input id="anp-${k}" type="file" accept="image/*" data-anp="${k}"></label>`; }).join('')}</div>
-    <p class="small muted anpriv">${ICON_LOCK}As fotos ficam guardadas só para o seu personal. Nem outros alunos nem o próprio app mostram elas para mais ninguém.</p>${tips}`;
+    <p class="small muted anpriv">${ICON_LOCK}${ANF.manual ? 'Só você vê estas fotos. O aluno não recebe nada.' : 'As fotos ficam guardadas só para o seu personal. Nem outros alunos nem o próprio app mostram elas para mais ninguém.'}</p>${tips}`;
 }
 function anfReview(){
   const steps = anfSteps().filter(s => s.q && !s.photos);
   const ph = POSES.filter(([k]) => ANF.photos[k]);
-  const rows = (ANF.kind === 'fotos' ? FOTO_STEPS[0].q : []).concat(...steps.map(s => s.q)).filter(anfVisible);
+  const rows = (ANF.kind === 'fotos' ? anfSteps()[0].q : []).concat(...steps.map(s => s.q)).filter(anfVisible);
   return `${ANF.kind === 'fotos' ? '' : steps.map((s, i) => `<section class="anrev"><div class="anrevh"><b>${esc(s.t)}</b><button type="button" class="linkbtn" data-act="anf-go" data-v="${anfSteps().indexOf(s)}">Editar</button></div><dl>${s.q.filter(anfVisible).map(q => `<dt>${esc(q.l)}</dt><dd>${esc(ansTxt(q, ANF.ans[q.k] || '') || '—')}</dd>`).join('')}</dl></section>`).join('')}
-    ${ANF.kind === 'fotos' ? `<section class="anrev"><dl>${rows.map(q => `<dt>${esc(q.l)}</dt><dd>${esc(ANF.ans[q.k] || '—')}</dd>`).join('')}</dl></section>` : ''}
+    ${ANF.kind === 'fotos' ? `<section class="anrev"><dl>${rows.map(q => `<dt>${esc(q.l)}</dt><dd>${esc(q.type === 'date' && ANF.ans[q.k] ? ANF.ans[q.k].split('-').reverse().join('/') : ANF.ans[q.k] || '—')}</dd>`).join('')}</dl></section>` : ''}
     <section class="anrev"><div class="anrevh"><b>Fotos</b><button type="button" class="linkbtn" data-act="anf-go" data-v="${anfSteps().findIndex(s => s.photos)}">${ph.length ? 'Trocar' : 'Adicionar'}</button></div>${ph.length ? `<div class="anrevph">${ph.map(([k, l]) => `<figure><img src="${ANF.photos[k].url}" alt=""><figcaption>${l}</figcaption></figure>`).join('')}</div>` : '<p class="small muted">Nenhuma foto. Você pode enviar depois.</p>'}</section>
     ${!ANF.manual && asmCloud() && AUTH.user ? `<p class="small muted">Enviando como <b>${esc(AUTH.user.email)}</b>.</p>` : ''}`;
 }
 function anamForm(){
   const steps = anfSteps(), s = steps[ANF.step], last = ANF.step === steps.length - 1;
   const mst = ANF.manual ? db.students.find(x => x.id === ANF.manual) : null;
-  if (ANF.sent && mst) return `<section class="card anfcard anfdone"><span class="anok">${ICON_CHECK}</span><p class="eyebrow">Anamnese salva</p><h2 class="serif">${esc(mst.name)}</h2><p>As respostas já aparecem no perfil, na aba Anamnese e no painel de apoio.</p><button class="btn block" type="button" data-act="anf-close">Voltar</button></section>`;
+  if (ANF.sent && mst) return `<section class="card anfcard anfdone"><span class="anok">${ICON_CHECK}</span><p class="eyebrow">${ANF.kind === 'fotos' ? 'Fotos salvas' : 'Anamnese salva'}</p><h2 class="serif">${esc(mst.name)}</h2><p>${ANF.kind === 'fotos' ? 'As fotos já aparecem no perfil e na aba Anamnese, junto com as outras para comparar.' : 'As respostas já aparecem no perfil, na aba Anamnese e no painel de apoio.'}</p><button class="btn block" type="button" data-act="anf-close">Voltar</button></section>`;
   if (ANF.sent) return `<section class="card anfcard anfdone"><span class="anok">${ICON_CHECK}</span><p class="eyebrow">${ANF.kind === 'fotos' ? 'Fotos enviadas' : 'Anamnese enviada'}</p><h2 class="serif">Tudo certo!</h2>
     <p>${ANF.kind === 'fotos' ? 'O seu personal já recebeu as fotos e vai usar na sua avaliação.' : 'O Marcelo já recebeu as suas respostas e vai usar para montar o seu treino.'}</p><button class="btn block" type="button" data-act="anf-close">Voltar ao app</button></section>`;
   const pct = Math.round(100 * (ANF.step + 1) / steps.length);
-  const intro = mst ? (ANF.step === 0 ? `<div class="anintro"><p><b>${ANF.edit ? 'Corrigindo' : 'Preenchendo'} a anamnese de ${esc(mst.name)}.</b> Nenhuma pergunta é obrigatória aqui. O aluno não recebe nada.</p>${ANF.edit ? '' : `<details class="anpaste" ${ANF.pasteMsg ? 'open' : ''}><summary>Importar do Google Forms (PDF ou planilha)</summary><div class="anpdf"><label class="btn sm">Escolher o PDF da resposta<input type="file" id="anf-pdf" accept="application/pdf,.pdf" hidden></label><span class="small muted">O PDF com a resposta do aluno, baixado do Forms.</span></div><p class="small muted">Ou, pela planilha: na planilha de respostas do Forms, selecione a linha do aluno (de preferência junto com a linha de títulos), copie e cole aqui. Confira tudo na revisão antes de salvar.</p><textarea id="anf-paste" rows="3" placeholder="Cole aqui a linha copiada da planilha"></textarea><button type="button" class="btn sm" data-act="anf-paste">Preencher com o que colei</button>${ANF.pasteMsg ? `<p class="small">${esc(ANF.pasteMsg)}</p>` : ''}</details>`}</div>` : '') : ANF.step === 0 && ANF.kind === 'anamnese' ? `<div class="anintro"><p><b>Vamos dar o primeiro passo para esse novo movimento!</b> Saber da sua rotina e das suas particularidades me ajuda a montar o treino certo para você. Responda de forma bem completa e específica.</p><p class="small muted">Supervisionado por Marcelo Júnior · CREF RJ-056749. As respostas ficam guardadas só para o seu personal.</p></div>` : '';
+  const intro = mst && ANF.kind === 'fotos' ? (ANF.step === 0 ? `<div class="anintro"><p><b>Adicionando fotos de ${esc(mst.name)}.</b> Escolha pelo menos uma foto e a data em que foram tiradas.</p></div>` : '') : mst ? (ANF.step === 0 ? `<div class="anintro"><p><b>${ANF.edit ? 'Corrigindo' : 'Preenchendo'} a anamnese de ${esc(mst.name)}.</b> Nenhuma pergunta é obrigatória aqui. O aluno não recebe nada.</p>${ANF.edit ? '' : `<details class="anpaste" ${ANF.pasteMsg ? 'open' : ''}><summary>Importar do Google Forms (PDF ou planilha)</summary><div class="anpdf"><label class="btn sm">Escolher o PDF da resposta<input type="file" id="anf-pdf" accept="application/pdf,.pdf" hidden></label><span class="small muted">O PDF com a resposta do aluno, baixado do Forms.</span></div><p class="small muted">Ou, pela planilha: na planilha de respostas do Forms, selecione a linha do aluno (de preferência junto com a linha de títulos), copie e cole aqui. Confira tudo na revisão antes de salvar.</p><textarea id="anf-paste" rows="3" placeholder="Cole aqui a linha copiada da planilha"></textarea><button type="button" class="btn sm" data-act="anf-paste">Preencher com o que colei</button>${ANF.pasteMsg ? `<p class="small">${esc(ANF.pasteMsg)}</p>` : ''}</details>`}</div>` : '') : ANF.step === 0 && ANF.kind === 'anamnese' ? `<div class="anintro"><p><b>Vamos dar o primeiro passo para esse novo movimento!</b> Saber da sua rotina e das suas particularidades me ajuda a montar o treino certo para você. Responda de forma bem completa e específica.</p><p class="small muted">Supervisionado por Marcelo Júnior · CREF RJ-056749. As respostas ficam guardadas só para o seu personal.</p></div>` : '';
   const body = s.review ? anfReview() : (s.photos ? (s.q ? s.q.map(anfField).join('') : '') + anfPhotos() : s.q.filter(anfVisible).map(anfField).join(''));
   return `<section class="card anfcard" aria-labelledby="anf-h">
     <div class="anftop"><button type="button" class="linkbtn" data-act="${ANF.step ? 'anf-back' : 'anf-close'}">← ${ANF.step ? 'Voltar' : 'Sair'}</button><span class="small muted">Etapa ${ANF.step + 1} de ${steps.length}</span></div>
     <div class="anbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso"><span style="width:${pct}%"></span></div>
-    <p class="eyebrow">${ANF.kind === 'fotos' ? 'Fotos de avaliação' : mst ? 'Anamnese de ' + esc(mst.name.split(' ')[0]) + ' · preenchida por você' : 'Anamnese'}</p><h2 class="serif" id="anf-h">${esc(s.t)}</h2>
+    <p class="eyebrow">${ANF.kind === 'fotos' ? (mst ? 'Fotos de ' + esc(mst.name.split(' ')[0]) + ' · adicionadas por você' : 'Fotos de avaliação') : mst ? 'Anamnese de ' + esc(mst.name.split(' ')[0]) + ' · preenchida por você' : 'Anamnese'}</p><h2 class="serif" id="anf-h">${esc(s.t)}</h2>
     ${intro}${body}
     ${ANF.err ? `<p class="anerr" role="alert">${esc(ANF.err)}</p>` : ''}
-    <div class="anfnav">${last ? `<button class="btn block" type="button" data-act="anf-send" ${ANF.busy ? 'disabled' : ''}>${ANF.busy ? esc(ANF.prog || 'Enviando...') : (mst ? (ANF.edit ? 'Salvar alterações' : 'Salvar anamnese na ficha') : ANF.kind === 'fotos' ? 'Enviar fotos para o personal' : 'Enviar anamnese para o personal')}</button>`
+    <div class="anfnav">${last ? `<button class="btn block" type="button" data-act="anf-send" ${ANF.busy ? 'disabled' : ''}>${ANF.busy ? esc(ANF.prog || 'Enviando...') : (mst ? (ANF.edit ? 'Salvar alterações' : ANF.kind === 'fotos' ? 'Salvar fotos na ficha' : 'Salvar anamnese na ficha') : ANF.kind === 'fotos' ? 'Enviar fotos para o personal' : 'Enviar anamnese para o personal')}</button>`
       : `<button class="btn block" type="button" data-act="anf-next">${s.photos && !POSES.some(([k]) => ANF.photos[k]) && ANF.kind !== 'fotos' ? 'Continuar sem fotos' : 'Continuar'}</button>`}</div>
   </section>`;
 }
@@ -2660,20 +2661,21 @@ async function anfSend(){
         if (asmCloud()){ const {error} = await sb.from('assessments').update({data: nd}).eq('id', a.id); if (error) throw error; }
         a.data = nd; if (!asmCloud()) save();
       } else {
-        data.manual = true; const photos = [];
+        data.manual = true; const photos = [], kind = ANF.kind === 'fotos' ? 'fotos' : 'anamnese';
+        const when = kind === 'fotos' && /^\d{4}-\d{2}-\d{2}$/.test(ANF.ans.data || '') ? new Date(ANF.ans.data + 'T12:00:00').toISOString() : now;
         if (asmCloud()){
           const u = AUTH.user;
           for (let i = 0; i < ph.length; i++){ const [k] = ph[i]; ANF.prog = `Enviando foto ${i + 1} de ${ph.length}...`; render();
             const path = `${u.id}/${id}/${k}.jpg`; const {error} = await sb.storage.from('avaliacoes').upload(path, ANF.photos[k].blob, {contentType: 'image/jpeg', upsert: false}); if (error) throw error; photos.push({pose: k, path}); }
-          const row = {id, user_id: u.id, email: String(st.email || ANF.pasteEmail || '').toLowerCase(), student_id: st.id, kind: 'anamnese', data, photos, seen_at: now};
+          const row = {id, user_id: u.id, email: String(st.email || ANF.pasteEmail || '').toLowerCase(), student_id: st.id, kind, data, photos, seen_at: now, created_at: when};
           const {error} = await sb.from('assessments').insert(row); if (error) throw error;
-          ASM.list.push(Object.assign({created_at: now}, row));
+          ASM.list.push(Object.assign({created_at: when}, row));
         } else {
           db.assessments = db.assessments || [];
-          db.assessments.push({id, user_id: null, email: st.email || '', student_id: st.id, kind: 'anamnese', data, photos: ph.map(([k]) => ({pose: k, url: ANF.photos[k].url})), seen_at: now, created_at: now});
+          db.assessments.push({id, user_id: null, email: st.email || '', student_id: st.id, kind, data, photos: ph.map(([k]) => ({pose: k, url: ANF.photos[k].url})), seen_at: now, created_at: when});
         }
       }
-      if (st.anam !== 'ok'){ st.anam = 'ok'; } save();
+      if (ANF.kind !== 'fotos' && st.anam !== 'ok'){ st.anam = 'ok'; } save();
       ANF.sent = true; ANF.photos = {}; ANF.pasteEmail = '';
     } else if (asmCloud()){
       if (isPx()) throw new Error('personal');
@@ -2727,7 +2729,7 @@ function asmView(s, compact){
   const list = asmFor(s), an = list.filter(a => a.kind === 'anamnese'), last = an[an.length - 1];
   if (!compact) asmSeen(list);
   const pend = s.askPhotos && !list.some(a => a.kind === 'fotos' && a.created_at > s.askPhotos);
-  const ask = `<div class="row asmacts">${pend ? `<span class="chip">Fotos pedidas em ${esc(dateBR(s.askPhotos))}</span><button type="button" class="linkbtn" data-act="ask-photos-off" data-v="${s.id}">Cancelar pedido</button>` : `<button type="button" class="btn sm ghost" data-act="ask-photos" data-v="${s.id}">${ICON_CAM}Pedir novas fotos</button>`}</div>`;
+  const ask = `<div class="row asmacts">${pend ? `<span class="chip">Fotos pedidas em ${esc(dateBR(s.askPhotos))}</span><button type="button" class="linkbtn" data-act="ask-photos-off" data-v="${s.id}">Cancelar pedido</button>` : `<button type="button" class="btn sm ghost" data-act="ask-photos" data-v="${s.id}">${ICON_CAM}Pedir novas fotos</button>`}<button type="button" class="btn sm ghost" data-act="anf-fotos-p" data-v="${s.id}">${ICON_CAM}Adicionar fotos</button></div>`;
   if (asmCloud() && !ASM.loaded) return `<div class="empty">Carregando a anamnese...</div>`;
   const head = last ? `<div class="asmhead"><div><p class="eyebrow">Anamnese de ${esc(dateBR(last.created_at))}</p><h3>${esc((last.data.answers || {}).nome || s.name)}</h3><div class="asmchips">${asmSummary(last).map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div>
       ${(last.data.answers || {}).obj ? `<p class="asmobj"><span class="eyebrow">Objetivo</span>${esc(last.data.answers.obj)}</p>` : ''}${last.data.manual ? '<p class="small muted">Preenchida por você.</p>' : ''}</div><button type="button" class="btn sm ghost" data-act="anf-edit" data-v="${last.id}" data-s="${s.id}">Editar respostas</button></div>` : `<div class="empty">${s.anam === 'ok' ? 'A anamnese deste aluno foi marcada como respondida fora do app (Google Forms).' : `${esc(s.name.split(' ')[0])} ainda não preencheu a anamnese. Ela aparece no app ${s.email ? 'dele(a)' : 'quando você cadastrar o e-mail de acesso'}.`}<button type="button" class="btn sm" data-act="anf-manual" data-v="${s.id}" style="margin-top:10px">Preencher anamnese manualmente</button></div>`;
@@ -2837,7 +2839,7 @@ function profView(){
       <section class="card pfcard"><p class="eyebrow">Treinos</p><div class="pfkvs">${kv('Nesta semana', f.week + ' de ' + f.plan)}${kv('No mês', String(f.month))}${kv('Sequência', f.streak + (f.streak === 1 ? ' semana' : ' semanas'))}${kv('Último treino', lastLog ? dateBR(lastLog.date) : 'Nenhum ainda')}${kv('Total registrado', s.logs.length + (s.logs.length === 1 ? ' treino' : ' treinos'))}${fb ? kv('Último feedback', ddmm(fb.d)) : ''}</div></section>
       <section class="card pfcard"><div class="pfcardh"><p class="eyebrow">Fotos de avaliação</p>${lp ? `<span class="small muted">${esc(dateBR(lp.created_at))}</span>` : ''}</div>
         ${lp ? `<div class="pfph">${POSES.map(([k, l]) => { const p = lp.photos.find(z => z.pose === k), src = p && phSrc(p); return p ? (src ? `<button type="button" class="phbtn" data-act="ph-zoom" data-src="${esc(src)}" aria-label="Ampliar ${l.toLowerCase()}"><img src="${esc(src)}" alt=""></button>` : '<span class="phload">Carregando</span>') : '<span class="phnone">—</span>'; }).join('')}</div>` : '<p class="small muted">Nenhuma foto ainda.</p>'}
-        <button type="button" class="linkbtn" data-act="${lp ? 'p-anam' : 'ask-photos'}" data-v="${s.id}">${lp ? 'Ver e comparar todas' : 'Pedir fotos ao aluno'}</button></section>
+        <div class="pfphacts"><button type="button" class="linkbtn" data-act="${lp ? 'p-anam' : 'ask-photos'}" data-v="${s.id}">${lp ? 'Ver e comparar todas' : 'Pedir fotos ao aluno'}</button><button type="button" class="linkbtn" data-act="anf-fotos-p" data-v="${s.id}">Adicionar fotos</button></div></section>
       <section class="card pfcard pfwide"><label class="privn">Anotações privadas <span class="hint">Só você vê.</span><textarea id="p-priv" data-sf="privNotes" rows="3" placeholder="Lesões, preferências, horários, combinados...">${esc(s.privNotes || '')}</textarea></label></section>
     </div>
   </main>`;
@@ -4212,6 +4214,7 @@ document.addEventListener('click', e => {
     s.days[state.editDay] = cloneDay(src); save(); render(); toast('Treino copiado para ' + tl + '. Ajuste o que precisar.'); return; }
   if (act === 'anf-open'){ if (asmCloud() && isPx()){ toast('Essa tela é para o aluno preencher, com a conta dele.'); return; } anfOpen(v); return; }
   if (act === 'anf-close'){ anfClose(); return; }
+  if (act === 'anf-fotos-p'){ if (!db.students.find(x => x.id === v)) return; Object.assign(ANF, {open: true, kind: 'fotos', step: 0, photos: {}, err: '', sent: null, busy: false, manual: v, edit: null, pasteMsg: '', ans: {data: isoToday()}}); render(); window.scrollTo(0, 0); return; }
   if (act === 'anf-pick'){ ANF.ans[b.dataset.k] = b.dataset.v; anfSave(); render(); return; }
   if (act === 'anf-no'){ ANF.ans[b.dataset.k] = 'Não'; anfSave(); render(); return; }
   if (act === 'anf-back'){ ANF.err = ''; ANF.step = Math.max(0, ANF.step - 1); anfSave(); render(); window.scrollTo(0, 0); return; }
