@@ -1762,3 +1762,30 @@ body.pm .setbtn{display:flex;align-items:center;justify-content:center}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .repst.up b,:root:not([data-theme="light"]) .repst.up .repic,:root:not([data-theme="light"]) .evst.up{color:#56C892}:root:not([data-theme="light"]) .repst.stuck b,:root:not([data-theme="light"]) .evst.stuck{color:#FFC83D}}
 :root[data-theme="dark"] .repst.up b,:root[data-theme="dark"] .repst.up .repic,:root[data-theme="dark"] .evst.up{color:#56C892}
 :root[data-theme="dark"] .repst.stuck b,:root[data-theme="dark"] .evst.stuck{color:#FFC83D}
+
+/* Painel: blocos alinhados (computador) */
+.pl1,.pl2,.pm1{display:grid;gap:16px;align-content:start;min-width:0}
+.pl1 > .card,.pl2 > .card,.pm1 > .card{margin:0}
+@media (min-width:1100px){
+  .panel{align-items:stretch!important}
+  .panel .pcolL,.panel .pcolM{display:contents!important}
+  .panel .pl1{grid-area:l1}.panel .pl2{grid-area:l2}.panel .pm1{grid-area:m1}.panel .pm2{grid-area:m2}
+  .pl1,.pm1{display:flex;flex-direction:column}
+  .pl1 > .card:last-child,.pm1 > .pchartc{flex:1 1 auto}
+  .pl2 > .card{height:100%}
+  .pm1 > .pchartc{display:flex;flex-direction:column}
+  .pm1 > .pchartc .pchart{flex:1 1 auto;height:auto;min-height:190px}
+  .panel .pm2{display:flex;flex-direction:column;height:100%}
+  .panel .pm2 .ptwrap{flex:1 1 auto;max-height:none;min-height:200px;contain:size;overflow:auto}
+}
+@media (min-width:1400px){
+  .panel{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) 320px!important;grid-template-areas:"l1 m1 r" "l2 m2 r"!important;grid-template-rows:auto auto!important}
+  .panel .pcolR{grid-area:r;position:static!important;max-height:none!important;contain:size;overflow:auto;height:100%}
+}
+@media (min-width:1100px) and (max-width:1399px){
+  .panel{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-areas:"l1 m1" "l2 m2" "r r"!important;grid-template-rows:auto auto auto!important}
+  .panel .pcolR{grid-area:r;position:static!important;max-height:560px!important;overflow:auto}
+}
+@media (max-width:1099px){
+  .panel .pm1{display:contents}
+}

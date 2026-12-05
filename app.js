@@ -1067,8 +1067,8 @@ function panFeed(){
 }
 /* ---------- UX bloco 2 ---------- */
 function panPend(){
-  const html = [asmNewHTML(), attentionHTML(), fbHTML()].join('');
-  return html.replace(/\s/g, '') ? html : '<section class="card pempty"><p class="eyebrow">Pendências</p><b>Tudo em dia</b><span class="small muted">Sem anamneses novas, alunos sumidos ou feedbacks atrasados.</span></section>';
+  const top = [asmNewHTML(), attentionHTML()].join('');
+  return `<div class="pl1">${top.replace(/\s/g, '') ? top : '<section class="card pempty"><p class="eyebrow">Precisam de atenção</p><b>Tudo em dia</b><span class="small muted">Sem anamneses novas nem alunos sumidos.</span></section>'}</div><div class="pl2">${fbHTML()}</div>`;
 }
 function bkDueNow(){ try { const t = bkLast(); return !t || (Date.now() - t) / 864e5 >= 30; } catch(e){ return false; } }
 function exSum(ex){
@@ -1085,11 +1085,11 @@ function panelView(){
     <div class="panel">
       <div class="pcolL ppend">${panPend()}</div>
       <div class="pcolM">
-        <section class="card phoje"><div class="phd"><p class="eyebrow">Hoje</p><span class="muted small">${done.length} ${done.length === 1 ? 'treinou' : 'treinaram'} · ${wait.length} ${wait.length === 1 ? 'ainda não treinou' : 'ainda não treinaram'}</span></div>
+        <div class="pm1"><section class="card phoje"><div class="phd"><p class="eyebrow">Hoje</p><span class="muted small">${done.length} ${done.length === 1 ? 'treinou' : 'treinaram'} · ${wait.length} ${wait.length === 1 ? 'ainda não treinou' : 'ainda não treinaram'}</span></div>
           ${done.length ? `<div class="pchips">${done.map(x => `<button type="button" class="pchip ok" data-act="pan-open" data-v="${x.s.id}">${ICON_CHECK}${esc(x.s.name.split(' ')[0])}</button>`).join('')}</div>` : ''}
           ${wait.length ? `<p class="plabel">Aguardando</p><div class="pchips">${wait.map(x => `<button type="button" class="pchip" data-act="pan-open" data-v="${x.s.id}">${esc(x.s.name.split(' ').slice(0, 2).join(' '))}</button>`).join('')}</div>` : (done.length ? '' : '<p class="muted small">Ninguém com treino previsto para hoje.</p>')}</section>
-        <section class="card pchartc"><div class="phd"><p class="eyebrow">Treinos por dia · últimos 14 dias</p></div>${panChart()}</section>
-        <section class="card prenovc"><div class="phd"><p class="eyebrow">Renovações</p></div><div class="ptwrap">${panDue()}</div></section>
+        <section class="card pchartc"><div class="phd"><p class="eyebrow">Treinos por dia · últimos 14 dias</p></div>${panChart()}</section></div>
+        <section class="card prenovc pm2"><div class="phd"><p class="eyebrow">Renovações</p></div><div class="ptwrap">${panDue()}</div></section>
       </div>
       <section class="card pcolR"><div class="phd"><p class="eyebrow">Atividade</p><button type="button" class="linkbtn small" data-act="psec" data-v="feed">Ver tudo</button></div><div class="pfeed">${panFeed()}</div></section>
     </div>
