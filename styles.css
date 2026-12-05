@@ -1800,3 +1800,12 @@ body.pm .setbtn{display:flex;align-items:center;justify-content:center}
   .phoje .pchip svg{width:16px;height:16px}
   .phoje .plabel{margin:16px 0 10px;font-size:.72rem}
 }
+
+/* personal: adicionar fotos */
+.pfphacts{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center}
+.pfphacts .linkbtn{min-height:40px}
+
+/* fotos: 4 poses */
+.anph{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+@media (max-width:600px){.anph{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+.pfph{gap:6px}
