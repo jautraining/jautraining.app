@@ -3519,44 +3519,44 @@ function drawChart(el){
   });
 }
 /* ---------- evolução das repetições ---------- */
+const repsTxt = a => a.length === 1 ? String(a[0]) : a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1];
 function repSessions(ser){
   return ser.map(s => {
     const v = (s.sets || []).filter(x => x && (parseInt(x.reps) || 0) > 0 && typeof x.kg === 'number');
     if (!v.length) return null;
     const reps = v.map(x => parseInt(x.reps)), total = reps.reduce((a, b) => a + b, 0);
-    return {d: s.d, kg: Math.max(...v.map(x => x.kg)), avg: Math.round(total / v.length * 10) / 10, n: v.length, total};
+    return {d: s.d, kg: Math.max(...v.map(x => x.kg)), reps, avg: total / v.length, n: v.length, total};
   }).filter(Boolean);
 }
-// Situação: quantos treinos seguidos sem superar o melhor (mais carga, ou mesma carga com mais repetições por série)
+// Situação: quantos treinos seguidos sem superar o melhor (mais carga, ou mesma carga com mais repetições)
 function repStatus(ser){
   const U = ser.unit || 'kg';
-  const pts = U === 'kg' ? repSessions(ser) : ser.map(s => ({d: s.d, kg: s.best.kg, avg: 0}));
+  const pts = U === 'kg' ? repSessions(ser) : ser.map(s => ({d: s.d, kg: s.best.kg, avg: 0, reps: []}));
   if (pts.length < 3) return {k: 'few', n: pts.length};
-  let maxKg = -Infinity, bestAvg = -Infinity, since = 0, lastUp = null, why = '';
+  let best = null, since = 0, lastUp = null, why = '';
   pts.forEach((p, i) => {
     let up = false, w = '';
-    if (p.kg > maxKg){ up = i > 0; w = 'kg'; maxKg = p.kg; bestAvg = p.avg; }
-    else if (p.kg === maxKg && p.avg > bestAvg){ up = true; w = 'reps'; bestAvg = p.avg; }
+    if (!best || p.kg > best.kg){ up = i > 0; w = 'kg'; best = p; }
+    else if (p.kg === best.kg && p.avg > best.avg + 1e-9){ up = true; w = 'reps'; best = p; }
     if (i === 0) return;
     if (up){ since = 0; lastUp = p; why = w; } else since++;
   });
-  const best = {kg: maxKg, avg: bestAvg};
   return {k: since === 0 ? 'up' : since >= 3 ? 'stuck' : 'flat', since, lastUp, why, best, last: pts[pts.length - 1], U};
 }
 function repStatusHTML(st, ser){
   const r = repStatus(ser); if (r.k === 'few') return '';
-  const forP = state.mode !== 'aluno', U = r.U, first = esc((st.name || '').split(' ')[0]);
-  const bestTxt = U === 'kg' ? `${fmtKg(r.best.kg)} kg com ${fmtKg(r.best.avg)} repetições por série` : `${fmtKg(r.best.kg)} ${U}`;
+  const forP = state.mode !== 'aluno', U = r.U;
+  const bestTxt = U === 'kg' ? `${fmtKg(r.best.kg)} kg com ${repsTxt(r.best.reps)} repetições` : `${fmtKg(r.best.kg)} ${U}`;
   let t, sub;
   if (r.k === 'up'){
     t = forP ? 'Progredindo' : 'Você está evoluindo!';
-    sub = r.why === 'reps' ? `No último treino: mais repetições com ${fmtKg(r.last.kg)} kg (${fmtKg(r.last.avg)} por série).` : U === 'kg' ? `No último treino: carga nova, ${fmtKg(r.last.kg)} kg.` : `No último treino: novo recorde, ${fmtKg(r.last.kg)} ${U}.`;
+    sub = r.why === 'reps' ? `No último treino: mais repetições com ${fmtKg(r.last.kg)} kg (${repsTxt(r.last.reps)}).` : U === 'kg' ? `No último treino: carga nova, ${fmtKg(r.last.kg)} kg (${repsTxt(r.last.reps)}).` : `No último treino: novo recorde, ${fmtKg(r.last.kg)} ${U}.`;
   } else if (r.k === 'flat'){
     t = forP ? `Estável há ${r.since} ${r.since === 1 ? 'treino' : 'treinos'}` : `${r.since} ${r.since === 1 ? 'treino' : 'treinos'} no mesmo nível`;
-    sub = forP ? `O melhor até agora: ${bestTxt}.` : `Seu melhor: ${bestTxt}. No próximo treino, tente 1 repetição a mais em cada série.`;
+    sub = forP ? `O melhor até agora: ${bestTxt}.` : `Seu melhor: ${bestTxt}. No próximo treino, tente 1 repetição a mais em alguma série.`;
   } else {
     t = forP ? `Estagnado há ${r.since} treinos` : `${r.since} treinos no mesmo nível`;
-    sub = forP ? `Sem aumentar carga nem repetições desde ${r.lastUp ? ddmm(r.lastUp.d) : 'o início'}. O melhor: ${bestTxt}.` : `Seu melhor: ${bestTxt}. Tente 1 repetição a mais em cada série, e, se faltar pouco, fale com seu personal sobre ajustar a carga.`;
+    sub = forP ? `Sem aumentar carga nem repetições desde ${r.lastUp ? ddmm(r.lastUp.d) : 'o início'}. O melhor: ${bestTxt}.` : `Seu melhor: ${bestTxt}. Tente 1 repetição a mais em alguma série e, se estiver difícil, fale com seu personal sobre ajustar a carga.`;
   }
   return `<div class="repst ${r.k}" role="status"><span class="repic" aria-hidden="true">${r.k === 'up' ? '↗' : r.k === 'flat' ? '→' : '!'}</span><div><b>${t}</b><small>${sub}</small></div></div>`;
 }
@@ -3564,27 +3564,33 @@ function repTag(ser){
   const r = repStatus(ser);
   return r.k === 'stuck' ? `<small class="evst stuck">Estagnado há ${r.since} treinos</small>` : r.k === 'flat' ? `<small class="evst flat">Estável há ${r.since}</small>` : r.k === 'up' ? '<small class="evst up">Progredindo</small>' : '';
 }
+// Um grupo por treino, uma barra por série, com as repetições feitas (números inteiros)
 function drawReps(el, data){
-  const rs = repSessions(data).slice(-12);
+  const W = Math.max(260, el.clientWidth || 320), max = W < 520 ? 5 : W < 900 ? 8 : 10;
+  const rs = repSessions(data).slice(-max);
   if (!rs.length){ el.innerHTML = '<p class="muted small">Ainda não há repetições registradas neste exercício.</p>'; return; }
-  const W = Math.max(260, el.clientWidth || 320), H = 230, pl = 34, pr = 10, pt = 34, pb = 26;
-  const hi = Math.max(...rs.map(r => r.avg)), step = hi > 24 ? 10 : hi > 12 ? 5 : 2;
-  const y1 = Math.ceil((hi + 1) / step) * step, n = rs.length, slot = (W - pl - pr) / n, bw = Math.min(38, slot * 0.62);
+  const H = 240, pl = 30, pr = 8, pt = 34, pb = 26;
+  const hi = Math.max(...rs.flatMap(r => r.reps)), step = hi > 24 ? 10 : hi > 12 ? 5 : 2;
+  const y1 = Math.ceil((hi + 1) / step) * step, n = rs.length, slot = (W - pl - pr) / n;
+  const nb = Math.max(...rs.map(r => r.reps.length)), gap = 3, gw = Math.min(slot * 0.8, nb * 30), bw = Math.max(6, (gw - gap * (nb - 1)) / nb);
   const y = v => pt + (1 - v / y1) * (H - pt - pb);
   const kgs = [...new Set(rs.map(r => r.kg))].sort((a, b) => a - b);
-  const col = kg => { const i = kgs.indexOf(kg), t = kgs.length > 1 ? i / (kgs.length - 1) : 1; return `color-mix(in srgb, var(--accent) ${Math.round(38 + t * 62)}%, var(--sunk))`; };
+  const col = kg => { const i = kgs.indexOf(kg), t = kgs.length > 1 ? i / (kgs.length - 1) : 1; return `color-mix(in srgb, var(--accent) ${Math.round(40 + t * 60)}%, var(--sunk))`; };
   let g = '';
-  for (let t = 0; t <= y1 + 1e-9; t += step) g += `<line x1="${pl}" x2="${W - pr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)" stroke-width="1"/><text x="${pl - 8}" y="${y(t) + 4}" text-anchor="end">${t}</text>`;
-  const every = n <= 7 ? 1 : Math.ceil(n / 6);
+  for (let t = 0; t <= y1 + 1e-9; t += step) g += `<line x1="${pl}" x2="${W - pr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)" stroke-width="1"/><text x="${pl - 7}" y="${y(t) + 4}" text-anchor="end">${t}</text>`;
   rs.forEach((r, i) => {
-    const cx = pl + slot * i + slot / 2, top = y(r.avg), h = y(0) - top, chg = i === 0 || r.kg !== rs[i - 1].kg;
-    g += `<g><title>${ddmm(r.d)}: ${fmtKg(r.kg)} kg · ${fmtKg(r.avg)} repetições por série (${r.n} ${r.n === 1 ? 'série' : 'séries'})</title><rect x="${cx - bw / 2}" y="${top}" width="${bw}" height="${Math.max(2, h)}" rx="5" fill="${col(r.kg)}"/>`;
-    if (h > 22) g += `<text class="rbv" x="${cx}" y="${top + 15}" text-anchor="middle">${fmtKg(r.avg)}</text>`; else g += `<text class="rbo" x="${cx}" y="${top - 5}" text-anchor="middle">${fmtKg(r.avg)}</text>`;
-    if (chg) g += `<text class="rkg" x="${cx}" y="${Math.max(12, top - (h > 22 ? 6 : 19))}" text-anchor="middle">${fmtKg(r.kg)} kg</text>`;
-    g += '</g>';
-    if (i % every === 0 || i === n - 1) g += `<text x="${cx}" y="${H - 6}" text-anchor="middle">${ddmm(r.d)}</text>`;
+    const cx = pl + slot * i + slot / 2, w0 = r.reps.length * bw + gap * (r.reps.length - 1), x0 = cx - w0 / 2, chg = i === 0 || r.kg !== rs[i - 1].kg;
+    g += `<g><title>${ddmm(r.d)}: ${fmtKg(r.kg)} kg · ${repsTxt(r.reps)} repetições</title>`;
+    r.reps.forEach((v, k) => {
+      const bx = x0 + k * (bw + gap), top = y(v), h = y(0) - top;
+      g += `<rect x="${bx}" y="${top}" width="${bw}" height="${Math.max(2, h)}" rx="${Math.min(4, bw / 3)}" fill="${col(r.kg)}"/>`;
+      g += h > 18 && bw >= 13 ? `<text class="rbv" x="${bx + bw / 2}" y="${top + 13}" text-anchor="middle">${v}</text>` : `<text class="rbo" x="${bx + bw / 2}" y="${top - 4}" text-anchor="middle">${v}</text>`;
+    });
+    const top = y(Math.max(...r.reps));
+    if (chg) g += `<text class="rkg" x="${cx}" y="${Math.max(12, top - (bw >= 13 ? 7 : 18))}" text-anchor="middle">${fmtKg(r.kg)} kg</text>`;
+    g += `</g><text x="${cx}" y="${H - 6}" text-anchor="middle">${ddmm(r.d)}</text>`;
   });
-  el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Média de repetições por série nos últimos treinos">${g}</svg>`;
+  el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Repetições de cada série nos últimos treinos">${g}</svg>`;
 }
 function drawCharts(){ document.querySelectorAll('[data-chart]').forEach(drawChart); }
 let rzT; window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(drawCharts, 120); });
@@ -3619,7 +3625,7 @@ function evolution(st){
       <div class="seg" role="group" aria-label="Tipo de gráfico"><button type="button" data-act="evomode" data-v="serie" aria-pressed="${mode === 'serie'}">Por série</button><button type="button" data-act="evomode" data-v="max" aria-pressed="${mode === 'max'}">${U === 's' ? 'Maior tempo' : 'Maior carga'}</button>${U === 'kg' ? `<button type="button" data-act="evomode" data-v="reps" aria-pressed="${mode === 'reps'}">Repetições</button>` : ''}</div>
       ${legendHTML}
       <div class="chart" data-chart='${esc(JSON.stringify({mode, data: ser, unit: U}))}'></div>
-      <p class="small muted">${U === 's' ? (mode === 'serie' ? 'Exercício por tempo: uma linha para cada série de trabalho, em segundos. Toque no gráfico para ver o tempo e a carga, se houver.' : 'Maior tempo segurado em cada treino, em segundos.') : mode === 'reps' ? 'Cada barra é um treino: a média de repetições por série. A carga aparece em cima quando muda, e a barra fica mais forte quando ela sobe. Últimos 12 treinos.' : (mode === 'serie' ? 'Uma linha para cada série de trabalho (aquecimento e preparatória ficam de fora). Toque no gráfico para ver carga e repetições.' : 'Maior carga feita em cada treino.')}</p>
+      <p class="small muted">${U === 's' ? (mode === 'serie' ? 'Exercício por tempo: uma linha para cada série de trabalho, em segundos. Toque no gráfico para ver o tempo e a carga, se houver.' : 'Maior tempo segurado em cada treino, em segundos.') : mode === 'reps' ? 'Cada grupo é um treino e cada barra é uma série, com as repetições que o aluno fez. A carga aparece em cima quando muda, e as barras ficam mais fortes quando ela sobe.' : (mode === 'serie' ? 'Uma linha para cada série de trabalho (aquecimento e preparatória ficam de fora). Toque no gráfico para ver carga e repetições.' : 'Maior carga feita em cada treino.')}</p>
       ${table}
     </section>
     <section class="card"><p class="eyebrow" style="margin-bottom:6px">Todos os exercícios</p><div class="evlist">${rows.map(r => {
