@@ -2045,25 +2045,28 @@ function logStats(l){
 }
 function feedView(){
   const f = state.feedF, items = allLogs().filter(x => f === 'obs' ? (x.l.entries.some(e => e.comment) || !!x.l.cardioCmt || !!x.l.effortMsg) : f === 'naolidos' ? !isSeen(x.l) : true);
-  const shown = items.slice(0, state.feedN), un = unreadCount();
+  const groups = []; items.forEach(x => { let g = groups.find(y => y.st === x.st); if (!g){ g = {st: x.st, logs: []}; groups.push(g); } g.logs.push(x.l); });
+  const shown = groups.slice(0, Math.max(8, Math.round(state.feedN / 2))), un = unreadCount(), PER = 3;
   return `<main class="wrap">
     <div class="sectionhead"><div><p class="eyebrow">Painel do personal</p><h2>Atividade dos alunos</h2></div><span class="muted small">${un ? un + (un === 1 ? ' treino não lido' : ' treinos não lidos') : 'Tudo lido'}</span></div>
     <div class="seg" role="group" aria-label="Filtro"><button type="button" data-act="feedf" data-v="todos" aria-pressed="${f === 'todos'}">Todos</button><button type="button" data-act="feedf" data-v="naolidos" aria-pressed="${f === 'naolidos'}">Não lidos${un ? ' (' + un + ')' : ''}</button><button type="button" data-act="feedf" data-v="obs" aria-pressed="${f === 'obs'}">Com observação</button></div>
     ${un ? '<div class="row" style="justify-content:flex-end"><button type="button" class="linkbtn" data-act="feed-allread">Marcar tudo como lido</button></div>' : ''}
-    <div class="fgrid">${shown.length ? shown.map(({st, l}) => feedItem(st, l)).join('') : `<div class="empty">${f === 'naolidos' ? 'Nenhum treino novo. Tudo em dia!' : f === 'obs' ? 'Nenhum treino com observação.' : 'Os treinos que os alunos finalizarem aparecem aqui.'}</div>`}</div>
-    ${items.length > shown.length ? '<button class="btn block quiet" type="button" data-act="feed-more">Ver mais</button>' : ''}
+    <div class="frows">${shown.length ? shown.map(({st, logs}) => { const nu = logs.filter(l => !isSeen(l)).length, all = st.logs.length;
+      return `<section class="frow" aria-label="Treinos de ${esc(st.name)}"><div class="frowh"><span class="fav" aria-hidden="true">${esc(st.name.trim().charAt(0).toUpperCase())}</span><div class="frowt"><b>${esc(st.name)}</b><span>Último treino ${esc(whenTxt(logs[0].date))} · ${all} ${all === 1 ? 'treino' : 'treinos'} no total</span></div>${nu ? `<span class="fnu">${nu} ${nu === 1 ? 'não lido' : 'não lidos'}</span><button type="button" class="linkbtn" data-act="feed-seen-st" data-v="${st.id}">Marcar como lidos</button>` : ''}<button type="button" class="btn sm quiet" data-act="feed-st" data-v="${st.id}">Ver todos</button></div>
+        <div class="fscroll">${logs.slice(0, PER).map(l => feedItem(st, l, true)).join('')}<button type="button" class="fmoretile" data-act="feed-st" data-v="${st.id}"><b>Ver todos</b><span>${all} ${all === 1 ? 'treino' : 'treinos'} de ${esc(st.name.split(' ')[0])}</span></button></div></section>`; }).join('') : `<div class="empty">${f === 'naolidos' ? 'Nenhum treino novo. Tudo em dia!' : f === 'obs' ? 'Nenhum treino com observação.' : 'Os treinos que os alunos finalizarem aparecem aqui.'}</div>`}</div>
+    ${groups.length > shown.length ? `<button class="btn block quiet" type="button" data-act="feed-more">Ver mais alunos (${groups.length - shown.length})</button>` : ''}
   </main>`;
 }
 const ICON_NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
-function feedItem(st, l){
+function feedItem(st, l, inRow){
   const seen = isSeen(l), sx = logStats(l), prMap = prHistory(st).prs[l.id] || [], byLib = {};
   prMap.forEach(p => { if (beats(p, byLib[p.libId])) byLib[p.libId] = p; });
   const prs = Object.values(byLib), cmts = l.entries.filter(e => e.comment);
   const notes = [].concat(l.effortMsg ? [['Recado do treino', l.effortMsg]] : [], l.cardioCmt ? [['Cardio', l.cardioCmt]] : [], cmts.map(e => [e.items.map(i => lib(i).name).join(' + '), e.comment]));
   const more = (n, one, many) => n > 0 ? `<span class="fmore">+${n} ${n === 1 ? one : many}</span>` : '';
   return `<article class="fitem ${seen ? '' : 'unread'}">
-    <div class="fhead"><span class="fav" aria-hidden="true">${esc(st.name.trim().charAt(0).toUpperCase())}</span>
-      <div class="fwho"><b>${esc(st.name)}</b><span>${esc(whenTxt(l.date))}${l.protocol ? ' · ' + esc(l.protocol) : ''}${l.sample ? ' · exemplo' : ''}</span></div>
+    <div class="fhead">${inRow ? '' : `<span class="fav" aria-hidden="true">${esc(st.name.trim().charAt(0).toUpperCase())}</span>`}
+      <div class="fwho">${inRow ? `<b>${esc(whenTxt(l.date))}</b><span>${l.protocol ? esc(l.protocol) : 'Treino'}${l.sample ? ' · exemplo' : ''}</span>` : `<b>${esc(st.name)}</b><span>${esc(whenTxt(l.date))}${l.protocol ? ' · ' + esc(l.protocol) : ''}${l.sample ? ' · exemplo' : ''}</span>`}</div>
       ${notes.length ? `<span class="fcnt" title="Anotações do aluno neste treino">${ICON_NOTE}${notes.length}<span class="fcntl"> ${notes.length === 1 ? 'anotação' : 'anotações'}</span></span>` : ''}${seen ? '' : '<span class="fdot" title="Não lido"></span>'}</div>
     <p class="ftitle"><b>${esc(l.title || 'Treino')}</b>${l.dur ? ' · ' + durTxt(l.dur) : ''}${l.effort ? ' · esforço ' + effTxt(l.effort).toLowerCase() : ''}${l.cardioOnly ? ' · cardio' : ` · ${sx.sets} ${sx.sets === 1 ? 'série' : 'séries'}${sx.vol ? ' · ' + sx.vol.toLocaleString('pt-BR') + ' kg' : ''}`}${l.auto ? ' · finalizado automaticamente' : ''}</p>
     <div class="fprs">${prs.length ? `<span class="mpill gold" title="${esc(prs.map(p => lib(p.libId).name + ': ' + markTxt(p)).join(' · '))}">${ICON_TROPHY}<span class="fpt">${esc(lib(prs[0].libId).name)}: ${esc(markTxt(prs[0]))}</span></span>${more(prs.length - 1, 'recorde', 'recordes')}` : '<span class="fnone">Sem recorde neste treino</span>'}</div>
@@ -4550,6 +4553,8 @@ document.addEventListener('click', e => {
   else if (act === 'feedf'){ state.feedF = v; state.feedN = 20; render(); }
   else if (act === 'feed-more'){ state.feedN += 20; render(); }
   else if (act === 'feed-seen'){ db.seen = db.seen || {}; if (db.seen[v]) delete db.seen[v]; else db.seen[v] = true; save(); render(); }
+  else if (act === 'feed-seen-st'){ const st2 = db.students.find(x => x.id === v); if (st2){ db.seen = db.seen || {}; st2.logs.forEach(l => db.seen[l.id] = true); save(); render(); } }
+  else if (act === 'feed-st'){ state.psec = 'alunos'; state.sid = v; state.pview = 'track'; state.ptab = 'hist'; render(); top(); }
   else if (act === 'feed-allread'){ db.seen = db.seen || {}; allLogs().forEach(x => db.seen[x.l.id] = true); save(); render(); toast('Tudo marcado como lido'); }
   else if (act === 'feed-open'){ db.seen = db.seen || {}; db.seen[b.dataset.log] = true; save(); state.sid = v; state.psec = 'alunos'; state.pview = 'track'; state.ptab = 'hist'; render(); const el = document.querySelector('[data-act="log-edit"][data-v="' + b.dataset.log + '"]'); if (el){ const art = el.closest('.log'); if (art){ art.scrollIntoView({block: 'start'}); art.classList.add('flash'); } } }
   else if (act === 'cd-add'){ const d0 = stu().days[state.editDay]; d0.cardio = d0.cardio || []; d0.cardio.push({mod:'', dur:'', int:'', when: d0.ex.length ? 'depois' : 'livre', obs:''}); save(); render(); const i = document.getElementById('cd-mod-' + (d0.cardio.length - 1)); if (i){ i.focus(); i.scrollIntoView({block:'center'}); } }
