@@ -1821,3 +1821,30 @@ body.pm .setbtn{display:flex;align-items:center;justify-content:center}
   .phoje .pchip svg{width:14px!important;height:14px!important}
   .phoje .plabel{margin:12px 0 8px!important;font-size:.68rem!important}
 }
+
+/* Atividade agrupada por aluno */
+.frows{display:grid;gap:18px}
+.frow{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:14px 0 16px;min-width:0}
+.frowh{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;padding:0 16px 12px}
+.frowt{display:grid;min-width:0;flex:1 1 220px}
+.frowt b{font-size:1.02rem}
+.frowt span{font-size:.8rem;color:var(--muted)}
+.fnu{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:var(--accent);color:#fff;font-size:.72rem;font-weight:800;white-space:nowrap}
+.frowh .linkbtn{min-height:40px}
+.frowh .btn{min-height:40px}
+.fscroll{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 16px;padding:2px 16px 8px;scrollbar-width:thin}
+.fscroll > .fitem{flex:0 0 min(86vw,340px);scroll-snap-align:start;min-width:0;background:var(--bg)}
+.fscroll > .fitem .fnote{min-height:76px}
+.fmoretile{flex:0 0 150px;scroll-snap-align:start;border:1.5px dashed var(--line);border-radius:14px;background:none;color:var(--ink);font:inherit;display:grid;place-content:center;gap:4px;text-align:center;padding:16px;cursor:pointer;min-height:120px}
+.fmoretile b{color:var(--accent);font-size:1rem}
+.fmoretile span{font-size:.78rem;color:var(--muted)}
+.fmoretile:hover{border-color:var(--accent)}
+@media (max-width:700px){
+  .frowh{gap:6px 10px}
+  .frowh > .btn{display:none}
+  .frowt{flex-basis:calc(100% - 60px)}
+  .frowh .linkbtn{min-height:36px}
+  .fscroll > .fitem .fnote{min-height:0}
+  .fscroll > .fitem{flex-basis:82vw}
+}
+@media (min-width:1100px){.fscroll > .fitem{flex-basis:calc((100% - 150px - 36px) / 3)}}
