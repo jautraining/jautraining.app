@@ -3545,7 +3545,9 @@ function repStatus(ser){
     if (i === 0) return;
     if (up){ since = 0; lastUp = p; why = w; } else since++;
   });
-  return {k: since === 0 ? 'up' : since >= 3 ? 'stuck' : 'flat', since, lastUp, why, best, last: pts[pts.length - 1], U};
+  const worse = p => p.kg < best.kg || (p.kg === best.kg && p.avg < best.avg - 0.5);
+  const down = since >= 2 && worse(pts[pts.length - 1]) && worse(pts[pts.length - 2]);
+  return {k: since === 0 ? 'up' : down ? 'down' : since >= 3 ? 'stuck' : 'flat', since, lastUp, why, best, last: pts[pts.length - 1], U};
 }
 function repStatusHTML(st, ser){
   const r = repStatus(ser); if (r.k === 'few') return '';
@@ -3562,11 +3564,12 @@ function repStatusHTML(st, ser){
     t = forP ? `Estagnado há ${r.since} treinos` : `${r.since} treinos no mesmo nível`;
     sub = forP ? `Sem aumentar carga nem repetições desde ${r.lastUp ? ddmm(r.lastUp.d) : 'o início'}. O melhor: ${bestTxt}.` : `Seu melhor: ${bestTxt}. Tente 1 repetição a mais em alguma série e, se estiver difícil, fale com seu personal sobre ajustar a carga.`;
   }
-  return `<div class="repst ${r.k}" role="status"><span class="repic" aria-hidden="true">${r.k === 'up' ? '↗' : r.k === 'flat' ? '→' : '!'}</span><div><b>${t}</b><small>${sub}</small></div></div>`;
+  if (r.k === 'down'){ t = forP ? `Regredindo há ${r.since} treinos` : 'Abaixo do seu melhor'; sub = forP ? `Os 2 últimos treinos ficaram abaixo do melhor (${bestTxt}). Último: ${U === 'kg' ? fmtKg(r.last.kg) + ' kg com ' + repsTxt(r.last.reps) + ' repetições' : fmtKg(r.last.kg) + ' ' + U}.` : `Seu melhor: ${bestTxt}. Os últimos treinos ficaram um pouco abaixo; fale com seu personal sobre sono, alimentação e cansaço.`; }
+  return `<div class="repst ${r.k}" role="status"><span class="repic" aria-hidden="true">${r.k === 'up' ? '↗' : r.k === 'flat' ? '→' : r.k === 'down' ? '↘' : '!'}</span><div><b>${t}</b><small>${sub}</small></div></div>`;
 }
 function repTag(ser){
   const r = repStatus(ser);
-  return r.k === 'stuck' ? `<small class="evst stuck">Estagnado há ${r.since} treinos</small>` : r.k === 'flat' ? `<small class="evst flat">Estável há ${r.since}</small>` : r.k === 'up' ? '<small class="evst up">Progredindo</small>' : '';
+  return r.k === 'down' ? `<small class="evst down">Regredindo há ${r.since} treinos</small>` : r.k === 'stuck' ? `<small class="evst stuck">Estagnado há ${r.since} treinos</small>` : r.k === 'flat' ? `<small class="evst flat">Estável há ${r.since}</small>` : r.k === 'up' ? '<small class="evst up">Progredindo</small>' : '';
 }
 // Um grupo por treino, uma barra por série, com as repetições feitas (números inteiros)
 function drawReps(el, data){
@@ -3596,6 +3599,179 @@ function drawReps(el, data){
   });
   el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Repetições de cada série nos últimos treinos">${g}</svg>`;
 }
+/* ---------- apresentação da evolução (cargas e repetições) ---------- */
+const EPK = {down: 'Regredindo', stuck: 'Estagnado', flat: 'Estável', up: 'Evoluindo', few: 'Poucos treinos'};
+const EPO = {down: 0, stuck: 1, flat: 2, up: 3, few: 4};
+const EPTXT = {up: 'Aumentou a carga ou as repetições no último treino.', flat: '1 ou 2 treinos sem superar o melhor.', stuck: '3 treinos ou mais sem superar o melhor.', down: 'Os 2 últimos treinos ficaram abaixo do melhor.'};
+function epStart(st, range){
+  if (range === 'all') return '';
+  if (range === '8' || range === '12') return addDaysISO(-7 * +range);
+  return (st.protoStart || (st.protos && st.protos.length ? st.protos[st.protos.length - 1].to : '') || '').slice(0, 10);
+}
+function epSer(st, id, start){ const s = seriesFor(st, id), f = s.filter(x => !start || localISO(new Date(x.d)) >= start); f.unit = s.unit; return f; }
+function epRows(st, start){
+  const ids = [];
+  Object.values(st.days).forEach(d => d.ex.forEach(e => e.items.forEach(i => { if (!ids.includes(i)) ids.push(i); })));
+  st.logs.forEach(l => l.entries.forEach(e => e.items.forEach(i => { if (!ids.includes(i)) ids.push(i); })));
+  return ids.map(id => { const ser = epSer(st, id, start); if (!ser.length) return null; const r = repStatus(ser), U = ser.unit || 'kg';
+    const pts = U === 'kg' ? repSessions(ser) : ser.map(s => ({d: s.d, kg: s.best.kg, reps: []}));
+    return {id, name: lib(id).name, ser, U, k: r.k, since: r.since || 0, first: pts[0], last: pts[pts.length - 1], best: r.best || pts.reduce((a, b) => b.kg > a.kg || (b.kg === a.kg && (b.avg || 0) > (a.avg || 0)) ? b : a, pts[0]), n: pts.length};
+  }).filter(x => x && x.first).sort((a, b) => EPO[a.k] - EPO[b.k] || a.name.localeCompare(b.name, 'pt-BR'));
+}
+const epMark = (p, U) => !p ? '—' : U === 'kg' ? `${fmtKg(p.kg)} kg${p.reps && p.reps.length ? ' · ' + p.reps.join('/') : ''}` : `${fmtKg(p.kg)} ${U}`;
+function epModel(st){
+  const c = state.evoPres, start = epStart(st, c.range), rows = epRows(st, start).filter(r => c.sel[r.id]);
+  const logs = st.logs.filter(l => !l.cardioOnly && (!start || localISO(new Date(l.date)) >= start));
+  const d0 = start || (logs.length ? localISO(new Date(logs.map(l => l.date).sort()[0])) : isoToday());
+  const weeks = Math.max(1, (new Date(isoToday() + 'T12:00') - new Date(d0 + 'T12:00')) / (7 * 864e5));
+  const cnt = {up: 0, flat: 0, stuck: 0, down: 0}; rows.forEach(r => { if (cnt[r.k] !== undefined) cnt[r.k]++; });
+  return {st, rows, start: d0, logs: logs.length, perWeek: Math.round(logs.length / weeks * 10) / 10, cnt, plan: (c.plan || '').trim(),
+    period: (c.range === 'all' ? 'Desde o início' : c.range === 'proto' ? (st.protocol || 'Este protocolo') : 'Últimas ' + c.range + ' semanas') + ' · ' + dueBR(d0) + ' a ' + dueBR(isoToday())};
+}
+function epSetupHTML(st){
+  const c = state.evoPres, start = epStart(st, c.range), rows = epRows(st, start);
+  const plan = new Set(); Object.values(st.days).forEach(d => d.ex.forEach(e => e.items.forEach(i => plan.add(i))));
+  if (!c.sel){ c.sel = {}; rows.forEach(r => { if (r.k !== 'few' && plan.has(r.id)) c.sel[r.id] = true; }); }
+  const nSel = rows.filter(r => c.sel[r.id]).length;
+  return `<div class="pshow epset" role="dialog" aria-modal="true" aria-label="Montar a apresentação da evolução"><div class="pres-top"><span class="muted small">Apresentação da evolução</span><button type="button" class="icon" data-act="ep-close">Fechar</button></div>
+    <div class="pres-slide"><div class="ps-in epin">
+      <p class="eyebrow">Montar apresentação</p><h2 class="serif">Evolução de ${esc(st.name.split(' ')[0])}</h2>
+      <p class="eplab">Período</p>
+      <div class="seg epseg" role="group" aria-label="Período">${[['proto', 'Este protocolo'], ['8', '8 semanas'], ['12', '12 semanas'], ['all', 'Tudo']].map(([v, l]) => `<button type="button" data-act="ep-range" data-v="${v}" aria-pressed="${c.range === v}">${l}</button>`).join('')}</div>
+      <div class="ephd"><p class="eplab">Exercícios (${nSel} de ${rows.length})</p><span><button type="button" class="linkbtn" data-act="ep-selall">Todos</button><button type="button" class="linkbtn" data-act="ep-selatt">Só os que precisam de atenção</button><button type="button" class="linkbtn" data-act="ep-selnone">Nenhum</button></span></div>
+      ${rows.length ? `<div class="eplist">${rows.map(r => `<label class="eprow"><input type="checkbox" data-epsel="${r.id}" ${c.sel[r.id] ? 'checked' : ''}><span class="epnm">${esc(r.name)}<small>${r.n} ${r.n === 1 ? 'treino' : 'treinos'} · ${esc(epMark(r.last, r.U))}${plan.has(r.id) ? '' : ' · fora da ficha atual'}</small></span><span class="epk ${r.k}">${EPK[r.k]}${r.k === 'stuck' || r.k === 'down' || r.k === 'flat' ? ' · ' + r.since : ''}</span></label>`).join('')}</div>` : '<p class="muted">Nenhum treino registrado neste período.</p>'}
+      <label class="epplan"><span class="eplab">Como vamos contornar <small>(opcional, vira o último slide)</small></span><textarea id="ep-plan" data-epplan="1" rows="4" placeholder="Ex.: no supino, vamos trabalhar com 2 repetições a menos e subir a carga; no agachamento, entra uma semana de deload.">${esc(c.plan || '')}</textarea></label>
+    </div></div>
+    <div class="pres-nav epnav"><button type="button" class="btn quiet" data-act="ep-close">Cancelar</button><span class="epgo"><button type="button" class="btn ghost" data-act="ep-pdf" ${nSel ? '' : 'disabled'}>Baixar PDF</button><button type="button" class="btn" data-act="ep-show" ${nSel ? '' : 'disabled'}>Apresentar</button></span></div></div>`;
+}
+function epSlides(m){
+  const st = m.st, sl = [];
+  const chip = k => `<span class="epk ${k}">${EPK[k]}</span>`;
+  sl.push(`<div class="ps-cover"><img src="${LOGO}" alt="Jau Training" class="ps-logo"><p class="eyebrow">Sua evolução</p><h1 class="serif">${esc(st.name)}</h1><p class="ps-name">${esc(m.period)}</p></div>`);
+  sl.push(`<p class="eyebrow">Resumo do período</p><h2 class="serif">Como você está indo</h2>
+    <div class="epnums"><div><b>${m.logs}</b><span>treinos feitos</span></div><div><b>${String(m.perWeek).replace('.', ',')}</b><span>treinos por semana, em média</span></div></div>
+    <div class="epcnt">${['up', 'flat', 'stuck', 'down'].map(k => `<div class="${k}"><b>${m.cnt[k]}</b>${chip(k)}<small>${EPTXT[k]}</small></div>`).join('')}</div>`);
+  for (let i = 0; i < m.rows.length; i += 8){
+    const part = m.rows.slice(i, i + 8);
+    sl.push(`<p class="eyebrow">Visão geral${m.rows.length > 8 ? ' · ' + (i / 8 + 1) + ' de ' + Math.ceil(m.rows.length / 8) : ''}</p><h2 class="serif">Exercício por exercício</h2>
+      <div class="eptab"><div class="eptr eph"><span>Exercício</span><span>Início</span><span>Melhor</span><span>Último treino</span><span>Situação</span></div>
+      ${part.map(r => `<div class="eptr"><b>${esc(r.name)}</b><span>${esc(epMark(r.first, r.U))}</span><span>${esc(epMark(r.best, r.U))}</span><span>${esc(epMark(r.last, r.U))}</span>${chip(r.k)}</div>`).join('')}</div>`);
+  }
+  m.rows.forEach(r => {
+    const two = r.U === 'kg';
+    sl.push(`<div class="epexh"><p class="eyebrow">${esc(EPK[r.k])}${r.k !== 'up' && r.k !== 'few' ? ' · ' + r.since + (r.since === 1 ? ' treino' : ' treinos') + ' sem superar' : ''}</p>${chip(r.k)}</div><h2 class="serif">${esc(r.name)}</h2>
+      <div class="epch ${two ? 'two' : ''}"><div><p class="eplab">${r.U === 's' ? 'Tempo' : r.U === 'reps' ? 'Repetições' : 'Carga'} em cada treino</p><div class="chart" data-chart='${esc(JSON.stringify({mode: 'max', data: r.ser, unit: r.U}))}'></div></div>
+      ${two ? `<div><p class="eplab">Repetições de cada série</p><div class="chart" data-chart='${esc(JSON.stringify({mode: 'reps', data: r.ser, unit: r.U}))}'></div></div>` : ''}</div>
+      <div class="epst"><div><span>Início · ${esc(ddmm(r.first.d))}</span><b>${esc(epMark(r.first, r.U))}</b></div><div><span>Melhor · ${esc(ddmm(r.best.d))}</span><b>${esc(epMark(r.best, r.U))}</b></div><div><span>Último · ${esc(ddmm(r.last.d))}</span><b>${esc(epMark(r.last, r.U))}</b></div></div>`);
+  });
+  if (m.plan) sl.push(`<p class="eyebrow">Próximos passos</p><h2 class="serif">Como vamos seguir</h2><div class="epplantxt">${esc(m.plan).split(/\n+/).map(p => `<p>${p}</p>`).join('')}</div>`);
+  return sl;
+}
+function epHTML(){
+  const c = state.evoPres; if (!c) return '';
+  const st = db.students.find(s => s.id === c.sid); if (!st){ state.evoPres = null; return ''; }
+  if (c.step !== 'show') return epSetupHTML(st);
+  const sl = epSlides(epModel(st)), i = Math.min(c.i || 0, sl.length - 1); c.i = i;
+  return `<div class="pshow epshow" role="dialog" aria-modal="true" aria-label="Apresentação da evolução"><div class="pres-top"><span class="muted small">${i + 1} de ${sl.length}</span><span><button type="button" class="icon" data-act="ep-back">Editar</button> <button type="button" class="icon" data-act="ep-close">Fechar</button></span></div>
+    <div class="pres-slide"><div class="ps-in">${sl[i]}</div></div>
+    <div class="pres-nav"><button type="button" class="btn quiet" data-act="ep-go" data-v="${i - 1}" ${i ? '' : 'disabled'}>← Anterior</button><div class="pres-dots">${sl.map((_, k) => `<button type="button" data-act="ep-go" data-v="${k}" aria-label="Slide ${k + 1}" aria-pressed="${k === i}"></button>`).join('')}</div><button type="button" class="btn" data-act="ep-go" data-v="${i + 1}" ${i < sl.length - 1 ? '' : 'disabled'}>Próximo →</button></div></div>`;
+}
+document.addEventListener('keydown', e => { const c = state.evoPres; if (!c || c.step !== 'show') return; if (e.key === 'Escape'){ state.evoPres = null; render(); } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft'){ c.i = Math.max(0, (c.i || 0) + (e.key === 'ArrowRight' ? 1 : -1)); render(); } });
+document.addEventListener('change', e => { const t = e.target, c = state.evoPres; if (!c || !t || !t.dataset || !t.dataset.epsel) return; c.sel[t.dataset.epsel] = t.checked; render(); });
+document.addEventListener('input', e => { const t = e.target, c = state.evoPres; if (!c || !t || !t.dataset || !t.dataset.epplan) return; c.plan = t.value; });
+
+// ----- PDF da evolução -----
+async function epPDF(m){
+  const jsPDF = await loadPdfLib();
+  const [fonts, logo, chee] = await Promise.all([pdfFonts(), pdfImg(typeof LOGO_HI !== 'undefined' ? LOGO_HI : LOGO), pdfImg(CHEETAH)]);
+  const doc = new jsPDF({orientation: 'landscape', unit: 'mm', format: 'a4', compress: true});
+  fonts.forEach(([file, fam, sty, b64]) => { doc.addFileToVFS(file, b64); doc.addFont(file, fam, sty); });
+  const W = 297, H = 210, M = 14, st = m.st;
+  const KC = {up: [23, 116, 74], flat: [110, 100, 100], stuck: [168, 106, 0], down: [190, 20, 20], few: [140, 130, 130]};
+  const font = (sty, size, color) => { doc.setFont(sty === 'x' ? 'MontserratX' : 'Montserrat', sty === 'x' ? 'normal' : sty); doc.setFontSize(size); doc.setTextColor(...(color || PDF_INK)); };
+  const header = (big, small) => {
+    doc.setFillColor(...PDF_RED); doc.rect(0, 0, W, 30, 'F');
+    const cw = 38, ch = cw * chee.h / chee.w; doc.addImage(chee.url, 'PNG', W - M - cw, 15 - ch / 2, cw, ch);
+    font('x', 17, [255, 255, 255]); doc.text(big, M, 15);
+    if (small){ font('italic', 10, [255, 255, 255]); doc.text(small, M, 23); }
+    doc.setFillColor(...PDF_RED); doc.rect(0, H - 3, W, 3, 'F');
+  };
+  const pill = (k, x, y) => { const t = EPK[k]; font('bold', 8, [255, 255, 255]); const w = doc.getTextWidth(t) + 8; doc.setFillColor(...KC[k]); doc.roundedRect(x, y - 4.6, w, 6.6, 3.3, 3.3, 'F'); doc.text(t, x + 4, y); return w; };
+  // capa
+  doc.setFillColor(...PDF_RED); doc.rect(0, 0, W, H, 'F');
+  const lw = 110, lh = lw * logo.h / logo.w; doc.addImage(logo.url, 'PNG', (W - lw) / 2, 26, lw, lh);
+  font('bold', 10, [255, 255, 255]); doc.setCharSpace(1.2); doc.text('SUA EVOLUÇÃO', W / 2, 26 + lh + 16, {align: 'center'}); doc.setCharSpace(0);
+  font('italic', 22, [255, 255, 255]); doc.text(st.name, W / 2, 26 + lh + 28, {align: 'center'});
+  font('normal', 10, [255, 255, 255]); doc.text(m.period, W / 2, 26 + lh + 37, {align: 'center'});
+  // resumo
+  doc.addPage(); header('RESUMO DO PERÍODO', m.period);
+  const box = (x, y, w, h, big, lab, col) => { doc.setFillColor(...PDF_GRAY); doc.roundedRect(x, y, w, h, 3, 3, 'F'); font('x', 26, col || PDF_RED); doc.text(String(big), x + 8, y + 17); font('normal', 9, PDF_INK); doc.text(lab, x + 8, y + 25, {maxWidth: w - 14}); };
+  box(M, 42, 128, 32, m.logs, 'treinos feitos no período'); box(M + 136, 42, 128, 32, String(m.perWeek).replace('.', ','), 'treinos por semana, em média');
+  ['up', 'flat', 'stuck', 'down'].forEach((k, i) => { const x = M + i * 68, y = 86; doc.setFillColor(...PDF_GRAY); doc.roundedRect(x, y, 62, 58, 3, 3, 'F'); font('x', 30, KC[k]); doc.text(String(m.cnt[k]), x + 7, y + 20); pill(k, x + 7, y + 31); font('normal', 8.5, PDF_INK); doc.text(EPTXT[k], x + 7, y + 41, {maxWidth: 50}); });
+  // visão geral
+  doc.addPage(); header('EXERCÍCIO POR EXERCÍCIO', st.name);
+  doc.autoTable({startY: 38, margin: {left: M, right: M, top: 38}, theme: 'grid', rowPageBreak: 'avoid',
+    head: [['EXERCÍCIO', 'INÍCIO', 'MELHOR', 'ÚLTIMO TREINO', 'SITUAÇÃO']],
+    body: m.rows.map(r => [r.name, epMark(r.first, r.U) + '\n' + ddmm(r.first.d), epMark(r.best, r.U) + '\n' + ddmm(r.best.d), epMark(r.last, r.U) + '\n' + ddmm(r.last.d), EPK[r.k] + (r.k !== 'up' && r.k !== 'few' ? '\n' + r.since + (r.since === 1 ? ' treino' : ' treinos') + ' sem superar' : '')]),
+    styles: {font: 'Montserrat', fontSize: 9, textColor: PDF_INK, fillColor: [248, 246, 246], lineColor: [255, 255, 255], lineWidth: 0.6, cellPadding: 2.6, valign: 'middle'},
+    headStyles: {fontStyle: 'bold', fontSize: 8.5, fillColor: PDF_RED, textColor: [255, 255, 255]},
+    columnStyles: {0: {fontStyle: 'bold', cellWidth: 82}, 4: {fontStyle: 'bold', cellWidth: 46}},
+    didParseCell: d => { if (d.section === 'body' && d.column.index === 4){ d.cell.styles.textColor = KC[m.rows[d.row.index].k]; } },
+    didDrawPage: () => header('EXERCÍCIO POR EXERCÍCIO', st.name)});
+  // um exercício por página
+  const shade = (kgs, kg) => { const t = kgs.length > 1 ? kgs.indexOf(kg) / (kgs.length - 1) : 1; return [Math.round(240 - t * (240 - PDF_RED[0])), Math.round(160 - t * 160), Math.round(160 - t * 160)]; };
+  const axisY = (x, y, w, h, y0, y1, step, fmt) => { font('normal', 7, [120, 110, 110]); doc.setDrawColor(225, 220, 220); doc.setLineWidth(0.2); for (let v = y0; v <= y1 + 1e-9; v += step){ const yy = y + h - (v - y0) / (y1 - y0) * h; doc.line(x, yy, x + w, yy); doc.text(fmt(v), x - 2, yy + 1.2, {align: 'right'}); } };
+  const loadChart = (r, x, y, w, h) => {
+    const pts = (r.U === 'kg' ? repSessions(r.ser) : r.ser.map(s => ({d: s.d, kg: s.best.kg}))).slice(-12); if (!pts.length) return;
+    const lo = Math.min(...pts.map(p => p.kg)), hi = Math.max(...pts.map(p => p.kg)), range = (hi - lo) || Math.max(hi * 0.2, 2);
+    const step = [0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100].find(s => range / s <= 4) || 100;
+    const y0 = Math.max(0, Math.floor(lo / step) * step - step), y1 = Math.ceil(hi / step) * step + step;
+    axisY(x, y, w, h, y0, y1, step, v => fmtKg(v));
+    const px = i => x + (pts.length === 1 ? w / 2 : 6 + i * (w - 12) / (pts.length - 1)), py = v => y + h - (v - y0) / (y1 - y0) * h;
+    doc.setDrawColor(...PDF_RED); doc.setLineWidth(0.8);
+    pts.forEach((p, i) => { if (i) doc.line(px(i - 1), py(pts[i - 1].kg), px(i), py(p.kg)); });
+    pts.forEach((p, i) => { doc.setFillColor(...PDF_RED); doc.circle(px(i), py(p.kg), 1.2, 'F'); font('bold', 7, PDF_INK); doc.text(fmtKg(p.kg), px(i), py(p.kg) - 2.6, {align: 'center'}); font('normal', 6.5, [120, 110, 110]); doc.text(ddmm(p.d), px(i), y + h + 5, {align: 'center'}); });
+  };
+  const repsChart = (r, x, y, w, h) => {
+    const rs = repSessions(r.ser).slice(-8); if (!rs.length) return;
+    const hi = Math.max(...rs.flatMap(p => p.reps)), step = hi > 24 ? 10 : hi > 12 ? 5 : 2, y1 = Math.ceil((hi + 1) / step) * step;
+    axisY(x, y, w, h, 0, y1, step, v => String(v));
+    const kgs = [...new Set(rs.map(p => p.kg))].sort((a, b) => a - b), slot = w / rs.length, nb = Math.max(...rs.map(p => p.reps.length)), gap = 0.8;
+    const bw = Math.min(7, (slot * 0.8 - gap * (nb - 1)) / nb);
+    rs.forEach((p, i) => {
+      const cx = x + slot * i + slot / 2, w0 = p.reps.length * bw + gap * (p.reps.length - 1), x0 = cx - w0 / 2;
+      p.reps.forEach((v, k) => { const bh = v / y1 * h, bx = x0 + k * (bw + gap); doc.setFillColor(...shade(kgs, p.kg)); doc.roundedRect(bx, y + h - bh, bw, bh, 0.8, 0.8, 'F'); font('bold', 6.5, PDF_INK); doc.text(String(v), bx + bw / 2, y + h - bh - 1.2, {align: 'center'}); });
+      if (i === 0 || p.kg !== rs[i - 1].kg){ font('bold', 7, PDF_RED); doc.text(fmtKg(p.kg) + ' kg', cx, y + h - Math.max(...p.reps) / y1 * h - 5, {align: 'center'}); }
+      font('normal', 6.5, [120, 110, 110]); doc.text(ddmm(p.d), cx, y + h + 5, {align: 'center'});
+    });
+  };
+  m.rows.forEach(r => {
+    doc.addPage(); header(r.name.toUpperCase(), st.name);
+    let px = M; px += pill(r.k, px, 42) + 4;
+    font('normal', 9, PDF_INK); doc.text(r.k === 'up' ? EPTXT.up : r.k === 'few' ? 'Ainda são poucos treinos para avaliar.' : r.since + (r.since === 1 ? ' treino' : ' treinos') + ' sem superar o melhor.', px, 42);
+    const two = r.U === 'kg', cw = two ? (W - 2 * M - 14) / 2 : W - 2 * M - 8;
+    font('bold', 8, [120, 110, 110]); doc.text((r.U === 's' ? 'TEMPO' : r.U === 'reps' ? 'REPETIÇÕES' : 'CARGA') + ' EM CADA TREINO', M, 54);
+    loadChart(r, M + 8, 60, cw - 8, 82);
+    if (two){ font('bold', 8, [120, 110, 110]); doc.text('REPETIÇÕES DE CADA SÉRIE', M + cw + 14, 54); repsChart(r, M + cw + 22, 60, cw - 8, 82); }
+    [['INÍCIO', r.first], ['MELHOR', r.best], ['ÚLTIMO TREINO', r.last]].forEach(([l, p], i) => { const x = M + i * 91, y = 158; doc.setFillColor(...PDF_GRAY); doc.roundedRect(x, y, 85, 30, 3, 3, 'F'); font('bold', 7.5, [120, 110, 110]); doc.text(l + ' · ' + ddmm(p.d), x + 6, y + 9); font('x', 13, PDF_INK); doc.text(epMark(p, r.U), x + 6, y + 20, {maxWidth: 76}); });
+  });
+  if (m.plan){ doc.addPage(); header('PRÓXIMOS PASSOS', st.name); font('normal', 12, PDF_INK); doc.text(doc.splitTextToSize(m.plan, W - 2 * M), M, 46); }
+  return doc;
+}
+async function epPDFGo(btn){
+  const c = state.evoPres, st = c && db.students.find(s => s.id === c.sid); if (!st) return;
+  const t0 = btn ? btn.textContent : ''; if (btn){ btn.disabled = true; btn.textContent = 'Gerando PDF...'; }
+  try {
+    const doc = await epPDF(epModel(st)), name = ('Evolução - ' + st.name + ' - ' + isoToday().split('-').reverse().join('-')).replace(/[\\/:*?"<>|]+/g, '').trim() + '.pdf', blob = doc.output('blob');
+    const file = typeof File === 'function' ? new File([blob], name, {type: 'application/pdf'}) : null, mobile = matchMedia('(pointer: coarse)').matches;
+    let cdl = null; try { cdl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch(_){ cdl = null; }
+    if (cdl){ try { await cdl.save({filename: name, data: blob}); toast('PDF da evolução pronto'); } catch (e){ if (!e || e.code !== 'declined') toast('Não deu para salvar o PDF por aqui.'); } return; }
+    if (mobile && file && navigator.canShare && navigator.canShare({files: [file]})){ try { await navigator.share({files: [file], title: name}); } catch (e){ if (e && e.name !== 'AbortError') doc.save(name); } }
+    else doc.save(name);
+    toast('PDF da evolução pronto');
+  } catch (e){ console.error(e); toast('Não consegui gerar o PDF. Verifique a internet e tente de novo.'); }
+  finally { if (btn && btn.isConnected){ btn.disabled = false; btn.textContent = t0; } }
+}
 function drawCharts(){ document.querySelectorAll('[data-chart]').forEach(drawChart); }
 let rzT; window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(drawCharts, 120); });
 
@@ -3616,7 +3792,7 @@ function evolution(st){
   const recent = ser.slice(-6).reverse();
   const nS = Math.max(...ser.map(s => s.sets.length));
   const table = `<details class="ctable"><summary>Ver tabela</summary><div class="tablewrap"><table><thead><tr><th>Data</th>${Array.from({length: nS}, (_, k) => `<th>S${k + 1}</th>`).join('')}</tr></thead><tbody>${recent.map(s => `<tr><td>${ddmm(s.d)}</td>${Array.from({length: nS}, (_, k) => { const p = s.sets[k]; return `<td>${p ? (U === 's' ? fmtKg(p.kg) + ' s' + (p.reps ? ' · ' + esc(p.reps) : '') : fmtKg(p.kg) + ' × ' + esc(p.reps || '–')) : '–'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div></details>`;
-  return `<section class="card evo-head">
+  return `${state.mode !== 'aluno' ? `<div class="evpres"><button type="button" class="btn sm" data-act="ep-open" data-v="${st.id}">Apresentar evolução</button></div>` : ''}<section class="card evo-head">
       <label class="small muted" for="evo-sel">Exercício</label>
       <select id="evo-sel" class="selbox" data-change="evo">${rows.map(r => `<option value="${r.id}" ${r.id === cur.id ? 'selected' : ''}>${esc(lib(r.id).name)}</option>`).join('')}</select>
       ${ctx}
@@ -4149,7 +4325,7 @@ function render(){ try { nextTick(); } catch(e){} render0(); polishAfter(); try 
 function render0(){ autoFinish();
   if (AUTH.screen !== 'app'){ document.body.classList.remove('pm'); app.innerHTML = authView(); return; }
   document.body.classList.toggle('pm', state.mode !== 'aluno');
-  app.innerHTML = header() + (state.mode === 'aluno' ? studentView() : trainerView()) + (state.mode === 'aluno' ? '' : presHTML());
+  app.innerHTML = header() + (state.mode === 'aluno' ? studentView() : trainerView()) + (state.mode === 'aluno' ? '' : presHTML() + epHTML());
   drawCharts();
   if (state.done && state.mode === 'aluno' && state.done.step !== 'eff') renderSticker();
 }
@@ -4335,6 +4511,14 @@ document.addEventListener('click', e => {
   else if (act === 'volr-reset'){ const s = stu(); delete s.volRange; save(); render(); }
   else if (act === 'volmode'){ state.volMode = v; render(); }
   else if (act === 'volday'){ state.volDay = v; render(); }
+  else if (act === 'ep-open'){ state.evoPres = {sid: v, step: 'setup', range: 'proto', sel: null, plan: '', i: 0}; render(); }
+  else if (act === 'ep-close'){ state.evoPres = null; render(); }
+  else if (act === 'ep-range'){ if (state.evoPres){ state.evoPres.range = v; state.evoPres.sel = null; render(); } }
+  else if (act === 'ep-selall' || act === 'ep-selatt' || act === 'ep-selnone'){ const c = state.evoPres, st2 = c && db.students.find(x => x.id === c.sid); if (st2){ c.sel = {}; epRows(st2, epStart(st2, c.range)).forEach(r => { if (act === 'ep-selall' || (act === 'ep-selatt' && ['down', 'stuck', 'flat'].includes(r.k))) c.sel[r.id] = true; }); render(); } }
+  else if (act === 'ep-show'){ if (state.evoPres){ state.evoPres.step = 'show'; state.evoPres.i = 0; render(); } }
+  else if (act === 'ep-back'){ if (state.evoPres){ state.evoPres.step = 'setup'; render(); } }
+  else if (act === 'ep-go'){ if (state.evoPres){ state.evoPres.i = Math.max(0, +v); render(); } }
+  else if (act === 'ep-pdf'){ epPDFGo(b); }
   else if (act === 'pres-open'){ state.pres = {sid: stu().id, i: 0}; render(); }
   else if (act === 'pres-close'){ state.pres = null; render(); }
   else if (act === 'pres-go'){ if (state.pres){ state.pres.i = Math.max(0, +v); render(); } }
