@@ -1907,3 +1907,7 @@ body.pm .setbtn{display:flex;align-items:center;justify-content:center}
 /* fileira com o mesmo vidro dos outros cartões */
 .frow{background:var(--glass)!important;border:1px solid var(--gline)!important;border-radius:22px!important;box-shadow:var(--cardsh);-webkit-backdrop-filter:blur(18px) saturate(1.15);backdrop-filter:blur(18px) saturate(1.15)}
 .fscroll > .fitem{background:var(--surface)!important}
+
+/* cartão "Seu plano" do Perfil: não herda o layout do aviso de vencimento */
+.plancard:has(.plgrid){grid-template-columns:minmax(0,1fr)!important;align-items:stretch;padding:18px 20px}
+.plancard:has(.plgrid) > *{grid-column:1 / -1}
