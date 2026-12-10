@@ -1971,3 +1971,7 @@ body.pm .setbtn{display:flex;align-items:center;justify-content:center}
 .pshow{--iconbg:rgba(255,255,255,.1)}
 .pshow .icon{color:#fff}
 .pqresp .linkbtn{min-height:0;padding:0;font-size:inherit}
+
+/* cartão "Seu plano" do Perfil: não herda o layout do aviso de vencimento */
+.plancard:has(.plgrid){grid-template-columns:minmax(0,1fr)!important;align-items:stretch;padding:18px 20px}
+.plancard:has(.plgrid) > *{grid-column:1 / -1}
