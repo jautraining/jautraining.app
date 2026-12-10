@@ -1272,13 +1272,13 @@ function buildEntries(d, dr, auto){
       const rec = dr[ex.id]; if (!rec) return;
       const used = usedItems(ex, rec);
       const sets = targets(ex).map((_, si) => { const s = (rec.sets || {})[si] || {};
-        return {done: !!s.done || (!!auto && (s.parts || []).some(p => p && p.reps)), type: stypeOf(ex, si), parts: used.map((_, pi) => { const sp = (s.parts && s.parts[pi]) || {}, o = {kg: sp.kg || '', reps: sp.reps || ''};
+        return {done: !!s.done || (!!auto && (s.parts || []).some(p => p && p.reps)), type: stypeOf(ex, si), parts: used.map((_, pi) => { const sp = (s.parts && s.parts[pi]) || {}, o = {kg: sp.kg || '', reps: sp.reps || ''}; if (sp.ex && plOf(ex, pi)) o.ex = sp.ex;
           const sm = tecOfMeth(ex.method) && ex.series && ex.series[si] && ex.series[si].m;
           if (sm && sp.drops && sp.drops.some(d => d && (d.kg || d.reps))) o.drops = sp.drops.slice(0, tecN(ex)).map(d => ({kg: (d && d.kg) || '', reps: (d && d.reps) || ''}));
           if (sm && sp.blocks && sp.blocks.some(Boolean)) o.blocks = sp.blocks.slice(0, tecN(ex) - 1).map(x => x || '');
           return o; })}; });
       const comment = (rec.comment || '').trim();
-      if (comment || sets.some(s => s.done || s.parts.some(p => p.kg || p.reps))) entries.push({exId: ex.id, items: used, alt: used.some((u, k) => u !== ex.items[k]), method: ex.method, meas: ex.items.map((_, k) => measOf(ex, k)), nokg: ex.items.map((_, k) => nkOf(ex, k)), sets, comment});
+      if (comment || sets.some(s => s.done || s.parts.some(p => p.kg || p.reps))) entries.push({exId: ex.id, items: used, alt: used.some((u, k) => u !== ex.items[k]), method: ex.method, meas: ex.items.map((_, k) => measOf(ex, k)), nokg: ex.items.map((_, k) => nkOf(ex, k)), ...(ex.items.some((_, k) => plOf(ex, k)) ? {pl: ex.items.map((_, k) => plOf(ex, k))} : {}), sets, comment});
     });
   return entries;
 }
@@ -1396,7 +1396,7 @@ function homeWeek(st){
 }
 function homeHigh(st){
   const ls = hWeek(st, 0), prs = prHistory(st).prs, out = [];
-  const seen = new Map(); ls.forEach(l => (prs[l.id] || []).forEach(p => seen.set(p.libId, {n: lib(p.libId).name, v: p.t ? p.reps + ' s' + (p.kg ? ' com ' + fmtKg(p.kg) + ' kg' : '') : fmtKg(p.kg) + ' kg × ' + p.reps})));
+  const seen = new Map(); ls.forEach(l => (prs[l.id] || []).forEach(p => seen.set(p.libId, {n: lib(p.libId).name, v: p.t ? p.reps + ' s' + (p.kg ? ' com ' + fmtKg(p.kg) + ' kg' : '') : ldV(p.kg, p.pl) + ' × ' + p.reps})));
   seen.forEach(v => out.push(v));
   return `<section class="card hhigh"><div class="sechd"><p class="eyebrow">Recordes da semana</p>${out.length ? `<span class="muted small">${out.length}</span>` : ''}</div>
     ${out.length ? `<div class="hprs">${out.slice(-4).reverse().map(p => `<div><span class="hpi">🏆</span><span><b>${esc(p.n)}</b><small>${esc(p.v)}</small></span></div>`).join('')}</div>`
@@ -1497,7 +1497,7 @@ function protoSave(s, name, days){
 }
 const nextProtoName = n => { const m = String(n || '').match(/^(.*?)(\d+)\s*$/); return m ? m[1] + (+m[2] + 1) : (n ? n + ' 2' : 'Protocolo 2'); };
 function loadFirstLast(st, id){
-  const pts = []; st.logs.slice().sort((a, b) => a.date < b.date ? -1 : 1).forEach(l => l.entries.forEach(e => { const pi = e.items.indexOf(id); if (pi < 0) return; let m = 0; e.sets.forEach(x => { if ((x.type || 'trab') !== 'trab') return; const k = numKg((x.parts[pi] || {}).kg); if (k > m) m = k; }); if (m) pts.push({d: l.date, kg: m}); }));
+  const pts = []; st.logs.slice().sort((a, b) => a.date < b.date ? -1 : 1).forEach(l => l.entries.forEach(e => { const pi = e.items.indexOf(id); if (pi < 0) return; let m = 0; e.sets.forEach(x => { if ((x.type || 'trab') !== 'trab') return; const k = partV(e, pi, x.parts[pi] || {}); if (k > m) m = k; }); if (m) pts.push({d: l.date, kg: m, pl: plE(e, pi)}); }));
   return pts.length ? {first: pts[0], last: pts[pts.length - 1], n: pts.length} : null;
 }
 function presSlides(st){
@@ -1511,7 +1511,7 @@ function presSlides(st){
   slides.push(`<p class="eyebrow">Volume semanal</p><h2 class="serif">Séries por grupo muscular</h2>${vb ? `<p class="muted small">Comparado com ${esc(B.label)}</p>` : ''}${volTable(va.week, vb && vb.week, true)}`);
   const ids = []; days.forEach(x => st.days[x.k].ex.forEach(ex => ex.items.forEach(i => { if (!ids.includes(i)) ids.push(i); })));
   const ev = ids.map(i => ({i, r: loadFirstLast(st, i)})).filter(x => x.r && x.r.n > 1 && x.r.last.kg > x.r.first.kg).sort((a, b) => (b.r.last.kg - b.r.first.kg) - (a.r.last.kg - a.r.first.kg)).slice(0, 6);
-  if (ev.length) slides.push(`<p class="eyebrow">Sua evolução</p><h2 class="serif">Cargas que mais subiram</h2><div class="ps-ev">${ev.map(x => `<div><b>${esc(lib(x.i).name)}</b><span>${fmtKg(x.r.first.kg)} kg <i>→</i> <strong>${fmtKg(x.r.last.kg)} kg</strong></span><em>+${fmtKg(x.r.last.kg - x.r.first.kg)} kg desde ${esc(dueBR(x.r.first.d.slice(0, 10)))}</em></div>`).join('')}</div>`);
+  if (ev.length) slides.push(`<p class="eyebrow">Sua evolução</p><h2 class="serif">Cargas que mais subiram</h2><div class="ps-ev">${ev.map(x => `<div><b>${esc(lib(x.i).name)}</b><span>${ldV(x.r.first.kg, x.r.last.pl)} <i>→</i> <strong>${ldV(x.r.last.kg, x.r.last.pl)}</strong></span><em>${x.r.last.pl ? plDelta(x.r.first.kg, x.r.last.kg) : '+' + fmtKg(x.r.last.kg - x.r.first.kg) + ' kg'} desde ${esc(dueBR(x.r.first.d.slice(0, 10)))}</em></div>`).join('')}</div>`);
   return slides;
 }
 function presHTML(){
@@ -1535,6 +1535,31 @@ const measOf = (ex, k) => (ex && ex.meas && ex.meas[k]) || 'reps';
 
 const nkOf = (ex, k) => !!(ex && ex.nokg && ex.nokg[k]);
 const nkE = (e, pi) => !!(e && e.nokg && e.nokg[pi]);
+/* ---------- carga em placas ---------- */
+const plOf = (ex, k) => !!(ex && ex.pl && ex.pl[k]);
+const plE = (e, pi) => !!(e && e.pl && e.pl[pi]);
+const plVal = (pk, x) => pk + Math.min(Math.max(numKg(x) || 0, 0), 9.9) / 20;
+const plDec = v => { const pk = Math.floor(v * 2 + 1e-9) / 2; return {pk, x: Math.round((v - pk) * 200) / 10}; };
+const plWord = n => Number(n) === 1 ? 'placa' : 'placas';
+const plTxt = (pk, x) => { const e = numKg(x) || 0; return fmtKg(pk) + ' ' + plWord(pk) + (e > 0 ? ' + ' + fmtKg(e) + ' kg' : ''); };
+const plShort = (pk, x) => { const e = numKg(x) || 0; return fmtKg(pk) + (e > 0 ? '+' + fmtKg(e) + 'kg' : ''); };
+const plTxtV = v => { const d = plDec(v); return plTxt(d.pk, d.x); };
+const plShortV = v => { const d = plDec(v); return plShort(d.pk, d.x); };
+const plLbl = v => { const d = plDec(v); return fmtKg(d.pk) + ' pl' + (d.x > 0 ? ' +' + fmtKg(d.x) + 'kg' : ''); };
+const ldV = (v, pl) => pl ? plTxtV(v) : fmtKg(v) + ' kg';
+const partV = (e, pi, p) => { const k = numKg(p && p.kg); return k === null ? null : plE(e, pi) ? plVal(k, p.ex) : k; };
+function plDelta(a, b){
+  const A = plDec(a), B = plDec(b), dp = B.pk - A.pk, dx = Math.round((B.x - A.x) * 10) / 10;
+  if (dp) return (dp > 0 ? '+' : '−') + fmtKg(Math.abs(dp)) + ' ' + plWord(Math.abs(dp));
+  if (dx) return (dx > 0 ? '+' : '−') + fmtKg(Math.abs(dx)) + ' kg extra';
+  return '=';
+}
+function plStamp(st, libId){
+  (st.logs || []).forEach(l => (l.entries || []).forEach(e => { const pi = (e.items || []).indexOf(libId); if (pi < 0) return;
+    if (!e.pl || !e.pl[pi]){ e.pl = (e.items || []).map((_, j) => j === pi ? true : plE(e, j)); } }));
+  if (typeof dataVer !== 'undefined') dataVer++;
+}
+
 const TEC = {drop: {l: 'Drop', def: 1}, blocos: {l: 'Blocos', def: 3}};
 const tecOfMeth = id => { const m = db.methods.find(x => x.id === id); return (m && TEC[m.tec]) ? m.tec : ''; };
 const tecN = ex => { const tec = tecOfMeth(ex.method), n = parseInt(ex.tecN); return Math.max(tec === 'blocos' ? 2 : 1, Math.min(6, n || (TEC[tec] ? TEC[tec].def : 2))); };
@@ -1544,15 +1569,15 @@ function partVol(p, kg, r){
   if (kg) (p.blocks || []).forEach(b => { v += kg * (parseInt(b) || 0); });
   return v;
 }
-function extraTxt(p){
+function extraTxt(p, u){ u = u || 'kg';
   const out = [];
-  (p.drops || []).forEach(d => { if (d && (d.kg || d.reps)) out.push('drop ' + (d.kg ? d.kg + ' kg × ' : '') + (d.reps || '–')); });
+  (p.drops || []).forEach(d => { if (d && (d.kg || d.reps)) out.push('drop ' + (d.kg ? d.kg + ' ' + u + ' × ' : '') + (d.reps || '–')); });
   const b = (p.blocks || []).filter(Boolean); if (b.length) out.push('blocos ' + [p.reps || '–', ...b].join(' + '));
   return out.length ? ' (' + out.join(', ') + ')' : '';
 }
-function partTxt(e, p, pi){ const t = e.meas && e.meas[pi] === 'tempo', nk = nkE(e, pi); return (nk ? '' : (p.kg || '–') + ' kg × ') + (p.reps || '–') + (t ? ' s' : nk ? ' reps' : '') + extraTxt(p); }
-function measOpts(ex, k){ const v = (nkOf(ex, k) ? 's' : '') + measOf(ex, k);
-  return [['reps', 'Carga + reps'], ['sreps', 'Só reps'], ['tempo', 'Carga + tempo'], ['stempo', 'Só tempo']].map(([o, l]) => `<option value="${o}" ${v === o ? 'selected' : ''}>${l}</option>`).join(''); }
+function partTxt(e, p, pi){ const t = e.meas && e.meas[pi] === 'tempo', nk = nkE(e, pi), pl = plE(e, pi); return (nk ? '' : pl ? (p.kg ? plTxt(numKg(p.kg) || 0, p.ex) : '–') + ' × ' : (p.kg || '–') + ' kg × ') + (p.reps || '–') + (t ? ' s' : nk ? ' reps' : '') + extraTxt(p, pl ? 'placas' : 'kg'); }
+function measOpts(ex, k){ const v = plOf(ex, k) ? 'preps' : (nkOf(ex, k) ? 's' : '') + measOf(ex, k);
+  return [['reps', 'Carga (kg) + reps'], ['preps', 'Placas + reps'], ['sreps', 'Só reps'], ['tempo', 'Carga + tempo'], ['stempo', 'Só tempo']].map(([o, l]) => `<option value="${o}" ${v === o ? 'selected' : ''}>${l}</option>`).join(''); }
 function tecBox(ex){
   const tec = tecOfMeth(ex.method); if (!tec) return '';
   const n = tecN(ex), marked = (ex.series || []).filter(s => s.m).length, dr = tec === 'drop';
@@ -1575,7 +1600,7 @@ function tecSub(ex, si, s, np, conj){
     const cells = Array.from({length: np}, (_, pi) => {
       const v = (s.parts && s.parts[pi]) || {}, at = `data-k="${d}" data-ex="${ex.id}" data-set="${si}" data-part="${pi}"`;
       const kgCell = !dr ? '<span class="fld samekg" aria-hidden="true">mesma carga</span>' : nkOf(ex, pi) ? '<span class="fld nokg">sem carga</span>'
-        : `<label class="fld"><input id="dk-${ex.id}-${si}-${pi}-${d}" inputmode="decimal" autocomplete="off" aria-label="Carga do drop ${d + 1}, série ${si + 1}${conj ? ' ' + L(pi) : ''}" data-in="dkg" ${at} value="${esc(((v.drops && v.drops[d]) || {}).kg || '')}"><span>kg</span></label>`;
+        : `<label class="fld"><input id="dk-${ex.id}-${si}-${pi}-${d}" inputmode="decimal" autocomplete="off" aria-label="Carga do drop ${d + 1}, série ${si + 1}${conj ? ' ' + L(pi) : ''}" data-in="dkg" ${at} value="${esc(((v.drops && v.drops[d]) || {}).kg || '')}"><span>${plOf(ex, pi) ? 'pl' : 'kg'}</span></label>`;
       const rv = dr ? (((v.drops && v.drops[d]) || {}).reps || '') : ((v.blocks && v.blocks[d]) || '');
       const repCell = `<label class="fld"><input id="${dr ? 'dr' : 'bk'}-${ex.id}-${si}-${pi}-${d}" inputmode="numeric" autocomplete="off" aria-label="Repetições ${dr ? 'do drop ' + (d + 1) : 'do ' + (d + 2) + 'º bloco'}, série ${si + 1}${conj ? ' ' + L(pi) : ''}" data-in="${dr ? 'dreps' : 'blk'}" ${at} value="${esc(rv)}"><span>reps</span></label>`;
       return `<div class="part ${conj ? 'withl' : ''}">${conj ? `<span class="plabel">${L(pi)}</span>` : ''}<span class="target tecl">${lbl}</span>${kgCell}${repCell}</div>`;
@@ -1602,7 +1627,7 @@ function restBeep(){
   } catch(e){}
 }
 const tgtFmt = (t, m) => m === 'tempo' && t && !/s|seg|min/i.test(t) ? t + ' s' : t;
-const markTxt = b => (b.kg ? fmtKg(b.kg) + ' kg × ' : '') + b.reps + (b.t ? ' s' : '');
+const markTxt = b => (b.kg ? ldV(b.kg, b.pl) + ' × ' : '') + b.reps + (b.t ? ' s' : '');
 const stypeOf = (ex, i) => (ex.series && ex.series[i] && ex.series[i].type) || 'trab';
 const countType = (ex, t) => (ex.series || []).filter(s => s.type === t).length;
 const dot = t => `<i class="sdot ${t}" title="${STYPES[t].l}"></i>`;
@@ -1699,7 +1724,7 @@ const beats = (c, b) => !b || c.kg > b.kg || (c.kg === b.kg && c.reps > b.reps);
 function bestSets(e, pi){
   const out = [];
   e.sets.forEach((s, si) => { if ((s.type || 'trab') !== 'trab' || s.done === false) return; const p = s.parts[pi]; if (!p) return;
-    const tmp = !!(e.meas && e.meas[pi] === 'tempo') || nkE(e, pi), kg0 = numKg(p.kg), r = parseInt(p.reps) || 0; if ((kg0 || tmp) && r) out.push({kg: kg0 || 0, reps: r, si}); });
+    const tmp = !!(e.meas && e.meas[pi] === 'tempo') || nkE(e, pi), kg0 = partV(e, pi, p), r = parseInt(p.reps) || 0; if ((kg0 || tmp) && r) out.push({kg: kg0 || 0, reps: r, si, pl: plE(e, pi)}); });
   return out;
 }
 let prCache = {k: null, v: null}, dataVer = 0;
@@ -1710,8 +1735,8 @@ function prHistory(st){
   st.logs.slice().sort((a, b) => a.date < b.date ? -1 : 1).forEach(l => l.entries.forEach(e => e.items.forEach((lid, pi) => {
     bestSets(e, pi).forEach(c => {
       const t = !!(e.meas && e.meas[pi] === 'tempo');
-      if (best[lid] && beats(c, best[lid])){ (prs[l.id] = prs[l.id] || []).push({libId: lid, kg: c.kg, reps: c.reps, si: c.si, exId: e.exId, t}); count++; }
-      if (beats(c, best[lid])) best[lid] = {kg: c.kg, reps: c.reps, date: l.date, t};
+      if (best[lid] && beats(c, best[lid])){ (prs[l.id] = prs[l.id] || []).push({libId: lid, kg: c.kg, reps: c.reps, si: c.si, exId: e.exId, t, pl: c.pl}); count++; }
+      if (beats(c, best[lid])) best[lid] = {kg: c.kg, reps: c.reps, date: l.date, t, pl: c.pl};
     });
   })));
   prCache = {k: key, v: {best, prs, count}};
@@ -1721,11 +1746,11 @@ function draftPRs(st, ex, rec){
   const out = new Set(); if (!rec || !rec.sets) return out;
   const h = prHistory(st).best;
   usedItems(ex, rec).forEach((lid, pi) => {
-    let b = h[lid] ? {kg: h[lid].kg, reps: h[lid].reps} : null; if (!b) return;
+    let b = h[lid] ? {kg: h[lid].kg, reps: h[lid].reps} : null; if (!b) return; const isPl = plOf(ex, pi);
     targets(ex).forEach((_, si) => {
       if (stypeOf(ex, si) !== 'trab') return; const s = rec.sets[si]; if (!s || !s.done) return;
       const p = s.parts && s.parts[pi]; if (!p) return;
-      const c = {kg: numKg(p.kg), reps: parseInt(p.reps) || 0}; if ((!c.kg && measOf(ex, pi) !== 'tempo') || !c.reps) return; c.kg = c.kg || 0;
+      const k0 = numKg(p.kg), c = {kg: k0 !== null && isPl ? plVal(k0, p.ex) : k0, reps: parseInt(p.reps) || 0}; if ((!c.kg && measOf(ex, pi) !== 'tempo') || !c.reps) return; c.kg = c.kg || 0;
       if (beats(c, b)){ out.add(si + '-' + pi); b = c; }
     });
   });
@@ -1761,7 +1786,7 @@ function achStats(st){
       w = new Date(w); w.setDate(w.getDate() + 7); }
   }
   let vol = 0;
-  st.logs.forEach(l => l.entries.forEach(e => e.sets.forEach(s => { if (s.done === false || (s.type || 'trab') !== 'trab') return; s.parts.forEach((p, pi) => { if (e.meas && e.meas[pi] === 'tempo') return; const kg = numKg(p.kg), r = parseInt(p.reps) || 0; vol += partVol(p, kg, r); }); })));
+  st.logs.forEach(l => l.entries.forEach(e => e.sets.forEach(s => { if (s.done === false || (s.type || 'trab') !== 'trab') return; s.parts.forEach((p, pi) => { if ((e.meas && e.meas[pi] === 'tempo') || plE(e, pi)) return; const kg = numKg(p.kg), r = parseInt(p.reps) || 0; vol += partVol(p, kg, r); }); })));
   return {total: st.logs.length, fullWeeks, bestStreak, prs: prHistory(st).count, tons: vol / 1000};
 }
 function unlocked(st){ const s = achStats(st); return ACH.filter(a => s[a.k] >= a.v); }
@@ -1811,7 +1836,7 @@ function touchStart(){ db.draftMeta = db.draftMeta || {}; const k = draftKey(); 
 function doneData(st){
   const l = st.logs.find(x => x.id === state.done.logId); if (!l) return null;
   let sets = 0, vol = 0;
-  l.entries.forEach(e => e.sets.forEach(x => { if (!x.done) return; sets++; if ((x.type || 'trab') !== 'trab') return; x.parts.forEach((p, pi) => { if (e.meas && e.meas[pi] === 'tempo') return; const kg = numKg(p.kg), r = parseInt(p.reps) || 0; vol += partVol(p, kg, r); }); }));
+  l.entries.forEach(e => e.sets.forEach(x => { if (!x.done) return; sets++; if ((x.type || 'trab') !== 'trab') return; x.parts.forEach((p, pi) => { if ((e.meas && e.meas[pi] === 'tempo') || plE(e, pi)) return; const kg = numKg(p.kg), r = parseInt(p.reps) || 0; vol += partVol(p, kg, r); }); }));
   return {l, sets, vol: Math.round(vol)};
 }
 function doneView(st){
@@ -1862,7 +1887,7 @@ function topPR(st, l){
     if (sc > topScore){ topScore = sc; top = p; }
   });
   if (!top) return null;
-  return {name: lib(top.libId).name, val: top.kg ? fmtKg(top.kg) + ' kg' : top.reps + (top.t ? ' s' : ' reps')};
+  return {name: lib(top.libId).name, val: top.kg ? ldV(top.kg, top.pl) : top.reps + (top.t ? ' s' : ' reps')};
 }
 function drawTrophy(ctx, x, y, s){
   ctx.save(); ctx.translate(x, y); ctx.scale(s / 24, s / 24);
@@ -2042,7 +2067,7 @@ function whenTxt(iso){
 }
 function logStats(l){
   let sets = 0, vol = 0;
-  l.entries.forEach(e => e.sets.forEach(x => { if (!x.done) return; sets++; if ((x.type || 'trab') !== 'trab') return; x.parts.forEach((p, pi) => { if (e.meas && e.meas[pi] === 'tempo') return; const kg = numKg(p.kg), r = parseInt(p.reps) || 0; vol += partVol(p, kg, r); }); }));
+  l.entries.forEach(e => e.sets.forEach(x => { if (!x.done) return; sets++; if ((x.type || 'trab') !== 'trab') return; x.parts.forEach((p, pi) => { if ((e.meas && e.meas[pi] === 'tempo') || plE(e, pi)) return; const kg = numKg(p.kg), r = parseInt(p.reps) || 0; vol += partVol(p, kg, r); }); }));
   return {sets, vol: Math.round(vol)};
 }
 function feedView(){
@@ -2797,9 +2822,9 @@ function apCargas(s){
   const d = s.days[state.editDay], ids = [...new Set(d.ex.flatMap(e => e.items))];
   if (!ids.length) return `<p class="small muted">Adicione exercícios ao dia para ver as últimas cargas de ${esc(s.name.split(' ')[0])} em cada um.</p>`;
   const best = prHistory(s).best;
-  const last = id => { for (let i = s.logs.length - 1; i >= 0; i--){ const l = s.logs[i]; for (const e of l.entries){ const pi = e.items.indexOf(id); if (pi > -1){ const w = workKg({entry: e, pi}); if (w.length) return {l, w}; } } } return null; };
+  const last = id => { for (let i = s.logs.length - 1; i >= 0; i--){ const l = s.logs[i]; for (const e of l.entries){ const pi = e.items.indexOf(id); if (pi > -1){ const w = workKg({entry: e, pi}); if (w.length) return {l, w, pl: plE(e, pi)}; } } } return null; };
   return `<ul class="apload">${ids.map(id => { const r = last(id), b = best[id];
-    return `<li><b>${esc(lib(id).name)}</b>${r ? `<span>Último (${esc(ddmm(r.l.date))}): <b>${r.w.map(fmtKg).join(' · ')} kg</b></span>` : '<span class="muted">Ainda sem registro de carga</span>'}${b ? `<span class="small muted">Recorde: ${fmtKg(b.kg)} kg${b.reps ? ' × ' + b.reps : ''}</span>` : ''}</li>`; }).join('')}</ul>
+    return `<li><b>${esc(lib(id).name)}</b>${r ? `<span>Último (${esc(ddmm(r.l.date))}): <b>${wTxt(r.w, r.pl)}</b></span>` : '<span class="muted">Ainda sem registro de carga</span>'}${b ? `<span class="small muted">Recorde: ${ldV(b.kg, b.pl)}${b.reps ? ' × ' + b.reps : ''}</span>` : ''}</li>`; }).join('')}</ul>
     <button type="button" class="linkbtn" data-act="p-track" data-v="${s.id}">Ver todas as cargas</button>`;
 }
 function apoioHTML(s){
@@ -3248,24 +3273,25 @@ function refPart(ref, type, ord){
   const same = ref.entry.sets.filter(x => (x.type || 'trab') === type);
   const x = same[ord] || same[same.length - 1]; return x ? x.parts[ref.pi] : null;
 }
-function workKg(ref){ return ref.entry.sets.filter(x => (x.type || 'trab') === 'trab').map(x => x.parts[ref.pi] && numKg(x.parts[ref.pi].kg)).filter(Boolean); }
+function workKg(ref){ return ref.entry.sets.filter(x => (x.type || 'trab') === 'trab').map(x => x.parts[ref.pi] && partV(ref.entry, ref.pi, x.parts[ref.pi])).filter(Boolean); }
+const wTxt = (w, pl) => pl ? w.map(plShortV).join(' · ') + ' placas' : w.map(fmtKg).join(' · ') + ' kg';
 function refLine(st, refs, conj){
   const ok = refs.filter(Boolean); if (!ok.length) return '';
   const txt = refs.map((r, k) => { if (!r) return ''; const w = workKg(r);
     const tm = r.entry.meas && r.entry.meas[r.pi] === 'tempo', rr = r.entry.sets.filter(x => (x.type || 'trab') === 'trab').map(x => x.parts[r.pi] && x.parts[r.pi].reps).filter(Boolean);
     if ((tm || nkE(r.entry, r.pi)) && !w.length) return (conj ? String.fromCharCode(65 + k) + ': ' : '') + (rr.length ? rr.join(' · ') + (tm ? ' s' : ' reps') : '—');
-    return (conj ? String.fromCharCode(65 + k) + ': ' : '') + (w.length ? w.map(fmtKg).join(' · ') + ' kg' : '—'); }).filter(Boolean).join(' | ');
+    return (conj ? String.fromCharCode(65 + k) + ': ' : '') + (w.length ? wTxt(w, plE(r.entry, r.pi)) : '—'); }).filter(Boolean).join(' | ');
   const r0 = ok[0], other = r0.log.protocol && st.protocol && r0.log.protocol !== st.protocol;
   return `<span class="last ${other ? 'ref' : ''}">${other ? 'Referência' : 'Último treino'}: ${esc(txt)} <small>(${ddmm(r0.log.date)}${other ? ' · ' + esc(r0.log.protocol) : ''})</small></span>`;
 }
 function editRef(id){
   const st = stu(); if (!st) return ''; const r = refFor(st, id); if (!r) return '<span class="refline none">Nunca fez este exercício</span>';
   const w = workKg(r), reps = r.entry.sets.filter(x => (x.type || 'trab') === 'trab').map(x => x.parts[r.pi] && x.parts[r.pi].reps).filter(Boolean);
-  return `<span class="refline">Última vez: ${w.length ? w.map(fmtKg).join(' · ') + ' kg' : '—'}${reps.length ? ' × ' + esc(reps[0]) + (r.entry.meas && r.entry.meas[r.pi] === 'tempo' ? ' s' : '') : ''} · ${ddmm(r.log.date)}${r.log.protocol ? ' · ' + esc(r.log.protocol) : ''}</span>`;
+  return `<span class="refline">Última vez: ${w.length ? wTxt(w, plE(r.entry, r.pi)) : '—'}${reps.length ? ' × ' + esc(reps[0]) + (r.entry.meas && r.entry.meas[r.pi] === 'tempo' ? ' s' : '') : ''} · ${ddmm(r.log.date)}${r.log.protocol ? ' · ' + esc(r.log.protocol) : ''}</span>`;
 }
 function pickRef(id){
   if (state.mode !== 'personal') return ''; const st = stu(); if (!st) return ''; const r = refFor(st, id); if (!r) return '';
-  const w = workKg(r); return w.length ? ` · já fez: ${esc(fmtKg(Math.max(...w)))} kg em ${ddmm(r.log.date)}` : '';
+  const w = workKg(r); return w.length ? ` · já fez: ${esc(ldV(Math.max(...w), plE(r.entry, r.pi)))} em ${ddmm(r.log.date)}` : '';
 }
 function loadIndex(s){
   const map = new Map();
@@ -3286,7 +3312,7 @@ function loadsView(s){
     <div class="loadlist" id="load-list">${rows.map(r => { const b = best[r.id];
       return `<button type="button" class="loadrow" data-act="load-open" data-v="${r.id}" data-name="${esc(norm(lib(r.id).name))}">
         <span class="nm">${esc(lib(r.id).name)}${cur.has(r.id) ? '<span class="curtag">Na ficha</span>' : ''}<small>${r.n} ${r.n === 1 ? 'sessão' : 'sessões'} · último ${ddmm(r.last)} · ${esc([...r.protos].join(', ') || '—')}</small></span>
-        <span class="vl">${b ? fmtKg(b.kg) + ' kg' : '—'}<small>recorde</small></span></button>`; }).join('')}</div>`;
+        <span class="vl">${b ? ldV(b.kg, b.pl) : '—'}<small>recorde</small></span></button>`; }).join('')}</div>`;
 }
 function loadDetail(s, id, cur){
   const sess = [];
@@ -3298,15 +3324,15 @@ function loadDetail(s, id, cur){
     <section class="card evo-head">
       <div><p class="eyebrow">Histórico de cargas</p><h3 class="ldh">${esc(lib(id).name)}${cur.has(id) ? '<span class="curtag">Na ficha</span>' : ''}</h3></div>
       <div class="stats">
-        <div class="stat"><span>Recorde</span><b>${b ? fmtKg(b.kg) + ' kg' : '—'}</b></div>
-        <div class="stat"><span>Última</span><b>${lastW.length ? fmtKg(Math.max(...lastW)) + ' kg' : '—'}</b></div>
+        <div class="stat"><span>Recorde</span><b>${b ? ldV(b.kg, b.pl) : '—'}</b></div>
+        <div class="stat"><span>Última</span><b>${lastW.length ? ldV(Math.max(...lastW), r0 && plE(r0.e, r0.pi)) : '—'}</b></div>
         <div class="stat"><span>Sessões</span><b>${sess.length}</b></div>
       </div>
       <p class="small muted">Primeiro registro em ${dateBR(first.l.date, {day:'2-digit', month:'2-digit', year:'numeric'})}. Bolinhas: ${dot('aq')} aquecimento ${dot('prep')} preparatória ${dot('trab')} trabalho.</p>
       <button type="button" class="icon" data-act="load-chart" data-v="${id}" style="align-self:flex-start">Ver gráfico de evolução</button>
     </section>
-    <section class="card"><div class="tablewrap"><table class="ltable"><thead><tr><th>Data</th><th>Protocolo</th><th>Séries (kg × reps)</th></tr></thead><tbody>
-      ${sess.map(({l, e, pi}) => `<tr><td>${dateBR(l.date, {day:'2-digit', month:'2-digit', year:'2-digit'})}</td><td>${esc(l.protocol || '—')}</td><td><div class="lsets">${e.sets.map(x => { const p = x.parts[pi] || {}; return `<span>${dot(x.type || 'trab')}${nkE(e, pi) ? '' : (p.kg ? esc(fmtKg(numKg(p.kg))) : '–') + ' × '}${esc(p.reps || '–')}${e.meas && e.meas[pi] === 'tempo' ? ' s' : nkE(e, pi) ? ' reps' : ''}${esc(extraTxt(p))}</span>`; }).join('')}</div>${e.comment ? `<div class="cmt" style="margin-top:6px"><b>Observação</b>${esc(e.comment)}</div>` : ''}</td></tr>`).join('')}
+    <section class="card"><div class="tablewrap"><table class="ltable"><thead><tr><th>Data</th><th>Protocolo</th><th>Séries (carga × reps)</th></tr></thead><tbody>
+      ${sess.map(({l, e, pi}) => `<tr><td>${dateBR(l.date, {day:'2-digit', month:'2-digit', year:'2-digit'})}</td><td>${esc(l.protocol || '—')}</td><td><div class="lsets">${e.sets.map(x => { const p = x.parts[pi] || {}; return `<span>${dot(x.type || 'trab')}${nkE(e, pi) ? '' : (p.kg ? esc(plE(e, pi) ? plTxt(numKg(p.kg) || 0, p.ex) : fmtKg(numKg(p.kg))) : '–') + ' × '}${esc(p.reps || '–')}${e.meas && e.meas[pi] === 'tempo' ? ' s' : nkE(e, pi) ? ' reps' : ''}${esc(extraTxt(p, plE(e, pi) ? 'placas' : 'kg'))}</span>`; }).join('')}</div>${e.comment ? `<div class="cmt" style="margin-top:6px"><b>Observação</b>${esc(e.comment)}</div>` : ''}</td></tr>`).join('')}
     </tbody></table></div></section>`;
 }
 
@@ -3452,12 +3478,13 @@ function seriesFor(st, libId){
     const work = e.sets.filter(s => (s.type || 'trab') === 'trab'), tm = !!(e.meas && e.meas[pi] === 'tempo') ? 1 : nkE(e, pi) ? 2 : 0;
     const sets = (work.length ? work : e.sets).map(s => { const p = s.parts[pi]; if (!p) return null;
       if (tm){ const sec = parseInt(p.reps) || 0, kg = numKg(p.kg); return sec ? {kg: sec, reps: tm === 1 && kg ? fmtKg(kg) + ' kg' : '', t: 1} : null; }
-      const kg = numKg(p.kg); return kg === null ? null : {kg, reps: p.reps}; });
+      const kg = partV(e, pi, p); return kg === null ? null : {kg, reps: p.reps}; });
     const valid = sets.filter(Boolean); if (!valid.length) return;
-    out.push({d: l.date, sets, t: tm, best: valid.reduce((a, b) => b.kg > a.kg ? b : a)});
+    out.push({d: l.date, sets, t: tm, pl: !tm && plE(e, pi), best: valid.reduce((a, b) => b.kg > a.kg ? b : a)});
   }));
   const lastT = out.length ? out[out.length - 1].t : false;
-  const res = out.filter(r => r.t === lastT); res.unit = lastT === 1 ? 's' : lastT === 2 ? 'reps' : 'kg';
+  const lastP = out.length ? out[out.length - 1].pl : false;
+  const res = out.filter(r => r.t === lastT && !!r.pl === !!lastP); res.unit = lastT === 1 ? 's' : lastT === 2 ? 'reps' : 'kg'; res.pl = !!lastP;
   return res;
 }
 function planExFor(st, libId){ for (const d of DAYS){ const ex = st.days[d.k].ex.find(e => e.items.includes(libId)); if (ex) return ex; } return null; }
@@ -3475,8 +3502,8 @@ function chartLines(mode, data, unit){
   return Array.from({length: n}, (_, k) => ({name:'Série ' + (k + 1), short:'S' + (k + 1), color: SC[k], vals: data.map(s => s.sets[k] || null)}));
 }
 function drawChart(el){
-  const {mode, data, unit} = JSON.parse(el.dataset.chart || '{}'), U = unit || 'kg';
-  if (mode === 'reps' && data && data.length) return drawReps(el, data);
+  const {mode, data, unit, pl: isPl} = JSON.parse(el.dataset.chart || '{}'), U = unit || 'kg', lbV = v => isPl ? plTxtV(v) : fmtKg(v) + ' ' + U;
+  if (mode === 'reps' && data && data.length) return drawReps(el, data, isPl);
   if (!data || !data.length){ el.innerHTML = '<p class="muted small">Nenhuma carga registrada ainda.</p>'; return; }
   const lines = chartLines(mode, data, U);
   const W = Math.max(260, el.clientWidth || 320), H = 220, pl = 40, pr = mode === 'max' ? 18 : 30, pt = 24, pb = 26;
@@ -3506,7 +3533,7 @@ function drawChart(el){
     for (let i = n - 1; i >= 0; i--) if (l.vals[i]){ ends.push({li, x: x(i), y: y(l.vals[i].kg), v: l.vals[i].kg}); break; }
   });
   if (mode === 'max'){
-    const e = ends[0]; g += `<text class="endlbl" x="${e.x}" y="${e.y - 12}" text-anchor="${n > 1 ? 'end' : 'middle'}">${fmtKg(e.v)} ${U}</text>`;
+    const e = ends[0]; g += `<text class="endlbl" x="${e.x}" y="${e.y - 12}" text-anchor="${n > 1 ? 'end' : 'middle'}">${lbV(e.v)}</text>`;
   } else {
     ends.sort((a, b) => a.y - b.y); let prev = -Infinity;
     ends.forEach(e => { const ly = Math.max(e.y + 4, prev + 12); prev = ly; g += `<text class="dlbl" x="${W - pr + 7}" y="${ly}" fill="${lines[e.li].color}">${lines[e.li].short}</text>`; });
@@ -3518,7 +3545,7 @@ function drawChart(el){
   el.querySelectorAll('.hit').forEach(h => {
     const i = +h.dataset.i;
     const show = () => {
-      const rows = lines.map(l => { const p = l.vals[i]; return p ? `<span class="tr"><i style="background:${l.color}"></i>${l.name}: ${fmtKg(p.kg)} ${U}${p.reps ? (U === 's' ? ' com ' : ' × ') + esc(p.reps) : ''}</span>` : ''; }).join('');
+      const rows = lines.map(l => { const p = l.vals[i]; return p ? `<span class="tr"><i style="background:${l.color}"></i>${l.name}: ${U === 's' ? fmtKg(p.kg) + ' s' : lbV(p.kg)}${p.reps ? (U === 's' ? ' com ' : ' × ') + esc(p.reps) : ''}</span>` : ''; }).join('');
       tip.innerHTML = `<b>${ddmm(data[i].d)}</b>${rows}`;
       tip.style.left = Math.min(W - 80, Math.max(80, x(i))) + 'px'; tip.hidden = false;
       xh.setAttribute('x1', x(i)); xh.setAttribute('x2', x(i)); xh.setAttribute('visibility', 'visible');
@@ -3552,16 +3579,16 @@ function repStatus(ser){
   });
   const worse = p => p.kg < best.kg || (p.kg === best.kg && p.avg < best.avg - 0.5);
   const down = since >= 2 && worse(pts[pts.length - 1]) && worse(pts[pts.length - 2]);
-  return {k: since === 0 ? 'up' : down ? 'down' : since >= 3 ? 'stuck' : 'flat', since, lastUp, why, best, last: pts[pts.length - 1], U};
+  return {k: since === 0 ? 'up' : down ? 'down' : since >= 3 ? 'stuck' : 'flat', since, lastUp, why, best, last: pts[pts.length - 1], U, pl: !!ser.pl};
 }
 function repStatusHTML(st, ser){
   const r = repStatus(ser); if (r.k === 'few') return '';
-  const forP = state.mode !== 'aluno', U = r.U;
-  const bestTxt = U === 'kg' ? `${fmtKg(r.best.kg)} kg com ${repsTxt(r.best.reps)} repetições` : `${fmtKg(r.best.kg)} ${U}`;
+  const forP = state.mode !== 'aluno', U = r.U, K = v => ldV(v, r.pl);
+  const bestTxt = U === 'kg' ? `${K(r.best.kg)} com ${repsTxt(r.best.reps)} repetições` : `${fmtKg(r.best.kg)} ${U}`;
   let t, sub;
   if (r.k === 'up'){
     t = forP ? 'Progredindo' : 'Você está evoluindo!';
-    sub = r.why === 'reps' ? `No último treino: mais repetições com ${fmtKg(r.last.kg)} kg (${repsTxt(r.last.reps)}).` : U === 'kg' ? `No último treino: carga nova, ${fmtKg(r.last.kg)} kg (${repsTxt(r.last.reps)}).` : `No último treino: novo recorde, ${fmtKg(r.last.kg)} ${U}.`;
+    sub = r.why === 'reps' ? `No último treino: mais repetições com ${K(r.last.kg)} (${repsTxt(r.last.reps)}).` : U === 'kg' ? `No último treino: carga nova, ${K(r.last.kg)} (${repsTxt(r.last.reps)}).` : `No último treino: novo recorde, ${fmtKg(r.last.kg)} ${U}.`;
   } else if (r.k === 'flat'){
     t = forP ? `Estável há ${r.since} ${r.since === 1 ? 'treino' : 'treinos'}` : `${r.since} ${r.since === 1 ? 'treino' : 'treinos'} no mesmo nível`;
     sub = forP ? `O melhor até agora: ${bestTxt}.` : `Seu melhor: ${bestTxt}. No próximo treino, tente 1 repetição a mais em alguma série.`;
@@ -3569,7 +3596,7 @@ function repStatusHTML(st, ser){
     t = forP ? `Estagnado há ${r.since} treinos` : `${r.since} treinos no mesmo nível`;
     sub = forP ? `Sem aumentar carga nem repetições desde ${r.lastUp ? ddmm(r.lastUp.d) : 'o início'}. O melhor: ${bestTxt}.` : `Seu melhor: ${bestTxt}. Tente 1 repetição a mais em alguma série e, se estiver difícil, fale com seu personal sobre ajustar a carga.`;
   }
-  if (r.k === 'down'){ t = forP ? `Regredindo há ${r.since} treinos` : 'Abaixo do seu melhor'; sub = forP ? `Os 2 últimos treinos ficaram abaixo do melhor (${bestTxt}). Último: ${U === 'kg' ? fmtKg(r.last.kg) + ' kg com ' + repsTxt(r.last.reps) + ' repetições' : fmtKg(r.last.kg) + ' ' + U}.` : `Seu melhor: ${bestTxt}. Os últimos treinos ficaram um pouco abaixo; fale com seu personal sobre sono, alimentação e cansaço.`; }
+  if (r.k === 'down'){ t = forP ? `Regredindo há ${r.since} treinos` : 'Abaixo do seu melhor'; sub = forP ? `Os 2 últimos treinos ficaram abaixo do melhor (${bestTxt}). Último: ${U === 'kg' ? K(r.last.kg) + ' com ' + repsTxt(r.last.reps) + ' repetições' : fmtKg(r.last.kg) + ' ' + U}.` : `Seu melhor: ${bestTxt}. Os últimos treinos ficaram um pouco abaixo; fale com seu personal sobre sono, alimentação e cansaço.`; }
   return `<div class="repst ${r.k}" role="status"><span class="repic" aria-hidden="true">${r.k === 'up' ? '↗' : r.k === 'flat' ? '→' : r.k === 'down' ? '↘' : '!'}</span><div><b>${t}</b><small>${sub}</small></div></div>`;
 }
 function repTag(ser){
@@ -3577,7 +3604,7 @@ function repTag(ser){
   return r.k === 'down' ? `<small class="evst down">Regredindo há ${r.since} treinos</small>` : r.k === 'stuck' ? `<small class="evst stuck">Estagnado há ${r.since} treinos</small>` : r.k === 'flat' ? `<small class="evst flat">Estável há ${r.since}</small>` : r.k === 'up' ? '<small class="evst up">Progredindo</small>' : '';
 }
 // Um grupo por treino, uma barra por série, com as repetições feitas (números inteiros)
-function drawReps(el, data){
+function drawReps(el, data, isPl){ const rl = v => isPl ? plLbl(v) : fmtKg(v) + ' kg';
   const W = Math.max(260, el.clientWidth || 320), max = W < 520 ? 5 : W < 900 ? 8 : 10;
   const rs = repSessions(data).slice(-max);
   if (!rs.length){ el.innerHTML = '<p class="muted small">Ainda não há repetições registradas neste exercício.</p>'; return; }
@@ -3592,14 +3619,14 @@ function drawReps(el, data){
   for (let t = 0; t <= y1 + 1e-9; t += step) g += `<line x1="${pl}" x2="${W - pr}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)" stroke-width="1"/><text x="${pl - 7}" y="${y(t) + 4}" text-anchor="end">${t}</text>`;
   rs.forEach((r, i) => {
     const cx = pl + slot * i + slot / 2, w0 = r.reps.length * bw + gap * (r.reps.length - 1), x0 = cx - w0 / 2, chg = i === 0 || r.kg !== rs[i - 1].kg;
-    g += `<g><title>${ddmm(r.d)}: ${fmtKg(r.kg)} kg · ${repsTxt(r.reps)} repetições</title>`;
+    g += `<g><title>${ddmm(r.d)}: ${isPl ? plTxtV(r.kg) : fmtKg(r.kg) + ' kg'} · ${repsTxt(r.reps)} repetições</title>`;
     r.reps.forEach((v, k) => {
       const bx = x0 + k * (bw + gap), top = y(v), h = y(0) - top;
       g += `<rect x="${bx}" y="${top}" width="${bw}" height="${Math.max(2, h)}" rx="${Math.min(4, bw / 3)}" fill="${col(r.kg)}"/>`;
       g += h > 18 && bw >= 13 ? `<text class="rbv" x="${bx + bw / 2}" y="${top + 13}" text-anchor="middle">${v}</text>` : `<text class="rbo" x="${bx + bw / 2}" y="${top - 4}" text-anchor="middle">${v}</text>`;
     });
     const top = y(Math.max(...r.reps));
-    if (chg) g += `<text class="rkg" x="${cx}" y="${Math.max(12, top - (bw >= 13 ? 7 : 18))}" text-anchor="middle">${fmtKg(r.kg)} kg</text>`;
+    if (chg) g += `<text class="rkg" x="${cx}" y="${Math.max(12, top - (bw >= 13 ? 7 : 18))}" text-anchor="middle">${rl(r.kg)}</text>`;
     g += `</g><text x="${cx}" y="${H - 6}" text-anchor="middle">${ddmm(r.d)}</text>`;
   });
   el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Repetições de cada série nos últimos treinos">${g}</svg>`;
@@ -3613,17 +3640,17 @@ function epStart(st, range){
   if (range === '8' || range === '12') return addDaysISO(-7 * +range);
   return (st.protoStart || (st.protos && st.protos.length ? st.protos[st.protos.length - 1].to : '') || '').slice(0, 10);
 }
-function epSer(st, id, start){ const s = seriesFor(st, id), f = s.filter(x => !start || localISO(new Date(x.d)) >= start); f.unit = s.unit; return f; }
+function epSer(st, id, start){ const s = seriesFor(st, id), f = s.filter(x => !start || localISO(new Date(x.d)) >= start); f.unit = s.unit; f.pl = s.pl; return f; }
 function epRows(st, start){
   const ids = [];
   Object.values(st.days).forEach(d => d.ex.forEach(e => e.items.forEach(i => { if (!ids.includes(i)) ids.push(i); })));
   st.logs.forEach(l => l.entries.forEach(e => e.items.forEach(i => { if (!ids.includes(i)) ids.push(i); })));
   return ids.map(id => { const ser = epSer(st, id, start); if (!ser.length) return null; const r = repStatus(ser), U = ser.unit || 'kg';
     const pts = U === 'kg' ? repSessions(ser) : ser.map(s => ({d: s.d, kg: s.best.kg, reps: []}));
-    return {id, name: lib(id).name, ser, U, k: r.k, since: r.since || 0, first: pts[0], last: pts[pts.length - 1], best: r.best || pts.reduce((a, b) => b.kg > a.kg || (b.kg === a.kg && (b.avg || 0) > (a.avg || 0)) ? b : a, pts[0]), n: pts.length};
+    return {id, name: lib(id).name, ser, U, pl: !!ser.pl, k: r.k, since: r.since || 0, first: pts[0], last: pts[pts.length - 1], best: r.best || pts.reduce((a, b) => b.kg > a.kg || (b.kg === a.kg && (b.avg || 0) > (a.avg || 0)) ? b : a, pts[0]), n: pts.length};
   }).filter(x => x && x.first).sort((a, b) => EPO[a.k] - EPO[b.k] || a.name.localeCompare(b.name, 'pt-BR'));
 }
-const epMark = (p, U) => !p ? '—' : U === 'kg' ? `${fmtKg(p.kg)} kg${p.reps && p.reps.length ? ' · ' + p.reps.join('/') : ''}` : `${fmtKg(p.kg)} ${U}`;
+const epMark = (p, U, pl) => !p ? '—' : U === 'kg' ? `${ldV(p.kg, pl)}${p.reps && p.reps.length ? ' · ' + p.reps.join('/') : ''}` : `${fmtKg(p.kg)} ${U}`;
 function epModel(st){
   const c = state.evoPres, start = epStart(st, c.range), rows = epRows(st, start).filter(r => c.sel[r.id]);
   const logs = st.logs.filter(l => !l.cardioOnly && (!start || localISO(new Date(l.date)) >= start));
@@ -3644,7 +3671,7 @@ function epSetupHTML(st){
       <p class="eplab">Período</p>
       <div class="seg epseg" role="group" aria-label="Período">${[['proto', 'Este protocolo'], ['8', '8 semanas'], ['12', '12 semanas'], ['all', 'Tudo']].map(([v, l]) => `<button type="button" data-act="ep-range" data-v="${v}" aria-pressed="${c.range === v}">${l}</button>`).join('')}</div>
       <div class="ephd"><p class="eplab">Exercícios (${nSel} de ${rows.length})</p><span><button type="button" class="linkbtn" data-act="ep-selall">Todos</button><button type="button" class="linkbtn" data-act="ep-selatt">Só os que precisam de atenção</button><button type="button" class="linkbtn" data-act="ep-selnone">Nenhum</button></span></div>
-      ${rows.length ? `<div class="eplist">${rows.map(r => `<label class="eprow"><input type="checkbox" data-epsel="${r.id}" ${c.sel[r.id] ? 'checked' : ''}><span class="epnm">${esc(r.name)}<small>${r.n} ${r.n === 1 ? 'treino' : 'treinos'} · ${esc(epMark(r.last, r.U))}${plan.has(r.id) ? '' : ' · fora da ficha atual'}</small></span><span class="epk ${r.k}">${EPK[r.k]}${r.k === 'stuck' || r.k === 'down' || r.k === 'flat' ? ' · ' + r.since : ''}</span></label>`).join('')}</div>` : '<p class="muted">Nenhum treino registrado neste período.</p>'}
+      ${rows.length ? `<div class="eplist">${rows.map(r => `<label class="eprow"><input type="checkbox" data-epsel="${r.id}" ${c.sel[r.id] ? 'checked' : ''}><span class="epnm">${esc(r.name)}<small>${r.n} ${r.n === 1 ? 'treino' : 'treinos'} · ${esc(epMark(r.last, r.U, r.pl))}${plan.has(r.id) ? '' : ' · fora da ficha atual'}</small></span><span class="epk ${r.k}">${EPK[r.k]}${r.k === 'stuck' || r.k === 'down' || r.k === 'flat' ? ' · ' + r.since : ''}</span></label>`).join('')}</div>` : '<p class="muted">Nenhum treino registrado neste período.</p>'}
       <label class="epplan"><span class="eplab">Como vamos contornar <small>(opcional, vira o último slide)</small></span><textarea id="ep-plan" data-epplan="1" rows="4" placeholder="Ex.: no supino, vamos trabalhar com 2 repetições a menos e subir a carga; no agachamento, entra uma semana de deload.">${esc(c.plan || '')}</textarea></label>
     </div></div>
     <div class="pres-nav epnav"><button type="button" class="btn quiet" data-act="ep-close">Cancelar</button><span class="epgo"><button type="button" class="btn ghost" data-act="ep-pdf" ${nSel ? '' : 'disabled'}>Baixar PDF</button><button type="button" class="btn" data-act="ep-show" ${nSel ? '' : 'disabled'}>Apresentar</button></span></div></div>`;
@@ -3660,14 +3687,14 @@ function epSlides(m){
     const part = m.rows.slice(i, i + 8);
     sl.push(`<p class="eyebrow">Visão geral${m.rows.length > 8 ? ' · ' + (i / 8 + 1) + ' de ' + Math.ceil(m.rows.length / 8) : ''}</p><h2 class="serif">Exercício por exercício</h2>
       <div class="eptab"><div class="eptr eph"><span>Exercício</span><span>Início</span><span>Melhor</span><span>Último treino</span><span>Situação</span></div>
-      ${part.map(r => `<div class="eptr"><b>${esc(r.name)}</b><span>${esc(epMark(r.first, r.U))}</span><span>${esc(epMark(r.best, r.U))}</span><span>${esc(epMark(r.last, r.U))}</span>${chip(r.k)}</div>`).join('')}</div>`);
+      ${part.map(r => `<div class="eptr"><b>${esc(r.name)}</b><span>${esc(epMark(r.first, r.U, r.pl))}</span><span>${esc(epMark(r.best, r.U, r.pl))}</span><span>${esc(epMark(r.last, r.U, r.pl))}</span>${chip(r.k)}</div>`).join('')}</div>`);
   }
   m.rows.forEach(r => {
     const two = r.U === 'kg';
     sl.push(`<div class="epexh"><p class="eyebrow">${esc(EPK[r.k])}${r.k !== 'up' && r.k !== 'few' ? ' · ' + r.since + (r.since === 1 ? ' treino' : ' treinos') + ' sem superar' : ''}</p>${chip(r.k)}</div><h2 class="serif">${esc(r.name)}</h2>
       <div class="epch ${two ? 'two' : ''}"><div><p class="eplab">${r.U === 's' ? 'Tempo' : r.U === 'reps' ? 'Repetições' : 'Carga'} em cada treino</p><div class="chart" data-chart='${esc(JSON.stringify({mode: 'max', data: r.ser, unit: r.U}))}'></div></div>
       ${two ? `<div><p class="eplab">Repetições de cada série</p><div class="chart" data-chart='${esc(JSON.stringify({mode: 'reps', data: r.ser, unit: r.U}))}'></div></div>` : ''}</div>
-      <div class="epst"><div><span>Início · ${esc(ddmm(r.first.d))}</span><b>${esc(epMark(r.first, r.U))}</b></div><div><span>Melhor · ${esc(ddmm(r.best.d))}</span><b>${esc(epMark(r.best, r.U))}</b></div><div><span>Último · ${esc(ddmm(r.last.d))}</span><b>${esc(epMark(r.last, r.U))}</b></div></div>`);
+      <div class="epst"><div><span>Início · ${esc(ddmm(r.first.d))}</span><b>${esc(epMark(r.first, r.U, r.pl))}</b></div><div><span>Melhor · ${esc(ddmm(r.best.d))}</span><b>${esc(epMark(r.best, r.U, r.pl))}</b></div><div><span>Último · ${esc(ddmm(r.last.d))}</span><b>${esc(epMark(r.last, r.U, r.pl))}</b></div></div>`);
   });
   if (m.plan) sl.push(`<p class="eyebrow">Próximos passos</p><h2 class="serif">Como vamos seguir</h2><div class="epplantxt">${esc(m.plan).split(/\n+/).map(p => `<p>${p}</p>`).join('')}</div>`);
   return sl;
@@ -3717,7 +3744,7 @@ async function epPDF(m){
   doc.addPage(); header('EXERCÍCIO POR EXERCÍCIO', st.name);
   doc.autoTable({startY: 38, margin: {left: M, right: M, top: 38}, theme: 'grid', rowPageBreak: 'avoid',
     head: [['EXERCÍCIO', 'INÍCIO', 'MELHOR', 'ÚLTIMO TREINO', 'SITUAÇÃO']],
-    body: m.rows.map(r => [r.name, epMark(r.first, r.U) + '\n' + ddmm(r.first.d), epMark(r.best, r.U) + '\n' + ddmm(r.best.d), epMark(r.last, r.U) + '\n' + ddmm(r.last.d), EPK[r.k] + (r.k !== 'up' && r.k !== 'few' ? '\n' + r.since + (r.since === 1 ? ' treino' : ' treinos') + ' sem superar' : '')]),
+    body: m.rows.map(r => [r.name, epMark(r.first, r.U, r.pl) + '\n' + ddmm(r.first.d), epMark(r.best, r.U, r.pl) + '\n' + ddmm(r.best.d), epMark(r.last, r.U, r.pl) + '\n' + ddmm(r.last.d), EPK[r.k] + (r.k !== 'up' && r.k !== 'few' ? '\n' + r.since + (r.since === 1 ? ' treino' : ' treinos') + ' sem superar' : '')]),
     styles: {font: 'Montserrat', fontSize: 9, textColor: PDF_INK, fillColor: [248, 246, 246], lineColor: [255, 255, 255], lineWidth: 0.6, cellPadding: 2.6, valign: 'middle'},
     headStyles: {fontStyle: 'bold', fontSize: 8.5, fillColor: PDF_RED, textColor: [255, 255, 255]},
     columnStyles: {0: {fontStyle: 'bold', cellWidth: 82}, 4: {fontStyle: 'bold', cellWidth: 46}},
@@ -3735,7 +3762,7 @@ async function epPDF(m){
     const px = i => x + (pts.length === 1 ? w / 2 : 6 + i * (w - 12) / (pts.length - 1)), py = v => y + h - (v - y0) / (y1 - y0) * h;
     doc.setDrawColor(...PDF_RED); doc.setLineWidth(0.8);
     pts.forEach((p, i) => { if (i) doc.line(px(i - 1), py(pts[i - 1].kg), px(i), py(p.kg)); });
-    pts.forEach((p, i) => { doc.setFillColor(...PDF_RED); doc.circle(px(i), py(p.kg), 1.2, 'F'); font('bold', 7, PDF_INK); doc.text(fmtKg(p.kg), px(i), py(p.kg) - 2.6, {align: 'center'}); font('normal', 6.5, [120, 110, 110]); doc.text(ddmm(p.d), px(i), y + h + 5, {align: 'center'}); });
+    pts.forEach((p, i) => { doc.setFillColor(...PDF_RED); doc.circle(px(i), py(p.kg), 1.2, 'F'); font('bold', 7, PDF_INK); doc.text(r.pl ? plShortV(p.kg) : fmtKg(p.kg), px(i), py(p.kg) - 2.6, {align: 'center'}); font('normal', 6.5, [120, 110, 110]); doc.text(ddmm(p.d), px(i), y + h + 5, {align: 'center'}); });
   };
   const repsChart = (r, x, y, w, h) => {
     const rs = repSessions(r.ser).slice(-8); if (!rs.length) return;
@@ -3746,7 +3773,7 @@ async function epPDF(m){
     rs.forEach((p, i) => {
       const cx = x + slot * i + slot / 2, w0 = p.reps.length * bw + gap * (p.reps.length - 1), x0 = cx - w0 / 2;
       p.reps.forEach((v, k) => { const bh = v / y1 * h, bx = x0 + k * (bw + gap); doc.setFillColor(...shade(kgs, p.kg)); doc.roundedRect(bx, y + h - bh, bw, bh, 0.8, 0.8, 'F'); font('bold', 6.5, PDF_INK); doc.text(String(v), bx + bw / 2, y + h - bh - 1.2, {align: 'center'}); });
-      if (i === 0 || p.kg !== rs[i - 1].kg){ font('bold', 7, PDF_RED); doc.text(fmtKg(p.kg) + ' kg', cx, y + h - Math.max(...p.reps) / y1 * h - 5, {align: 'center'}); }
+      if (i === 0 || p.kg !== rs[i - 1].kg){ font('bold', 7, PDF_RED); doc.text(r.pl ? plLbl(p.kg) : fmtKg(p.kg) + ' kg', cx, y + h - Math.max(...p.reps) / y1 * h - 5, {align: 'center'}); }
       font('normal', 6.5, [120, 110, 110]); doc.text(ddmm(p.d), cx, y + h + 5, {align: 'center'});
     });
   };
@@ -3758,7 +3785,7 @@ async function epPDF(m){
     font('bold', 8, [120, 110, 110]); doc.text((r.U === 's' ? 'TEMPO' : r.U === 'reps' ? 'REPETIÇÕES' : 'CARGA') + ' EM CADA TREINO', M, 54);
     loadChart(r, M + 8, 60, cw - 8, 82);
     if (two){ font('bold', 8, [120, 110, 110]); doc.text('REPETIÇÕES DE CADA SÉRIE', M + cw + 14, 54); repsChart(r, M + cw + 22, 60, cw - 8, 82); }
-    [['INÍCIO', r.first], ['MELHOR', r.best], ['ÚLTIMO TREINO', r.last]].forEach(([l, p], i) => { const x = M + i * 91, y = 158; doc.setFillColor(...PDF_GRAY); doc.roundedRect(x, y, 85, 30, 3, 3, 'F'); font('bold', 7.5, [120, 110, 110]); doc.text(l + ' · ' + ddmm(p.d), x + 6, y + 9); font('x', 13, PDF_INK); doc.text(epMark(p, r.U), x + 6, y + 20, {maxWidth: 76}); });
+    [['INÍCIO', r.first], ['MELHOR', r.best], ['ÚLTIMO TREINO', r.last]].forEach(([l, p], i) => { const x = M + i * 91, y = 158; doc.setFillColor(...PDF_GRAY); doc.roundedRect(x, y, 85, 30, 3, 3, 'F'); font('bold', 7.5, [120, 110, 110]); doc.text(l + ' · ' + ddmm(p.d), x + 6, y + 9); font('x', 13, PDF_INK); doc.text(epMark(p, r.U, r.pl), x + 6, y + 20, {maxWidth: 76}); });
   });
   if (m.plan){ doc.addPage(); header('PRÓXIMOS PASSOS', st.name); font('normal', 12, PDF_INK); doc.text(doc.splitTextToSize(m.plan, W - 2 * M), M, 46); }
   return doc;
@@ -3796,26 +3823,26 @@ function evolution(st){
   const legendHTML = lines.length > 1 && mode !== 'reps' ? `<div class="clegend">${lines.map(l => `<span><i style="background:${l.color}"></i>${l.name}</span>`).join('')}</div>` : '';
   const recent = ser.slice(-6).reverse();
   const nS = Math.max(...ser.map(s => s.sets.length));
-  const table = `<details class="ctable"><summary>Ver tabela</summary><div class="tablewrap"><table><thead><tr><th>Data</th>${Array.from({length: nS}, (_, k) => `<th>S${k + 1}</th>`).join('')}</tr></thead><tbody>${recent.map(s => `<tr><td>${ddmm(s.d)}</td>${Array.from({length: nS}, (_, k) => { const p = s.sets[k]; return `<td>${p ? (U === 's' ? fmtKg(p.kg) + ' s' + (p.reps ? ' · ' + esc(p.reps) : '') : fmtKg(p.kg) + ' × ' + esc(p.reps || '–')) : '–'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+  const table = `<details class="ctable"><summary>Ver tabela</summary><div class="tablewrap"><table><thead><tr><th>Data</th>${Array.from({length: nS}, (_, k) => `<th>S${k + 1}</th>`).join('')}</tr></thead><tbody>${recent.map(s => `<tr><td>${ddmm(s.d)}</td>${Array.from({length: nS}, (_, k) => { const p = s.sets[k]; return `<td>${p ? (U === 's' ? fmtKg(p.kg) + ' s' + (p.reps ? ' · ' + esc(p.reps) : '') : (ser.pl ? plShortV(p.kg) : fmtKg(p.kg)) + ' × ' + esc(p.reps || '–')) : '–'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div></details>`;
   return `${state.mode !== 'aluno' ? `<div class="evpres"><button type="button" class="btn sm" data-act="ep-open" data-v="${st.id}">Apresentar evolução</button></div>` : ''}<section class="card evo-head">
       <label class="small muted" for="evo-sel">Exercício</label>
       <select id="evo-sel" class="selbox" data-change="evo">${rows.map(r => `<option value="${r.id}" ${r.id === cur.id ? 'selected' : ''}>${esc(lib(r.id).name)}</option>`).join('')}</select>
       ${ctx}
       ${repStatusHTML(st, ser)}
       <div class="stats">
-        <div class="stat"><span>Última</span><b>${fmtKg(last.kg)} ${U}</b></div>
-        <div class="stat"><span>Recorde</span><b>${fmtKg(best)} ${U}</b></div>
-        <div class="stat"><span>Desde ${ddmm(ser[0].d)}</span><b class="${delta > 0 ? 'up' : ''}">${delta > 0 ? '+' : ''}${fmtKg(delta)} ${U}</b></div>
+        <div class="stat"><span>Última</span><b>${ser.pl ? plTxtV(last.kg) : fmtKg(last.kg) + ' ' + U}</b></div>
+        <div class="stat"><span>Recorde</span><b>${ser.pl ? plTxtV(best) : fmtKg(best) + ' ' + U}</b></div>
+        <div class="stat"><span>Desde ${ddmm(ser[0].d)}</span><b class="${delta > 0 ? 'up' : ''}">${ser.pl ? plDelta(first.kg, last.kg) : (delta > 0 ? '+' : '') + fmtKg(delta) + ' ' + U}</b></div>
       </div>
       <div class="seg" role="group" aria-label="Tipo de gráfico"><button type="button" data-act="evomode" data-v="serie" aria-pressed="${mode === 'serie'}">Por série</button><button type="button" data-act="evomode" data-v="max" aria-pressed="${mode === 'max'}">${U === 's' ? 'Maior tempo' : 'Maior carga'}</button>${U === 'kg' ? `<button type="button" data-act="evomode" data-v="reps" aria-pressed="${mode === 'reps'}">Repetições</button>` : ''}</div>
       ${legendHTML}
-      <div class="chart" data-chart='${esc(JSON.stringify({mode, data: ser, unit: U}))}'></div>
+      <div class="chart" data-chart='${esc(JSON.stringify({mode, data: ser, unit: U, pl: !!ser.pl}))}'></div>
       <p class="small muted">${U === 's' ? (mode === 'serie' ? 'Exercício por tempo: uma linha para cada série de trabalho, em segundos. Toque no gráfico para ver o tempo e a carga, se houver.' : 'Maior tempo segurado em cada treino, em segundos.') : mode === 'reps' ? 'Cada grupo é um treino e cada barra é uma série, com as repetições que o aluno fez. A carga aparece em cima quando muda, e as barras ficam mais fortes quando ela sobe.' : (mode === 'serie' ? 'Uma linha para cada série de trabalho (aquecimento e preparatória ficam de fora). Toque no gráfico para ver carga e repetições.' : 'Maior carga feita em cada treino.')}</p>
       ${table}
     </section>
     <section class="card"><p class="eyebrow" style="margin-bottom:6px">Todos os exercícios</p><div class="evlist">${rows.map(r => {
       const d = r.ser[r.ser.length - 1].best.kg - r.ser[0].best.kg, px = planExFor(st, r.id);
-      return `<button type="button" class="evrow" data-act="evo" data-v="${r.id}" aria-pressed="${r.id === cur.id}"><span class="nm">${esc(lib(r.id).name)}${px ? methPill(px.method, 'inl') : ''}${repTag(r.ser)}</span>${spark(r.ser)}<span class="vl">${fmtKg(r.ser[r.ser.length - 1].best.kg)} ${r.ser.unit}<small class="${d > 0 ? '' : 'flat'}">${d > 0 ? '+' + fmtKg(d) : '='} ${r.ser.unit}</small></span></button>`;
+      return `<button type="button" class="evrow" data-act="evo" data-v="${r.id}" aria-pressed="${r.id === cur.id}"><span class="nm">${esc(lib(r.id).name)}${px ? methPill(px.method, 'inl') : ''}${repTag(r.ser)}</span>${spark(r.ser)}<span class="vl">${r.ser.pl ? plTxtV(r.ser[r.ser.length - 1].best.kg) : fmtKg(r.ser[r.ser.length - 1].best.kg) + ' ' + r.ser.unit}<small class="${d > 0 ? '' : 'flat'}">${r.ser.pl ? plDelta(r.ser[0].best.kg, r.ser[r.ser.length - 1].best.kg) : (d > 0 ? '+' + fmtKg(d) : '=') + ' ' + r.ser.unit}</small></span></button>`;
     }).join('')}</div></section>
     ${st.logs.some(l => l.sample) ? '<p class="sample">O histórico das últimas 10 semanas é de exemplo, para demonstrar os gráficos. Os treinos registrados no app entram junto.</p>' : ''}`;
 }
@@ -4207,11 +4234,12 @@ function exCard(st, ex, i){
     const s = (dr.sets && dr.sets[si]) || {};
     const curType = stypeOf(ex, si), ord = typeOrd(ex, si);
     const cells = ps.map((p, pi) => {
-      const v = (s.parts && s.parts[pi]) || {}, lp = refPart(refs[pi], curType, ord);
+      const v = (s.parts && s.parts[pi]) || {}, lp = refPart(refs[pi], curType, ord), isPl = plOf(ex, pi), xOn = isPl && (dr.extra || Object.values(dr.sets || {}).some(q => q && q.parts && q.parts[pi] && q.parts[pi].ex));
       return `<div class="part ${conj ? 'withl' : ''}">${conj ? `<span class="plabel">${L(pi)}</span>` : ''}
         <span class="target">${esc(tgtFmt(tp[pi] || tp[0] || '', measOf(ex, pi)))}</span>
-        ${nkOf(ex, pi) ? '<span class="fld nokg">sem carga</span>' : `<label class="fld"><input id="kg-${ex.id}-${si}-${pi}" inputmode="decimal" autocomplete="off" aria-label="Carga série ${si + 1}${conj ? ' ' + L(pi) : ''}" data-in="kg" data-ex="${ex.id}" data-set="${si}" data-part="${pi}" value="${esc(v.kg || '')}" placeholder="${esc((lp && lp.kg) || '')}"><span>kg</span></label>`}
+        ${nkOf(ex, pi) ? '<span class="fld nokg">sem carga</span>' : `<label class="fld"><input id="kg-${ex.id}-${si}-${pi}" inputmode="decimal" autocomplete="off" aria-label="${isPl ? 'Placas' : 'Carga'} série ${si + 1}${conj ? ' ' + L(pi) : ''}" data-in="kg" data-ex="${ex.id}" data-set="${si}" data-part="${pi}" value="${esc(v.kg || '')}" placeholder="${esc((lp && lp.kg) || '')}"><span>${isPl ? 'placas' : 'kg'}</span></label>`}
         <label class="fld"><input id="rp-${ex.id}-${si}-${pi}" inputmode="numeric" autocomplete="off" aria-label="${measOf(ex, pi) === 'tempo' ? 'Segundos' : 'Repetições'} série ${si + 1}${conj ? ' ' + L(pi) : ''}" data-in="reps" data-ex="${ex.id}" data-set="${si}" data-part="${pi}" value="${esc(v.reps || '')}" placeholder="${esc((lp && lp.reps) || '')}"><span>${measOf(ex, pi) === 'tempo' ? 'seg' : 'reps'}</span></label>
+        ${xOn ? `<label class="fld fx"><input id="ex-${ex.id}-${si}-${pi}" inputmode="decimal" autocomplete="off" aria-label="Peso extra em kg, série ${si + 1}${conj ? ' ' + L(pi) : ''}" data-in="ex" data-ex="${ex.id}" data-set="${si}" data-part="${pi}" value="${esc(v.ex || '')}" placeholder="${esc((lp && lp.ex) || '+')}"><span>+kg</span></label>` : ''}
       </div>`;
     }).join('');
     return tecFlag(ex, si) + `<div class="set ${s.done ? 'done' : ''} ${ps.some((_, pi) => prs.has(si + '-' + pi)) ? 'pr' : ''}" id="set-${ex.id}-${si}"><span class="sn">${dot(stypeOf(ex, si))}${si + 1}</span><div class="parts ${conj ? 'conj' : ''}">${cells}</div>
@@ -4241,8 +4269,9 @@ function exCard(st, ex, i){
       ${allDone ? `<button type="button" class="linkbtn" data-act="ex-close" data-v="${ex.id}">Recolher</button>` : ''}</div>
     <div class="sets">
       <div class="tleg">${['aq','prep','trab'].filter(t => countType(ex, t)).map(t => `<span>${dot(t)}${STYPES[t].l}</span>`).join('')}</div>
-      <div class="shead"><span>#</span><div class="cols ${conj ? 'withl' : ''}">${conj ? '<span></span>' : ''}<span>Meta</span><span>Carga</span><span>${ex.items.every((_, k) => measOf(ex, k) === 'tempo') ? 'Tempo' : ex.items.some((_, k) => measOf(ex, k) === 'tempo') ? 'Reps/tempo' : 'Reps'}</span></div><span></span></div>
+      <div class="shead"><span>#</span><div class="cols ${conj ? 'withl' : ''}">${conj ? '<span></span>' : ''}<span>Meta</span><span>${ex.items.every((_, k) => plOf(ex, k)) ? 'Placas' : 'Carga'}</span><span>${ex.items.every((_, k) => measOf(ex, k) === 'tempo') ? 'Tempo' : ex.items.some((_, k) => measOf(ex, k) === 'tempo') ? 'Reps/tempo' : 'Reps'}</span></div><span></span></div>
       ${rows}
+      ${ex.items.some((_, k) => plOf(ex, k)) && !(dr.extra || Object.values(dr.sets || {}).some(q => q && q.parts && q.parts.some(p => p && p.ex))) ? `<button type="button" class="linkbtn plx" data-act="pl-extra" data-v="${ex.id}">+ Peso extra (anilha, halter)</button>` : ''}
     </div>
     <div class="cmtbox"><label for="cm-${ex.id}">Observação para o personal</label>
       <textarea id="cm-${ex.id}" rows="1" data-cm="${ex.id}" placeholder="Incômodo, equipamento que usou, ajuste de carga...">${esc(dr.comment || '')}</textarea></div>
@@ -4412,7 +4441,7 @@ function logEditHTML(st, l){
     <div class="loghd"><div><p class="eyebrow">Corrigindo · ${esc(dateBR(l.date, {weekday:'long', day:'2-digit', month:'2-digit'}))}</p><h3>${esc(l.title)}</h3></div></div>
     ${d.entries.map((e, ei) => `<div class="le"><b class="le-n">${esc(e.items.map(i => lib(i).name).join(' + '))}</b>
       ${e.sets.map((x, si) => `<div class="le-row">${dot(x.type || 'trab')}<span class="sn3">${si + 1}</span>
-        ${x.parts.map((p, pi) => `<label class="fld"><input id="le-kg-${ei}-${si}-${pi}" inputmode="decimal" autocomplete="off" data-le="kg" data-e="${ei}" data-s="${si}" data-p="${pi}" value="${esc(p.kg)}" aria-label="Carga da série ${si + 1}"><span>kg</span></label><label class="fld"><input id="le-rp-${ei}-${si}-${pi}" inputmode="numeric" autocomplete="off" data-le="reps" data-e="${ei}" data-s="${si}" data-p="${pi}" value="${esc(p.reps)}" aria-label="Repetições da série ${si + 1}"><span>reps</span></label>`).join('')}
+        ${x.parts.map((p, pi) => `<label class="fld"><input id="le-kg-${ei}-${si}-${pi}" inputmode="decimal" autocomplete="off" data-le="kg" data-e="${ei}" data-s="${si}" data-p="${pi}" value="${esc(p.kg)}" aria-label="${plE(e, pi) ? 'Placas' : 'Carga'} da série ${si + 1}"><span>${plE(e, pi) ? 'pl' : 'kg'}</span></label>${plE(e, pi) ? `<label class="fld fx"><input id="le-ex-${ei}-${si}-${pi}" inputmode="decimal" autocomplete="off" data-le="ex" data-e="${ei}" data-s="${si}" data-p="${pi}" value="${esc(p.ex || '')}" placeholder="+" aria-label="Peso extra da série ${si + 1}"><span>+kg</span></label>` : ''}<label class="fld"><input id="le-rp-${ei}-${si}-${pi}" inputmode="numeric" autocomplete="off" data-le="reps" data-e="${ei}" data-s="${si}" data-p="${pi}" value="${esc(p.reps)}" aria-label="Repetições da série ${si + 1}"><span>reps</span></label>`).join('')}
         <label class="le-done"><input id="le-d-${ei}-${si}" type="checkbox" data-led="1" data-e="${ei}" data-s="${si}" ${x.done ? 'checked' : ''}> feita</label></div>${leTec(e, ei, x, si)}`).join('')}
       <textarea id="le-c-${ei}" class="le-c" rows="1" data-lec="${ei}" placeholder="Observação">${esc(e.comment || '')}</textarea></div>`).join('')}
     <div class="tools"><button class="btn sm" type="button" data-act="log-save">Salvar correção</button><button class="btn sm quiet" type="button" data-act="log-cancel">Cancelar</button><button class="icon danger" type="button" data-act="log-del" data-v="${l.id}">Excluir treino</button></div>
@@ -4617,6 +4646,7 @@ document.addEventListener('click', e => {
   else if (act === 'evo'){ state.evoLib = v; render(); }
   else if (act === 'evomode'){ state.evoMode = v; render(); }
   else if (act === 'fper'){ state.fperiod = v; render(); }
+  else if (act === 'pl-extra'){ const rec = drEx(v); rec.extra = true; save(); render(); const f0 = document.querySelector(`[data-in="ex"][data-ex="${v}"]`); if (f0) f0.focus(); }
   else if (act === 'set'){
     const exId = b.dataset.ex, si = +b.dataset.set, rec = drEx(exId), f = findEx(exId), st = stu();
     touchStart();
@@ -4634,7 +4664,7 @@ document.addEventListener('click', e => {
       targets(f.ex).forEach((_, k) => { const row = document.getElementById('set-' + exId + '-' + k); if (row) row.classList.toggle('pr', f.ex.items.some((_, pi) => after.has(k + '-' + pi))); });
       const fresh = [...after].filter(x => !before.has(x));
       if (fresh.length){ const [fs, fp] = fresh[fresh.length - 1].split('-').map(Number); const p = rec.sets[fs].parts[fp];
-        toastHTML(`${ICON_TROPHY}<span>Novo recorde! ${esc(lib(used[fp]).name)}: ${esc(markTxt({kg: numKg(p.kg) || 0, reps: p.reps, t: measOf(f.ex, fp) === 'tempo'}))}</span>`, 'gold'); }
+        toastHTML(`${ICON_TROPHY}<span>Novo recorde! ${esc(lib(used[fp]).name)}: ${esc(markTxt({kg: (plOf(f.ex, fp) ? plVal(numKg(p.kg) || 0, p.ex) : numKg(p.kg)) || 0, reps: p.reps, t: measOf(f.ex, fp) === 'tempo', pl: plOf(f.ex, fp)}))}</span>`, 'gold'); }
       if (s.done) startTimer(f.ex);
     }
     const p = document.getElementById('prog'); if (p) p.textContent = progText(stu().days[state.day]);
@@ -4816,7 +4846,7 @@ document.addEventListener('click', e => {
     const day = stu().days[state.editDay];
     if (state.picker.target === 'mob'){ if (created) l.cat = 'mob'; day.mob = day.mob || []; day.mob.push({id: uid(), lib: l.id, sets: '2', reps: l.defMeas === 'tempo' ? '30' : '10', meas: l.defMeas === 'tempo' ? 'tempo' : 'reps'}); state.picker = null; save(); render(); toast(created ? 'Criado na biblioteca. Ponha o vídeo por lá.' : l.name + ' adicionado à mobilidade'); return; }
     if (String(state.picker.target).startsWith('swap:')){ const [, exId, k] = state.picker.target.split(':'); const f = findEx(exId);
-      if (f){ const from = lib(f.ex.items[+k]).name; f.ex.items[+k] = l.id; if (f.ex.alt) f.ex.alt[+k] = null; if (l.defMeas){ f.ex.meas = f.ex.items.map((_, j) => j === +k ? l.defMeas : measOf(f.ex, j)); } if (f.ex.nokg) f.ex.nokg[+k] = false; state.picker = null; save(); render(); toast(`${from} trocado por ${l.name}`); }
+      if (f){ const from = lib(f.ex.items[+k]).name; f.ex.items[+k] = l.id; if (f.ex.alt) f.ex.alt[+k] = null; if (l.defMeas){ f.ex.meas = f.ex.items.map((_, j) => j === +k ? l.defMeas : measOf(f.ex, j)); } if (f.ex.nokg) f.ex.nokg[+k] = false; if (f.ex.pl) f.ex.pl[+k] = false; state.picker = null; save(); render(); toast(`${from} trocado por ${l.name}`); }
       return; }
     if (String(state.picker.target).startsWith('alt:')){ const [, exId, k] = state.picker.target.split(':'); const f = findEx(exId); if (f){ f.ex.alt = f.ex.alt || []; f.ex.alt[+k] = l.id; } }
     else if (state.picker.target === 'new'){ const ne = P([l.id], 3, l.defMeas === 'tempo' ? '30 a 45' : '10 a 12', '1:30 a 2:00'); ne.meas = [l.defMeas || 'reps']; day.ex.push(ne); state.exOpen = ne.id; }
@@ -4826,7 +4856,7 @@ document.addEventListener('click', e => {
   }
   else if (act === 'p-unpart'){
     const f = findEx(b.dataset.ex); const k = +b.dataset.i; if (!f) return;
-    f.ex.items.splice(k, 1); if (f.ex.meas) f.ex.meas.splice(k, 1); if (f.ex.nokg) f.ex.nokg.splice(k, 1);
+    f.ex.items.splice(k, 1); if (f.ex.meas) f.ex.meas.splice(k, 1); if (f.ex.nokg) f.ex.nokg.splice(k, 1); if (f.ex.pl) f.ex.pl.splice(k, 1);
     f.ex.series.forEach(s => { const ps = String(s.reps).split(/\s*\+\s*/); if (ps.length > 1) ps.splice(k, 1); s.reps = ps.join(' + '); });
     if (f.ex.items.length === 1 && f.ex.method === 'conjugado') f.ex.method = 'normal';
     save(); render();
@@ -4910,7 +4940,7 @@ document.addEventListener('change', e => {
   if (c === 'libm'){ state.libM = t.value; document.getElementById('lib-list').innerHTML = libList(); return; }
   if (t.dataset.led && state.logDraft){ state.logDraft.entries[+t.dataset.e].sets[+t.dataset.s].done = t.checked; return; }
   if (t.dataset.mtec !== undefined){ const m = db.methods.find(x => x.id === t.dataset.mtec); if (m){ m.tec = t.value; save(); } return; }
-  if (t.dataset.meas !== undefined){ const f = findEx(t.dataset.ex); if (f){ const mk = +t.dataset.meas, mv = t.value; f.ex.meas = f.ex.items.map((_, j) => j === mk ? (mv.endsWith('tempo') ? 'tempo' : 'reps') : measOf(f.ex, j)); f.ex.nokg = f.ex.items.map((_, j) => j === mk ? mv.startsWith('s') : nkOf(f.ex, j)); save(); render(); } return; }
+  if (t.dataset.meas !== undefined){ const f = findEx(t.dataset.ex); if (f){ const mk = +t.dataset.meas, mv = t.value; f.ex.meas = f.ex.items.map((_, j) => j === mk ? (mv.endsWith('tempo') ? 'tempo' : 'reps') : measOf(f.ex, j)); f.ex.nokg = f.ex.items.map((_, j) => j === mk ? mv.startsWith('s') : nkOf(f.ex, j)); const wasPl = plOf(f.ex, mk); f.ex.pl = f.ex.items.map((_, j) => j === mk ? mv === 'preps' : plOf(f.ex, j)); if (mv === 'preps' && !wasPl){ const sx = stu(); if (sx) plStamp(sx, f.ex.items[mk]); toast('Exercício em placas. O histórico dele passa a aparecer em placas.'); } save(); render(); } return; }
   if (t.dataset.srt !== undefined){ const f = findEx(t.dataset.ex); if (f){ f.ex.series[+t.dataset.srt].type = t.value; save(); render(); } return; }
   if (t.dataset.ef === 'method' || t.dataset.ef === 'warmup'){ const f = findEx(t.dataset.ex); if (f){ f.ex[t.dataset.ef] = t.type === 'checkbox' ? t.checked : t.value; save(); if (t.dataset.ef === 'method'){ if (tecOfMeth(f.ex.method) && !f.ex.series.some(x => x.m)){ const w = f.ex.series.map((x, i) => x.type === 'trab' ? i : -1).filter(i => i >= 0), li = w.length ? w[w.length - 1] : f.ex.series.length - 1; if (f.ex.series[li]) f.ex.series[li].m = true; save(); } render(); } } }
   if (t.dataset.ef === 'sets'){ render(); }

@@ -1975,3 +1975,10 @@ body.pm .setbtn{display:flex;align-items:center;justify-content:center}
 /* cartão "Seu plano" do Perfil: não herda o layout do aviso de vencimento */
 .plancard:has(.plgrid){grid-template-columns:minmax(0,1fr)!important;align-items:stretch;padding:18px 20px}
 .plancard:has(.plgrid) > *{grid-column:1 / -1}
+
+/* carga em placas */
+.part .fx{grid-column:2}
+.part.withl .fx{grid-column:3}
+.part .fx input{padding-right:34px}
+.plx{justify-self:start;margin:6px 0 0 30px;font-size:.8rem}
+.le-row .fld.fx{width:96px}
