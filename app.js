@@ -470,6 +470,7 @@ function snap(){
     if (db.settings && db.settings.volRange) m['set:volrange'] = JSON.stringify(db.settings.volRange);
     if (db.settings && db.settings.feedOpened) m['set:feedopen'] = JSON.stringify(db.settings.feedOpened);
     if (db.settings && db.settings.faltaMail) m['set:faltamail'] = JSON.stringify(db.settings.faltaMail);
+    if (db.settings && db.settings.pesq) m['set:pesquisa'] = JSON.stringify(db.settings.pesq);
     Object.keys(db.seen || {}).forEach(k => { if (db.seen[k] && logIds.has(k)) m['seen:' + k] = '1'; });
   }
   return m;
@@ -670,6 +671,7 @@ function applySettings(set){
   const wa = set.find(r => r.key === 'wa'), lv = set.find(r => r.key === 'libver'), vr = set.find(r => r.key === 'volrange'), fo = set.find(r => r.key === 'feedopen');
   db.settings = Object.assign({}, db.settings, {wa: wa && typeof wa.value === 'string' ? wa.value : '', libVer: lv && typeof lv.value === 'number' ? lv.value : 0}, vr && vr.value && typeof vr.value === 'object' ? {volRange: vr.value} : {}, fo && typeof fo.value === 'string' ? {feedOpened: fo.value} : {});
   const fm = set.find(r => r.key === 'faltamail'); if (fm && fm.value && typeof fm.value === 'object') db.settings.faltaMail = fm.value;
+  const pq = set.find(r => r.key === 'pesquisa'); if (pq && pq.value && typeof pq.value === 'object') db.settings.pesq = pq.value; else delete db.settings.pesq;
 }
 /* No dia a dia: baixa só as linhas alteradas desde a última vez e confere se algo foi apagado. */
 async function pullDelta(P){
@@ -1116,7 +1118,7 @@ function effortView(st){
   </section></main>`;
 }
 
-const BK_TABLES = [['students', 'id'], ['student_private', 'student_id'], ['logs', 'id'], ['library', 'id'], ['methods', 'id'], ['settings', 'key'], ['profiles', 'id'], ['feed_seen', 'log_id']];
+const BK_TABLES = [['students', 'id'], ['student_private', 'student_id'], ['logs', 'id'], ['library', 'id'], ['methods', 'id'], ['settings', 'key'], ['profiles', 'id'], ['feed_seen', 'log_id'], ['pesquisa_resp', 'id']];
 let jszipP = null;
 function loadZip(){
   if (jszipP) return jszipP;
@@ -1135,7 +1137,7 @@ function bkHTML(){
   const t = bkLast(), d = t ? Math.floor((Date.now() - t) / 864e5) : null, cloud = typeof sb !== 'undefined' && !!sb;
   return `<section class="card bkcard ${d === null || d >= 30 ? 'bkdue' : ''}"><div class="bkt"><p class="eyebrow">Backup</p>
     <b>${d === null ? 'Nenhum backup feito neste aparelho' : d === 0 ? 'Último backup: hoje' : 'Último backup: há ' + d + (d === 1 ? ' dia' : ' dias')}</b>
-    <span class="small muted">${cloud ? 'Baixa as 8 tabelas do banco em CSV, num arquivo só (.zip).' : 'Baixa uma cópia dos dados deste rascunho.'} Faça uma vez por mês e guarde no computador.</span></div>
+    <span class="small muted">${cloud ? 'Baixa as tabelas do banco em CSV, num arquivo só (.zip).' : 'Baixa uma cópia dos dados deste rascunho.'} Faça uma vez por mês e guarde no computador.</span></div>
     <button type="button" class="btn sm" data-act="bk-go">Baixar backup</button></section>`;
 }
 async function doBackup(b){
@@ -1146,7 +1148,7 @@ async function doBackup(b){
     if (typeof sb !== 'undefined' && sb){
       if (typeof hasPending === 'function' && hasPending()) await runSync();
       const Z = await loadZip(), zip = new Z(), info = [];
-      for (const [t, pk] of BK_TABLES){ const rows = await fetchAll(t, pk); zip.file(t + '.csv', toCSV(rows)); info.push(t + ': ' + rows.length + (rows.length === 1 ? ' linha' : ' linhas')); }
+      for (const [t, pk] of BK_TABLES){ let rows; try { rows = await fetchAll(t, pk); } catch(e){ if (t === 'pesquisa_resp') rows = []; else throw e; } zip.file(t + '.csv', toCSV(rows)); info.push(t + ': ' + rows.length + (rows.length === 1 ? ' linha' : ' linhas')); }
       zip.file('LEIA-ME.txt', 'Backup do app Jau Training\r\nGerado em ' + new Date().toLocaleString('pt-BR') + '\r\n\r\n' + info.join('\r\n') + '\r\n\r\nCada arquivo .csv é uma tabela do Supabase, no mesmo formato do "Export table as CSV".\r\n');
       blob = await zip.generateAsync({type: 'blob'}); file = name + '.zip';
     } else { blob = new Blob([JSON.stringify(db)], {type: 'application/json'}); file = name + '.json'; }
@@ -3865,6 +3867,185 @@ async function faltaTest(){
 }
 document.addEventListener('input', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.falta) return; db.settings = db.settings || {}; db.settings.faltaMail = Object.assign(faltaCfg(), {msg: t.value}); clearTimeout(window.__fmT); window.__fmT = setTimeout(save, 600); });
 document.addEventListener('change', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.nofalta) return; const s = stu(); if (!s) return; s.noFaltaMail = t.checked; save(); toast(t.checked ? 'Este aluno não vai receber o e-mail de falta.' : 'E-mail de falta ligado para este aluno.'); });
+/* ---------- pesquisa de satisfação ---------- */
+const PQ = [
+  {k: 'tempo', l: 'Há quanto tempo você treina com a consultoria?', t: 'opt', o: ['Menos de 3 meses', '3 a 6 meses', '6 meses a 1 ano', 'Mais de 1 ano']},
+  {k: 'atend', l: 'Como você avalia o atendimento?', h: 'Atenção, respostas e disponibilidade.', t: 'nota', n: 5},
+  {k: 'result', l: 'Como você avalia os resultados que alcançou até agora?', t: 'nota', n: 5},
+  {k: 'expect', l: 'A consultoria atendeu às suas expectativas?', t: 'opt', o: ['Superou', 'Atendeu', 'Atendeu em parte', 'Não atendeu']},
+  {k: 'acomp', l: 'Como tem sido treinar com acompanhamento?', t: 'txt', ph: 'Conte em poucas palavras'},
+  {k: 'app', l: 'O que você achou do app de treino?', t: 'nota', n: 5},
+  {k: 'nps', l: 'De 0 a 10, o quanto você indicaria a consultoria para um amigo?', t: 'nps'},
+  {k: 'gosta', l: 'O que você mais gosta na consultoria?', t: 'txt', op: 1},
+  {k: 'melhora', l: 'O que poderia melhorar?', t: 'txt', op: 1},
+  {k: 'msg', l: 'Quer deixar uma mensagem sobre a sua experiência?', h: 'Ela pode virar um depoimento, se você autorizar logo abaixo.', t: 'area', op: 1},
+  {k: 'pub', l: 'Posso publicar o seu depoimento nas minhas redes?', t: 'opt', o: ['Sim, com meu nome', 'Sim, só com as iniciais', 'Não']}
+];
+const PQS = {ans: {}, open: false, err: '', img: null};
+const pqCfg = () => (db.settings || {}).pesq || null;
+const pqOpenNow = () => { const c = pqCfg(); return !!(c && c.open && (!c.until || c.until >= isoToday())); };
+const PQR = {list: null, pid: null, loading: false, mine: {}, busy: false, delAsk: null};
+const pqCloud = () => typeof sb !== 'undefined' && !!sb;
+const pqLS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch(e){ return null; } };
+const pqRow = x => ({id: x.id, sid: x.student_id, pid: x.pesquisa_id, at: x.created_at, ans: x.answers || {}});
+const pqResp = () => { const c = pqCfg(); return c && PQR.pid === c.id ? (PQR.list || []) : []; };
+function pqLoadAll(){
+  const c = pqCfg(); if (!c || !pqCloud() || PQR.loading || PQR.pid === c.id) return;
+  PQR.loading = true;
+  sb.from('pesquisa_resp').select('*').eq('pesquisa_id', c.id).order('created_at', {ascending: true}).then(r => {
+    PQR.loading = false; PQR.pid = c.id; PQR.list = r.error ? [] : (r.data || []).map(pqRow); PQR.err = r.error ? (/pesquisa_resp/.test(r.error.message || '') ? 'sql' : 'erro') : ''; render();
+  }, () => { PQR.loading = false; });
+}
+// aluno: já respondeu esta rodada? (guarda no aparelho para não piscar o convite)
+function pqMine(st){
+  const c = pqCfg(); if (!c || !st) return true;
+  const key = c.id + ':' + st.id;
+  if (pqLS('jau-pq-ok:' + key) === '1') return true;
+  if (isP()){ pqLoadAll(); return pqResp().some(r => r.sid === st.id); }
+  if (PQR.mine[key] === undefined && pqCloud()){
+    PQR.mine[key] = 'carregando';
+    sb.from('pesquisa_resp').select('id').eq('pesquisa_id', c.id).eq('student_id', st.id).limit(1).then(r => {
+      PQR.mine[key] = r.error ? 'erro' : (r.data && r.data.length ? true : false);
+      if (PQR.mine[key] === true) pqLS('jau-pq-ok:' + key, '1');
+      render();
+    }, () => { PQR.mine[key] = 'erro'; });
+  }
+  return PQR.mine[key] !== false;
+}
+const pqLaterKey = st => 'jau-pq-depois:' + ((pqCfg() || {}).id || '') + ':' + st.id;
+async function pqSend(st){
+  const miss = PQ.filter(q => !q.op && (PQS.ans[q.k] === undefined || PQS.ans[q.k] === ''));
+  if (miss.length){ PQS.err = 'Falta responder: ' + miss.map(q => PQ.indexOf(q) + 1).join(', ') + '.'; render(); return; }
+  if (isP()){ toast('Esta é só a prévia de como o aluno vê. Quem envia é o aluno.'); return; }
+  const c = pqCfg(); if (!c || !pqCloud() || PQR.busy) return;
+  const ans = {}; PQ.forEach(q => { const v = PQS.ans[q.k]; if (v !== undefined && v !== '') ans[q.k] = typeof v === 'string' ? v.trim().slice(0, 2000) : v; });
+  PQR.busy = true; PQS.err = ''; render();
+  const {error} = await sb.from('pesquisa_resp').insert({id: uid(), pesquisa_id: c.id, student_id: st.id, answers: ans});
+  PQR.busy = false;
+  if (error && error.code !== '23505'){ PQS.err = navigator.onLine === false ? 'Sem internet agora. Suas respostas continuam aqui: é só tentar de novo.' : 'Não consegui enviar. Tente de novo em instantes.'; render(); return; }
+  pqLS('jau-pq-ok:' + c.id + ':' + st.id, '1'); PQR.mine[c.id + ':' + st.id] = true;
+  PQS.open = false; PQS.ans = {}; render(); toast('Obrigado! Suas respostas foram enviadas.');
+}
+async function pqDelete(id){
+  if (PQR.delAsk !== id){ PQR.delAsk = id; render(); return; }
+  PQR.delAsk = null;
+  const {error} = await sb.from('pesquisa_resp').delete().eq('id', id);
+  if (error){ toast('Não consegui apagar. Tente de novo.'); return; }
+  PQR.list = (PQR.list || []).filter(r => r.id !== id); render(); toast('Resposta apagada.');
+}
+// ----- aluno -----
+function pqCard(st){
+  if (!st || !pqOpenNow()) return '';
+  if (PQS.open && PQS.sid === st.id) return pqForm(st);
+  if (pqMine(st) || pqLS(pqLaterKey(st)) === isoToday()) return '';
+  if (PQS.open && PQS.sid === st.id) return pqForm(st);
+  return `<section class="card pqcard"><span class="pqic" aria-hidden="true">★</span><div><p class="eyebrow">Pesquisa de fim de ano</p><b>Como está sendo treinar com a consultoria?</b><span class="small muted">São 2 minutinhos. A sua opinião ajuda a melhorar o acompanhamento.</span></div><div class="pqacts"><button type="button" class="btn sm" data-act="pq-start">Responder</button><button type="button" class="linkbtn" data-act="pq-later">Depois</button></div></section>`;
+}
+function pqField(q){
+  const v = PQS.ans[q.k];
+  if (q.t === 'opt') return `<div class="pqopts">${q.o.map(o => `<button type="button" data-act="pq-set" data-k="${q.k}" data-v="${esc(o)}" aria-pressed="${v === o}">${esc(o)}</button>`).join('')}</div>`;
+  if (q.t === 'nota') return `<div class="pqnota" role="group">${Array.from({length: q.n}, (_, i) => i + 1).map(n => `<button type="button" data-act="pq-set" data-k="${q.k}" data-v="${n}" aria-pressed="${+v === n}" aria-label="${n}">${n <= (+v || 0) ? '★' : '☆'}</button>`).join('')}<span class="small muted">${v ? v + ' de ' + q.n : ''}</span></div>`;
+  if (q.t === 'nps') return `<div class="pqnps">${Array.from({length: 11}, (_, i) => i).map(n => `<button type="button" data-act="pq-set" data-k="${q.k}" data-v="${n}" aria-pressed="${v !== undefined && +v === n}">${n}</button>`).join('')}</div><div class="pqnpsl small muted"><span>Não indicaria</span><span>Indicaria com certeza</span></div>`;
+  return `<textarea data-pq="${q.k}" rows="${q.t === 'area' ? 5 : 2}" placeholder="${esc(q.ph || '')}">${esc(v || '')}</textarea>`;
+}
+function pqForm(st){
+  return `<section class="card pqform"><p class="eyebrow">Pesquisa de satisfação${isP() ? ' · prévia' : ''}</p><h2 class="serif">Conta pra gente, ${esc(st.name.split(' ')[0])}</h2>
+    ${PQ.map((q, i) => `<div class="pqq"><p class="pql"><span>${i + 1}</span>${esc(q.l)}${q.op ? ' <small>(opcional)</small>' : ''}</p>${q.h ? `<p class="small muted pqh">${esc(q.h)}</p>` : ''}${pqField(q)}</div>`).join('')}
+    ${PQS.err ? `<p class="pqerr">${esc(PQS.err)}</p>` : ''}
+    <div class="pqacts"><button type="button" class="btn" data-act="pq-send" ${PQR.busy ? 'disabled' : ''}>${PQR.busy ? 'Enviando…' : 'Enviar respostas'}</button><button type="button" class="linkbtn" data-act="pq-cancel">Cancelar</button></div></section>`;
+}
+// ----- personal -----
+function pqStats(list){
+  const avg = k => { const v = list.map(r => +r.ans[k]).filter(n => n > 0); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length * 10) / 10 : null; };
+  const nps = list.map(r => +r.ans.nps).filter(n => !isNaN(n)), pro = nps.filter(n => n >= 9).length, det = nps.filter(n => n <= 6).length;
+  return {n: list.length, atend: avg('atend'), result: avg('result'), app: avg('app'), nps: nps.length ? Math.round((pro - det) / nps.length * 100) : null};
+}
+function pesqHTML(){
+  pqLoadAll();
+  const c = pqCfg(), list = pqResp(), s = pqStats(list), open = pqOpenNow(), dep = list.filter(r => pqTexts(r).length && /^Sim/.test(r.ans.pub || ''));
+  const f = v => v === null ? '—' : String(v).replace('.', ',');
+  return `<section class="card pqadm"><p class="eyebrow">Pesquisa de satisfação</p>
+    <p class="small">Quando aberta, aparece um convite no Início de cada aluno até ele responder. Quem toca em "Depois" vê de novo no dia seguinte. Fechada, some para todos, e as respostas continuam aqui.</p>
+    ${PQR.err === 'sql' ? '<p class="pqerr">Falta rodar o SQL da pesquisa no Supabase (supabase/pesquisa.sql).</p>' : ''}
+    <div class="pqrow"><div class="seg" role="group"><button type="button" data-act="pq-open" data-v="1" aria-pressed="${open}">Aberta</button><button type="button" data-act="pq-open" data-v="0" aria-pressed="${!open}">Fechada</button></div>
+      <label class="pquntil">Até <input type="date" data-pquntil="1" value="${esc((c && c.until) || '')}"></label></div>
+    ${!open && list.length ? '<button type="button" class="linkbtn small pqnew" data-act="pq-new">Começar uma pesquisa nova (para o ano que vem, por exemplo)</button>' : ''}
+    ${c && PQR.pid !== c.id ? '<p class="small muted">Carregando respostas…</p>' : ''}
+    <div class="pqstats"><div><b>${s.n}</b><span>${s.n === 1 ? 'resposta' : 'respostas'} de ${db.students.length}</span></div><div><b>${f(s.atend)}</b><span>Atendimento</span></div><div><b>${f(s.result)}</b><span>Resultados</span></div><div><b>${f(s.app)}</b><span>App</span></div><div><b>${f(s.nps)}</b><span>NPS</span></div></div>
+    ${list.length ? `<details class="pqlist" ${PQS.listOpen ? 'open' : ''}><summary>Ver todas as respostas (${list.length})</summary>${list.map(r => { const st = db.students.find(x => x.id === r.sid); return `<div class="pqresp"><b>${esc(r.nome || (st ? st.name : 'Aluno'))}${r.sample ? ' · exemplo' : ''}</b><span class="small muted">${esc(r.ans.tempo || '')} · atendimento ${r.ans.atend || '—'}/5 · resultados ${r.ans.result || '—'}/5 · app ${r.ans.app || '—'}/5 · indicação ${r.ans.nps ?? '—'}/10 · ${esc(r.ans.expect || '')}</span>${['acomp', 'gosta', 'melhora', 'msg'].filter(k => (r.ans[k] || '').trim()).map(k => `<p><small>${esc(PQ.find(q => q.k === k).l)}</small>${esc(r.ans[k])}</p>`).join('')}<span class="pqpub">${esc(r.ans.pub || '')}</span><span class="small muted">${esc(new Date(r.at).toLocaleDateString('pt-BR'))} · <button type="button" class="linkbtn small" data-act="pq-del" data-v="${r.id}">${PQR.delAsk === r.id ? 'Toque de novo para apagar' : 'Apagar'}</button></span></div>`; }).join('')}</details>` : ''}
+    <p class="eyebrow pqsub">Depoimentos autorizados</p>
+    ${dep.length ? dep.map(r => { const st = db.students.find(x => x.id === r.sid); return `<div class="pqdep">${(() => { const k = pqTexts(r).includes('msg') ? 'msg' : pqTexts(r)[0], m = r.ans[k].trim(); return `<p>“${esc(m.length > 160 ? m.slice(0, 157) + '…' : m)}”</p>`; })()}<span class="small muted">${pqTexts(r).length} ${pqTexts(r).length === 1 ? 'resposta escrita' : 'respostas escritas'} para escolher</span><span class="small muted">${esc(pqWho(st, r))}${r.sample ? ' · exemplo' : ''}</span><button type="button" class="btn sm" data-act="pq-img" data-v="${r.id}">Criar imagem para o Instagram</button></div>`; }).join('') : '<p class="small muted">Nenhum depoimento autorizado ainda.</p>'}
+  </section>`;
+}
+const PQT = {acomp: 'Como tem sido treinar com acompanhamento', gosta: 'O que mais gosta na consultoria', melhora: 'O que poderia melhorar', msg: 'Sobre a experiência'};
+const pqTempo = t => ({'Menos de 3 meses': 'Na consultoria há menos de 3 meses', '3 a 6 meses': 'Na consultoria entre 3 e 6 meses', '6 meses a 1 ano': 'Na consultoria entre 6 meses e 1 ano', 'Mais de 1 ano': 'Na consultoria há mais de 1 ano'})[t] || 'Consultoria online';
+const pqTexts = r => Object.keys(PQT).filter(k => (r.ans[k] || '').trim());
+function pqWho(st, r){ const n = (r.nome || (st ? st.name : 'Aluno')).replace(/\s*\(.*?\)\s*/g, ' ').trim().split(/\s+/); return /iniciais/.test(r.ans.pub) ? n.map(p => p[0].toUpperCase() + '.').join(' ') : n[0] + (n.length > 1 ? ' ' + n[n.length - 1][0].toUpperCase() + '.' : ''); }
+// ----- imagem do depoimento (1080 x 1350) -----
+function pqLoadImg(src){ return new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; }); }
+async function pqImage(r, sel){
+  // Story 9:16 (1080x1920). Tudo fica na faixa do meio (1080x1350, formato 4:5 do feed):
+  // dá para cortar para o feed sem perder nada, e o topo/rodapé ficam livres da barra do Story.
+  const st = db.students.find(x => x.id === r.sid), W = 1080, H = 1920, OY = 285, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  try { await Promise.all([document.fonts.load('600 52px Montserrat'), document.fonts.load('800 30px Montserrat'), document.fonts.load('italic 700 200px "Playfair Display"')]); } catch(_){}
+  const bg = g.createLinearGradient(0, 0, W * .6, H); bg.addColorStop(0, '#D0201E'); bg.addColorStop(.55, '#9E0A0E'); bg.addColorStop(1, '#3E0000'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  const glow = g.createRadialGradient(W * .8, OY + 200, 0, W * .8, OY + 200, 800); glow.addColorStop(0, 'rgba(255,190,170,.35)'); glow.addColorStop(1, 'rgba(255,190,170,0)'); g.fillStyle = glow; g.fillRect(0, 0, W, H);
+  const logo = await pqLoadImg(typeof LOGO_HI !== 'undefined' ? LOGO_HI : LOGO);
+  if (logo){ const lw = 300, lh = lw * logo.height / logo.width; g.drawImage(logo, (W - lw) / 2, OY + 80, lw, lh); }
+  g.fillStyle = 'rgba(255,255,255,.18)'; g.font = 'italic 700 300px "Playfair Display", Georgia, serif'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText('“', 70, OY + 560);
+  // texto: as respostas escolhidas; diminui a fonte até caber, e se nem no mínimo couber, corta com "…"
+  sel = sel && sel.length ? sel : ['msg'];
+  const blocks = sel.filter(k => (r.ans[k] || '').trim()).map(k => ({label: sel.length > 1 ? PQT[k].toUpperCase() : '', text: r.ans[k].trim()}));
+  const boxW = W - 200, boxTop = OY + 470, boxH = 540, MIN = 30;
+  const wrapT = (txt, font) => { g.font = font; const out = []; let line = ''; txt.split(/\s+/).forEach(w => { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > boxW && line){ out.push(line); line = w; } else line = t; }); if (line) out.push(line); return out; };
+  const lay = sz => { const lf = `700 ${Math.max(20, Math.round(sz * .46))}px Montserrat, Arial, sans-serif`, ls = Math.max(20, Math.round(sz * .46)) * 1.35, tf = `600 ${sz}px Montserrat, Arial, sans-serif`, th = sz * 1.38, gap = Math.round(sz * .85);
+    let h = 0; const L = blocks.map((bk, i) => { const ll = bk.label ? wrapT(bk.label, lf) : [], tl = wrapT(bk.text, tf); h += (i ? gap : 0) + ll.length * ls + (ll.length ? 8 : 0) + tl.length * th; return {ll, tl}; });
+    return {L, h, lf, ls, tf, th, gap}; };
+  let size = 56, P, cut = false;
+  for (; size >= MIN; size -= 2){ P = lay(size); if (P.h <= boxH) break; }
+  if (size < MIN){ size = MIN; P = lay(size);
+    while (P.h > boxH){ const last = P.L[P.L.length - 1]; if (last.tl.length > 1){ last.tl.pop(); P.h -= P.th; } else { P.L.pop(); P.h = boxH; } cut = true; }
+    const last = P.L[P.L.length - 1]; if (cut && last){ g.font = P.tf; let l = last.tl[last.tl.length - 1]; while (l && g.measureText(l + '…').width > boxW) l = l.replace(/\s*\S+$/, ''); last.tl[last.tl.length - 1] = l.replace(/[,.;:!?\s]+$/, '') + '…'; } }
+  g.textAlign = 'left'; g.textBaseline = 'top';
+  let y = boxTop + Math.max(0, (boxH - P.h) / 2);
+  P.L.forEach((bk, i) => { if (i) y += P.gap;
+    g.font = P.lf; g.fillStyle = 'rgba(255,214,200,.85)'; bk.ll.forEach(l => { g.fillText(l, 100, y); y += P.ls; }); if (bk.ll.length) y += 8;
+    g.font = P.tf; g.fillStyle = '#fff'; bk.tl.forEach(l => { g.fillText(l, 100, y); y += P.th; }); });
+  // estrelas e autor
+  const stars = Math.max(1, Math.min(5, Math.round(((+r.ans.atend || 5) + (+r.ans.result || 5)) / 2)));
+  g.font = '64px Arial, sans-serif'; g.fillStyle = '#FFC83D'; g.textBaseline = 'alphabetic'; g.fillText('★★★★★'.slice(0, stars), 100, OY + 1100);
+  g.fillStyle = '#fff'; g.font = '800 40px Montserrat, Arial, sans-serif'; g.fillText(pqWho(st, r), 100, OY + 1166);
+  g.fillStyle = 'rgba(255,255,255,.75)'; g.font = '500 28px Montserrat, Arial, sans-serif'; g.fillText(pqTempo(r.ans.tempo), 100, OY + 1212);
+  g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(100, OY + 1250, W - 200, 2);
+  g.fillStyle = 'rgba(255,255,255,.85)'; g.font = '800 26px Montserrat, Arial, sans-serif'; g.textAlign = 'right'; g.fillText('JAU TRAINING', W - 100, OY + 1300); g.textAlign = 'left'; g.font = '600 24px Montserrat, Arial, sans-serif'; g.fillText(r.sample ? 'Exemplo ilustrativo' : 'Depoimento', 100, OY + 1300);
+  if (r.sample){ g.save(); g.translate(W / 2, H / 2); g.rotate(-0.42); g.fillStyle = 'rgba(255,255,255,.16)'; g.font = '900 190px Montserrat, Arial, sans-serif'; g.textAlign = 'center'; g.fillText('EXEMPLO', 0, 60); g.restore(); }
+  cv.cut = cut; cv.size = size;
+  return cv;
+}
+async function pqImgOpen(id, sel){
+  const r = pqResp().find(x => x.id === id); if (!r) return;
+  const av = pqTexts(r); sel = (sel || [av.includes('msg') ? 'msg' : av[0]]).filter(k => av.includes(k));
+  PQS.img = {id, sel, url: PQS.img && PQS.img.id === id ? PQS.img.url : null}; render();
+  const cv = await pqImage(r, sel); if (!PQS.img || PQS.img.id !== id || PQS.img.sel.join() !== sel.join()) return;
+  PQS.img.cut = cv.cut; PQS.img.url = cv.toDataURL('image/png'); PQS.img.blob = await new Promise(res => cv.toBlob(res, 'image/png')); render();
+}
+function pqImgHTML(){
+  if (!PQS.img) return '';
+  return `<div class="pshow pqimgv" role="dialog" aria-modal="true" aria-label="Imagem do depoimento"><div class="pres-top"><span class="muted small">Story do Instagram · 1080 × 1920</span><button type="button" class="icon" data-act="pq-imgx">Fechar</button></div>
+    <div class="pres-slide"><div class="ps-in pqimgin">${(() => { const r = pqResp().find(x => x.id === PQS.img.id); return r ? `<div class="pqsel"><p class="eyebrow">Respostas na imagem</p><div class="pqselbox">${pqTexts(r).map(k => `<button type="button" data-act="pq-imgsel" data-v="${k}" aria-pressed="${PQS.img.sel.includes(k)}"><b>${PQS.img.sel.includes(k) ? '✓ ' : ''}${esc(PQT[k])}</b><span>${esc(r.ans[k].trim().length > 90 ? r.ans[k].trim().slice(0, 87) + '…' : r.ans[k].trim())}</span></button>`).join('')}</div><p class="small muted">Toque para incluir ou tirar. Com mais de uma, cada resposta ganha o título da pergunta.</p></div>` : ''; })()}${PQS.img.url ? `<figure class="pqfig"><div class="pqframe"><img src="${PQS.img.url}" alt="Depoimento do aluno em imagem para o Story"><span class="pqsafe" aria-hidden="true"></span></div><figcaption class="small muted">A linha tracejada mostra o corte para o feed (4:5): tudo fica dentro dela. Ela não sai na imagem.${PQS.img.cut ? ' <b class="pqcut">O texto ficou longo demais e o final foi cortado com “…”. Tire uma das respostas ou escolha outra.</b>' : ''}</figcaption></figure>` : '<p class="muted">Gerando a imagem…</p>'}</div></div>
+    <div class="pres-nav"><button type="button" class="btn quiet" data-act="pq-imgx">Fechar</button><button type="button" class="btn" data-act="pq-imgdl" ${PQS.img.url ? '' : 'disabled'}>${matchMedia('(pointer:coarse)').matches ? 'Salvar ou compartilhar' : 'Baixar imagem'}</button></div></div>`;
+}
+async function pqImgDownload(){
+  if (!PQS.img || !PQS.img.blob) return; const name = 'depoimento-jau-training.png';
+  try { const file = new File([PQS.img.blob], name, {type: 'image/png'});
+    if (navigator.canShare && navigator.canShare({files: [file]}) && matchMedia('(pointer:coarse)').matches){ await navigator.share({files: [file]}); return; }
+  } catch(e){ if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = PQS.img.url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); toast('Imagem baixada.');
+}
+document.addEventListener('toggle', e => { const t = e.target; if (t && t.classList && t.classList.contains('pqlist')) PQS.listOpen = t.open; }, true);
+document.addEventListener('input', e => { const t = e.target; if (t && t.dataset && t.dataset.pq) PQS.ans[t.dataset.pq] = t.value; });
+document.addEventListener('change', e => { const t = e.target; if (t && t.dataset && t.dataset.pquntil){ db.settings = db.settings || {}; db.settings.pesq = Object.assign(pqCfg() || {id: 'fim-2026'}, {until: t.value}); save(); render(); } });
 function setBtn(){ return `<button type="button" class="setbtn" data-act="psec" data-v="ajustes" aria-pressed="${state.psec === 'ajustes'}" aria-label="Ajustes">${ICON_GEAR}<span>Ajustes</span></button>`; }
 function pendBar(){
   const c = f => { try { return f() || 0; } catch(e){ return 0; } };
@@ -3967,7 +4148,7 @@ function studentView(){
   const hello = preview + autoBanner(st) + asmPrompt(st) + newProtoMsg(st, isSeq(st) ? nextSlot(st) : DAYS[(new Date().getDay() + 6) % 7].k) + `<section class="hello"><p class="eyebrow">${esc(st.protocol || 'Sua ficha')}</p><h1>Olá, ${esc(first)}</h1><p class="muted small">Foco: ${esc(st.focus || '—')}</p>${picker}</section>`;
   const mini = preview + autoBanner(st) + planMsg(st);
   const minip = preview + autoBanner(st) + asmPrompt(st);
-  if (state.stab === 'inicio') return `<main class="wrap">${hello}${planCard(st)}${homeView(st)}</main>${onboardHTML(st)}`;
+  if (state.stab === 'inicio') return `<main class="wrap">${hello}${planCard(st)}${pqCard(st)}${homeView(st)}</main>${onboardHTML(st)}`;
   if (state.stab === 'evolucao') return `<main class="wrap">${mini}<div class="tabhead"><p class="eyebrow">Seu progresso</p><h2 class="serif">Evolução</h2></div>${progressAll(st)}</main>`;
   if (state.stab === 'perfil') return `<main class="wrap">${minip}<div class="tabhead"><p class="eyebrow">Sua conta</p><h2 class="serif">${esc(st.name)}</h2>${picker}</div>${profile(st)}${isP() ? '' : accountHTML()}</main>`;
   const seq = isSeq(st), nxt = seq ? nextSlot(st) : null;
@@ -4083,6 +4264,7 @@ function trainerView(){
   if (ANF.open && ANF.manual) return `<main class="wrap">${anamForm()}</main>`;
   if (state.psec === 'ajustes') return `<main class="wrap v-narrow v-ajustes">
     <div class="sectionhead"><div><p class="eyebrow">Painel do personal</p><h2>Ajustes</h2></div></div>
+    ${pesqHTML()}
     ${bkHTML()}
     ${faltaHTML()}
     ${notifHTML()}
@@ -4328,7 +4510,7 @@ function render(){ try { nextTick(); } catch(e){} render0(); polishAfter(); try 
 function render0(){ autoFinish();
   if (AUTH.screen !== 'app'){ document.body.classList.remove('pm'); app.innerHTML = authView(); return; }
   document.body.classList.toggle('pm', state.mode !== 'aluno');
-  app.innerHTML = header() + (state.mode === 'aluno' ? studentView() : trainerView()) + (state.mode === 'aluno' ? '' : presHTML() + epHTML());
+  app.innerHTML = header() + (state.mode === 'aluno' ? studentView() : trainerView()) + (state.mode === 'aluno' ? '' : presHTML() + epHTML() + pqImgHTML());
   drawCharts();
   if (state.done && state.mode === 'aluno' && state.done.step !== 'eff') renderSticker();
 }
@@ -4514,6 +4696,18 @@ document.addEventListener('click', e => {
   else if (act === 'volr-reset'){ const s = stu(); delete s.volRange; save(); render(); }
   else if (act === 'volmode'){ state.volMode = v; render(); }
   else if (act === 'volday'){ state.volDay = v; render(); }
+  else if (act === 'pq-start'){ PQS.open = true; PQS.sid = state.sid; PQS.ans = {}; PQS.err = ''; render(); }
+  else if (act === 'pq-later'){ const s = db.students.find(x => x.id === state.sid); if (s) pqLS(pqLaterKey(s), isoToday()); render(); toast('Tudo bem! Amanhã a pesquisa aparece de novo.'); }
+  else if (act === 'pq-cancel'){ PQS.open = false; render(); }
+  else if (act === 'pq-set'){ PQS.ans[b.dataset.k] = /^\d+$/.test(v) ? +v : v; render(); }
+  else if (act === 'pq-send'){ const s = db.students.find(x => x.id === state.sid); if (s) pqSend(s); }
+  else if (act === 'pq-open'){ db.settings = db.settings || {}; db.settings.pesq = Object.assign(pqCfg() || {id: 'p' + Date.now().toString(36), until: ''}, {open: v === '1'}); save(); render(); toast(v === '1' ? 'Pesquisa aberta: o convite aparece no Início dos alunos.' : 'Pesquisa fechada: o convite sumiu para todos.'); }
+  else if (act === 'pq-new'){ db.settings = db.settings || {}; db.settings.pesq = {id: 'p' + Date.now().toString(36), open: false, until: ''}; PQR.pid = null; PQR.list = null; save(); render(); toast('Pesquisa nova pronta. Abra quando quiser.'); }
+  else if (act === 'pq-del'){ pqDelete(v); }
+  else if (act === 'pq-img'){ pqImgOpen(v); }
+  else if (act === 'pq-imgsel'){ const s = PQS.img.sel.includes(v) ? PQS.img.sel.filter(k => k !== v) : Object.keys(PQT).filter(k => k === v || PQS.img.sel.includes(k)); if (!s.length){ toast('Deixe pelo menos uma resposta.'); } else pqImgOpen(PQS.img.id, s); }
+  else if (act === 'pq-imgx'){ PQS.img = null; render(); }
+  else if (act === 'pq-imgdl'){ pqImgDownload(); }
   else if (act === 'ep-open'){ state.evoPres = {sid: v, step: 'setup', range: 'proto', sel: null, plan: '', i: 0}; render(); }
   else if (act === 'ep-close'){ state.evoPres = null; render(); }
   else if (act === 'ep-range'){ if (state.evoPres){ state.evoPres.range = v; state.evoPres.sel = null; render(); } }
