@@ -1647,9 +1647,10 @@ function exName(ex){ return ex.items.map(i => lib(i).name).join(' + '); }
 
 function dayMuscles(day){
   const prim = {}, sec = {};
-  day.ex.forEach(ex => { const n = (ex.series || []).filter(s => s.type !== 'aq').length; ex.items.forEach(id => { const l = lib(id);
-    l.primary.forEach(m => prim[m] = (prim[m] || 0) + n); l.secondary.forEach(m => sec[m] = (sec[m] || 0) + n); }); });
-  const levels = {}; MUSCLES.forEach(([k]) => levels[k] = prim[k] ? 2 : sec[k] ? 1 : 0);
+  const pOn = {}, sOn = {};
+  day.ex.forEach(ex => { const n = (ex.series || []).filter(s => s.type === 'trab').length, on = (ex.series || []).some(s => s.type !== 'aq'); ex.items.forEach(id => { const l = lib(id);
+    l.primary.forEach(m => { prim[m] = (prim[m] || 0) + n; if (on) pOn[m] = 1; }); l.secondary.forEach(m => { sec[m] = (sec[m] || 0) + n; if (on) sOn[m] = 1; }); }); });
+  const levels = {}; MUSCLES.forEach(([k]) => levels[k] = pOn[k] ? 2 : sOn[k] ? 1 : 0);
   return {levels, prim, sec};
 }
 
@@ -1700,11 +1701,11 @@ function bodyMap(lv, sm){ return `<div class="bodymap ${sm ? 'sm' : ''}">${figur
 function legend(){ return '<div class="legend"><span><i></i>Principal</span><span><i class="s"></i>Auxiliar</span><span><i class="z"></i>Não treinado</span></div>'; }
 function muscleCard(day, title, sm){
   const {levels, prim, sec} = dayMuscles(day);
-  const p = Object.entries(prim).sort((a, b) => b[1] - a[1]);
-  const s = Object.keys(sec).filter(k => !prim[k]);
+  const p = Object.entries(prim).filter(([k]) => levels[k] === 2).sort((a, b) => b[1] - a[1]);
+  const s = Object.keys(sec).filter(k => levels[k] === 1);
   return `<section class="card mapcard ${sm ? 'sm' : ''}">${bodyMap(levels, sm)}
     <div class="mlist"><div><p class="eyebrow">Mapa muscular</p><h3>${esc(title)}</h3></div>
-      <div class="mtags">${p.map(([k, n]) => `<span class="mtag"><i></i>${MNAME[k]} <small>${n} séries</small></span>`).join('')}${s.map(k => `<span class="mtag s"><i></i>${MNAME[k]}</span>`).join('')}</div>
+      <div class="mtags">${p.map(([k, n]) => `<span class="mtag"><i></i>${MNAME[k]}${n ? ` <small>${n} ${n === 1 ? 'série' : 'séries'}</small>` : ''}</span>`).join('')}${s.map(k => `<span class="mtag s"><i></i>${MNAME[k]}</span>`).join('')}</div>
       ${legend()}</div></section>`;
 }
 
