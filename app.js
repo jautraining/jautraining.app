@@ -5,6 +5,7 @@ const ICON_LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const ICON_SIDE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16M10 9l-3 3 3 3"/></svg>';
 const ICON_CAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 14v4M10 16h4"/></svg>';
 const LOGO = 'img/logo.webp';
+const LOGO_K = 'img/logo-preto.webp';
 const LOGO_HI = 'img/logo-hi.webp';
 const CHEETAH = 'img/cheetah.webp';
 const DAYS = [
@@ -471,6 +472,7 @@ function snap(){
     if (db.settings && db.settings.feedOpened) m['set:feedopen'] = JSON.stringify(db.settings.feedOpened);
     if (db.settings && db.settings.faltaMail) m['set:faltamail'] = JSON.stringify(db.settings.faltaMail);
     if (db.settings && db.settings.pesq) m['set:pesquisa'] = JSON.stringify(db.settings.pesq);
+    if (db.settings && db.settings.prog === 'off') m['set:prog'] = JSON.stringify('off');
     Object.keys(db.seen || {}).forEach(k => { if (db.seen[k] && logIds.has(k)) m['seen:' + k] = '1'; });
   }
   return m;
@@ -672,6 +674,7 @@ function applySettings(set){
   db.settings = Object.assign({}, db.settings, {wa: wa && typeof wa.value === 'string' ? wa.value : '', libVer: lv && typeof lv.value === 'number' ? lv.value : 0}, vr && vr.value && typeof vr.value === 'object' ? {volRange: vr.value} : {}, fo && typeof fo.value === 'string' ? {feedOpened: fo.value} : {});
   const fm = set.find(r => r.key === 'faltamail'); if (fm && fm.value && typeof fm.value === 'object') db.settings.faltaMail = fm.value;
   const pq = set.find(r => r.key === 'pesquisa'); if (pq && pq.value && typeof pq.value === 'object') db.settings.pesq = pq.value; else delete db.settings.pesq;
+  const pg = set.find(r => r.key === 'prog'); if (pg && pg.value === 'off') db.settings.prog = 'off'; else delete db.settings.prog;
 }
 /* No dia a dia: baixa só as linhas alteradas desde a última vez e confere se algo foi apagado. */
 async function pullDelta(P){
@@ -833,7 +836,7 @@ function authErr(e){
 const ICON_EYE = '<svg class="ic" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/></svg>';
 function pwField(id, label, auto){ return `<label>${label}<span class="pw"><input id="${id}" type="password" autocomplete="${auto}" minlength="8" required><button type="button" class="pwtog" data-act="pw-toggle" data-v="${id}" aria-label="Mostrar senha">${ICON_EYE}</button></span></label>`; }
 function authView(){
-  const band = `<header class="band authband"><div class="wrap"><img class="logo" src="${LOGO}" alt="Jau Training, Online Strength Coaching" width="560" height="406"></div></header>`;
+  const band = `<header class="band authband"><div class="wrap"><img class="logo logo-w" src="${LOGO}" alt="Jau Training, Online Strength Coaching" width="560" height="406"><img class="logo logo-k" src="${LOGO_K}" alt="" aria-hidden="true" width="560" height="406"></div></header>`;
   const err = AUTH.err ? `<p class="autherr" role="alert">${esc(AUTH.err)}</p>` : '';
   const msg = AUTH.msg ? `<p class="authmsg" role="status">${esc(AUTH.msg)}</p>` : '';
   const out = AUTH.user ? `<button type="button" class="linkbtn" data-act="logout">Sair desta conta</button>` : '';
@@ -967,7 +970,7 @@ function targets(ex){ return (ex.series && ex.series.length ? ex.series : [{type
 
 const THEME_KEY = 'jau-tema';
 function themeGet(){ try { return localStorage.getItem(THEME_KEY) || 'auto'; } catch(e){ return 'auto'; } }
-function themeApply(v){ const r = document.documentElement; if (v === 'light' || v === 'dark') r.dataset.theme = v; else delete r.dataset.theme; }
+function themeApply(v){ const r = document.documentElement, mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null; themeApply._v = v; r.dataset.theme = (v === 'light' || v === 'dark') ? v : (mq && !mq.matches ? 'light' : 'dark'); if (mq && !themeApply._l){ themeApply._l = 1; const h = () => themeApply(themeApply._v); mq.addEventListener ? mq.addEventListener('change', h) : mq.addListener(h); } }
 themeApply(themeGet());
 function themeHTML(){ const v = themeGet();
   return `<section class="card themecard"><p class="eyebrow">Aparência</p><div class="seg" role="group" aria-label="Tema do app">${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']].map(([k, l]) => `<button type="button" data-act="theme" data-v="${k}" aria-pressed="${v === k}">${l}</button>`).join('')}</div><p class="muted small">Automático segue o modo claro ou escuro do seu celular. A escolha fica salva neste aparelho.</p></section>`; }
@@ -1278,7 +1281,7 @@ function buildEntries(d, dr, auto){
           if (sm && sp.blocks && sp.blocks.some(Boolean)) o.blocks = sp.blocks.slice(0, tecN(ex) - 1).map(x => x || '');
           return o; })}; });
       const comment = (rec.comment || '').trim();
-      if (comment || sets.some(s => s.done || s.parts.some(p => p.kg || p.reps))) entries.push({exId: ex.id, items: used, alt: used.some((u, k) => u !== ex.items[k]), method: ex.method, meas: ex.items.map((_, k) => measOf(ex, k)), nokg: ex.items.map((_, k) => nkOf(ex, k)), ...(ex.items.some((_, k) => plOf(ex, k)) ? {pl: ex.items.map((_, k) => plOf(ex, k))} : {}), sets, comment});
+      if (comment || sets.some(s => s.done || s.parts.some(p => p.kg || p.reps))) entries.push({exId: ex.id, items: used, alt: used.some((u, k) => u !== ex.items[k]), method: ex.method, meas: ex.items.map((_, k) => measOf(ex, k)), nokg: ex.items.map((_, k) => nkOf(ex, k)), ...(ex.items.some((_, k) => plOf(ex, k)) ? {pl: ex.items.map((_, k) => plOf(ex, k))} : {}), sets, comment, ...(rec.prog && progEligible(ex, rec) ? {prog: rec.prog} : {})});
     });
   return entries;
 }
@@ -1414,6 +1417,34 @@ function profWeek(st){
   return `<nav class="week pfweek" aria-label="Treinos da semana" style="grid-template-columns:repeat(${Math.max(ks.length, 1)},minmax(0,1fr))">${ks.map(k => { const t = st.days[k] ? st.days[k].title : '';
     return `<button type="button" data-act="pf-day" data-v="${k}" aria-pressed="${k === cur}" class="${!seq && k === todayKey ? 'today' : ''}" title="Ver o treino de ${esc(t || 'descanso')}"><span class="d">${seq ? slotShort(st, k) : DAYS.find(x => x.k === k).l}</span><span class="t">${esc(shortTitle(t))}</span></button>`; }).join('')}</nav>`;
 }
+
+/* ---------- primeiro uso ---------- */
+function noFicha(st){ return !Object.values(st.days || {}).some(d => d && ((d.ex && d.ex.length) || (d.mob && d.mob.length) || cardioList(d).length)); }
+const isNewSt = st => !(st.logs || []).length;
+function howCard(){
+  const step = (n, t, s) => `<li><span class="hown">${n}</span><div><b>${t}</b><small>${s}</small></div></li>`;
+  return `<section class="card howcard"><p class="eyebrow">Como funciona</p><ol class="howlist">
+    ${step(1, 'Abra o treino do dia', 'Na aba Treino, toque em Começar treino. Cada exercício tem a orientação e o vídeo de execução.')}
+    ${step(2, 'Anote carga e repetições', 'Marque cada série ao terminar. O cronômetro de descanso começa sozinho.')}
+    ${step(3, 'Seu personal acompanha', 'Ele vê cada treino e as suas observações, e ajusta a ficha conforme a sua evolução.')}
+  </ol></section>`;
+}
+function fichaWait(st){
+  const nm = st.name.trim().split(/\s+/)[0];
+  return `<section class="card htoday wait"><p class="eyebrow">Bem-vindo ao Jau Training</p><h2 class="serif">Sua ficha está sendo montada</h2>
+    <p class="small">Seu personal está montando o seu treino a partir da sua anamnese. Quando ficar pronta, ela aparece aqui e na aba Treino.</p>
+    ${waNum() ? `<a class="btn sm wabtn" href="${esc(waLink('Oi! Aqui é ' + nm + '. Acabei de entrar no app e fiquei com uma dúvida.'))}" target="_blank" rel="noopener">${ICON_CHAT}Tirar uma dúvida no WhatsApp</a>` : ''}</section>`;
+}
+function homeFirst(st){
+  if (noFicha(st)) return `<div class="hgrid"><div class="hcol">${fichaWait(st)}</div><div class="hcol">${howCard()}</div></div>`;
+  return `<div class="hgrid"><div class="hcol">${homeToday(st)}</div><div class="hcol">${howCard()}</div></div>`;
+}
+function evoEmpty(st){
+  const it = (t, s) => `<li><b>${t}</b><small>${s}</small></li>`;
+  return `<section class="card evempty"><p class="eyebrow">Sua evolução começa no primeiro treino</p><h3>O que vai aparecer aqui</h3>
+    <ul class="evlist">${it('Frequência', 'Quantos treinos por semana e a sua sequência de semanas.')}${it('Cargas', 'O gráfico de cada exercício, treino a treino.')}${it('Recordes', 'Cada vez que você superar a sua melhor marca.')}</ul></section>${achSection(st)}`;
+}
+
 function homeView(st){ return `<div class="hgrid"><div class="hcol">${homeToday(st)}${homeWeek(st)}</div><div class="hcol">${homeHigh(st)}${homeLogs(st)}</div></div>`; }
 
 let ANIM = '', ANIMDX = 14, JUSTDONE = '', LASTSIG = '';
@@ -1758,23 +1789,94 @@ function draftPRs(st, ex, rec){
   return out;
 }
 const ACH = [
-  {id:'t1', ic:'1', n:'Primeiro treino', d:'O começo de tudo', k:'total', v:1},
-  {id:'t10', ic:'10', n:'10 treinos', d:'Pegando o ritmo', k:'total', v:10},
-  {id:'t25', ic:'25', n:'25 treinos', d:'Já é rotina', k:'total', v:25},
-  {id:'t50', ic:'50', n:'50 treinos', d:'Meio caminho pro 100', k:'total', v:50},
-  {id:'t100', ic:'100', n:'100 treinos', d:'Lenda da consultoria', k:'total', v:100},
-  {id:'wk1', ic:'✓', n:'Semana completa', d:'Todos os treinos planejados na semana', k:'fullWeeks', v:1},
-  {id:'wk5', ic:'5✓', n:'5 semanas completas', d:'Plano cumprido 5 vezes', k:'fullWeeks', v:5},
-  {id:'s4', ic:'4S', n:'Constância', d:'4 semanas seguidas com 3+ treinos', k:'bestStreak', v:4},
-  {id:'s8', ic:'8S', n:'Disciplina', d:'8 semanas seguidas com 3+ treinos', k:'bestStreak', v:8},
-  {id:'s12', ic:'12S', n:'Inabalável', d:'12 semanas seguidas com 3+ treinos', k:'bestStreak', v:12},
-  {id:'pr1', ic:'PR', n:'Primeiro recorde', d:'Superou a melhor marca', k:'prs', v:1},
-  {id:'pr10', ic:'10PR', n:'Quebrando marcas', d:'10 recordes pessoais', k:'prs', v:10},
-  {id:'pr50', ic:'50PR', n:'Máquina de recordes', d:'50 recordes pessoais', k:'prs', v:50},
-  {id:'v10', ic:'10t', n:'10 toneladas', d:'De carga total levantada', k:'tons', v:10, u:' t'},
-  {id:'v50', ic:'50t', n:'50 toneladas', d:'De carga total levantada', k:'tons', v:50, u:' t'},
-  {id:'v100', ic:'100t', n:'100 toneladas', d:'De carga total levantada', k:'tons', v:100, u:' t'}
+  // Frequência
+  {id:'t1', c:'freq', t:'b', ic:'1', n:'Primeiro treino', d:'O começo de tudo', k:'total', v:1},
+  {id:'t10', c:'freq', t:'b', ic:'10', n:'10 treinos', d:'Pegando o ritmo', k:'total', v:10},
+  {id:'t25', c:'freq', t:'s', ic:'25', n:'25 treinos', d:'Já é rotina', k:'total', v:25},
+  {id:'t50', c:'freq', t:'s', ic:'50', n:'50 treinos', d:'Meio caminho pro 100', k:'total', v:50},
+  {id:'t100', c:'freq', t:'g', ic:'100', n:'100 treinos', d:'Lenda da consultoria', k:'total', v:100},
+  {id:'t150', c:'freq', t:'g', ic:'150', n:'150 treinos', d:'Treinar virou hábito', k:'total', v:150},
+  {id:'t250', c:'freq', t:'l', ic:'250', n:'250 treinos', d:'Fora da curva', k:'total', v:250},
+  {id:'t300', c:'freq', t:'l', ic:'300', n:'300 treinos', d:'Lenda viva: 300 treinos no total', k:'total', v:300},
+  {id:'m12', c:'freq', t:'s', ic:'M12', n:'Mês forte', d:'12 treinos no mesmo mês', k:'maxMonth', v:12},
+  {id:'m16', c:'freq', t:'g', ic:'M16', n:'Mês de ferro', d:'16 treinos no mesmo mês', k:'maxMonth', v:16},
+  {id:'m20', c:'freq', t:'l', ic:'M20', n:'Mês lendário', d:'20 treinos no mesmo mês', k:'maxMonth', v:20},
+  // Constância
+  {id:'wk1', c:'seq', t:'b', ic:'✓', n:'Semana completa', d:'Todos os treinos planejados na semana', k:'fullWeeks', v:1},
+  {id:'wk5', c:'seq', t:'s', ic:'5✓', n:'5 semanas completas', d:'Plano cumprido 5 vezes', k:'fullWeeks', v:5},
+  {id:'wk10', c:'seq', t:'g', ic:'10✓', n:'10 semanas completas', d:'Plano cumprido 10 vezes', k:'fullWeeks', v:10},
+  {id:'wk25', c:'seq', t:'l', ic:'25✓', n:'25 semanas completas', d:'Plano cumprido 25 vezes', k:'fullWeeks', v:25},
+  {id:'s4', c:'seq', t:'b', ic:'4S', n:'Constância', d:'4 semanas seguidas com 3+ treinos', k:'bestStreak', v:4},
+  {id:'s8', c:'seq', t:'s', ic:'8S', n:'Disciplina', d:'8 semanas seguidas com 3+ treinos', k:'bestStreak', v:8},
+  {id:'s12', c:'seq', t:'g', ic:'12S', n:'Inabalável', d:'12 semanas seguidas com 3+ treinos', k:'bestStreak', v:12},
+  {id:'s16', c:'seq', t:'g', ic:'16S', n:'Quatro meses de foco', d:'16 semanas seguidas com 3+ treinos', k:'bestStreak', v:16},
+  {id:'s26', c:'seq', t:'l', ic:'26S', n:'Meio ano sem falhar', d:'26 semanas seguidas com 3+ treinos', k:'bestStreak', v:26},
+  {id:'s52', c:'seq', t:'l', ic:'52S', n:'Um ano inteiro', d:'52 semanas seguidas com 3+ treinos', k:'bestStreak', v:52},
+  {id:'d90', c:'seq', t:'s', ic:'3M', n:'3 meses de Jau', d:'Três meses desde o primeiro treino', k:'since', v:90, u:' dias'},
+  {id:'d180', c:'seq', t:'g', ic:'6M', n:'6 meses de Jau', d:'Seis meses desde o primeiro treino', k:'since', v:180, u:' dias'},
+  {id:'d365', c:'seq', t:'l', ic:'1A', n:'1 ano de Jau Training', d:'Um ano desde o primeiro treino', k:'since', v:365, u:' dias'},
+  // Recordes
+  {id:'pr1', c:'rec', t:'b', ic:'PR', n:'Primeiro recorde', d:'Superou a melhor marca', k:'prsX', v:1},
+  {id:'pr10', c:'rec', t:'s', ic:'10PR', n:'Quebrando marcas', d:'10 recordes pessoais', k:'prsX', v:10},
+  {id:'pr25', c:'rec', t:'s', ic:'25PR', n:'Em evolução', d:'25 recordes pessoais', k:'prsX', v:25},
+  {id:'pr50', c:'rec', t:'g', ic:'50PR', n:'Máquina de recordes', d:'50 recordes pessoais', k:'prsX', v:50},
+  {id:'pr100', c:'rec', t:'g', ic:'100', n:'Colecionador de recordes', d:'100 recordes pessoais', k:'prsX', v:100},
+  {id:'pr250', c:'rec', t:'l', ic:'250', n:'Imparável', d:'250 recordes pessoais', k:'prsX', v:250},
+  {id:'px3', c:'rec', t:'s', ic:'×3', n:'Dia inspirado', d:'3 recordes no mesmo treino', k:'prSess', v:3},
+  {id:'px5', c:'rec', t:'g', ic:'×5', n:'Dia histórico', d:'5 recordes no mesmo treino', k:'prSess', v:5},
+  // Carga movida
+  {id:'v10', c:'carga', t:'b', ic:'10t', n:'10 toneladas', d:'De carga total levantada', k:'tons', v:10, u:' t'},
+  {id:'v50', c:'carga', t:'s', ic:'50t', n:'50 toneladas', d:'De carga total levantada', k:'tons', v:50, u:' t'},
+  {id:'v100', c:'carga', t:'g', ic:'100t', n:'100 toneladas', d:'De carga total levantada', k:'tons', v:100, u:' t'},
+  {id:'v250', c:'carga', t:'g', ic:'250t', n:'250 toneladas', d:'De carga total levantada', k:'tons', v:250, u:' t'},
+  {id:'v500', c:'carga', t:'l', ic:'500t', n:'500 toneladas', d:'De carga total levantada', k:'tons', v:500, u:' t'},
+  {id:'v1000', c:'carga', t:'l', ic:'1kt', n:'Mil toneladas', d:'De carga total levantada', k:'tons', v:1000, u:' t'},
+  {id:'ss5', c:'carga', t:'s', ic:'5t', n:'Treino pesado', d:'5 toneladas num só treino', k:'sessT', v:5, u:' t'},
+  {id:'ss10', c:'carga', t:'g', ic:'10t', n:'Treino monstro', d:'10 toneladas num só treino', k:'sessT', v:10, u:' t'},
+  {id:'sw20', c:'carga', t:'s', ic:'20t', n:'Semana pesada', d:'20 toneladas numa semana', k:'weekT', v:20, u:' t'},
+  {id:'sw40', c:'carga', t:'g', ic:'40t', n:'Semana monstro', d:'40 toneladas numa semana', k:'weekT', v:40, u:' t'},
+  {id:'st500', c:'carga', t:'s', ic:'500', n:'500 séries', d:'Séries de trabalho concluídas', k:'sets', v:500},
+  {id:'st1k', c:'carga', t:'g', ic:'1000', n:'Mil séries', d:'Séries de trabalho concluídas', k:'sets', v:1000},
+  {id:'st2k', c:'carga', t:'l', ic:'2500', n:'2.500 séries', d:'Séries de trabalho concluídas', k:'sets', v:2500},
+  // Especiais
+  {id:'early1', c:'esp', t:'b', ic:'☀', n:'Madrugador', d:'Começou um treino antes das 7h', k:'early', v:1},
+  {id:'early10', c:'esp', t:'g', ic:'☀10', n:'Clube das 6', d:'10 treinos começados antes das 7h', k:'early', v:10},
+  {id:'night1', c:'esp', t:'b', ic:'☾', n:'Coruja', d:'Começou um treino depois das 21h', k:'night', v:1},
+  {id:'fds10', c:'esp', t:'s', ic:'FDS', n:'Fim de semana também', d:'10 treinos no sábado ou domingo', k:'wkend', v:10},
+  {id:'h50', c:'esp', t:'s', ic:'50h', n:'50 horas de treino', d:'Tempo total registrado', k:'hrs', v:50, u:' h'},
+  {id:'h100', c:'esp', t:'g', ic:'100h', n:'100 horas de treino', d:'Tempo total registrado', k:'hrs', v:100, u:' h'},
+  {id:'x25', c:'esp', t:'s', ic:'25ex', n:'Repertório', d:'25 exercícios diferentes', k:'exs', v:25},
+  {id:'x50', c:'esp', t:'g', ic:'50ex', n:'Arsenal completo', d:'50 exercícios diferentes', k:'exs', v:50}
 ];
+const ACHC = [['freq', 'Frequência'], ['seq', 'Constância'], ['rec', 'Recordes'], ['carga', 'Carga movida'], ['esp', 'Especiais']];
+const ACHT = {b: 'Bronze', s: 'Prata', g: 'Ouro', l: 'Lendária'};
+// recordes "de verdade": um por exercício em cada treino, e nunca no primeiro treino daquele exercício
+// (no primeiro treino, subir a carga de uma série para outra não é recorde: é o aluno achando a carga)
+function prReal(st){
+  const k = st.id + '|' + st.logs.length + '|' + (st.logs.length ? st.logs[st.logs.length - 1].id : '');
+  if (prReal.c && prReal.c.k === k) return prReal.c.v;
+  const prs = prHistory(st).prs, first = {}, bySess = {}; let total = 0;
+  st.logs.slice().sort((a, b) => a.date < b.date ? -1 : 1).forEach(l => {
+    (l.entries || []).forEach(e => (e.items || []).forEach(lid => { if (!(lid in first)) first[lid] = l.id; }));
+    const ex = new Set((prs[l.id] || []).map(p => p.libId).filter(lid => first[lid] !== l.id));
+    if (ex.size){ bySess[l.id] = ex.size; total += ex.size; } });
+  prReal.c = {k, v: {total, bySess}}; return prReal.c.v;
+}
+function achMore(st){
+  const logs = st.logs || [], prs = prHistory(st).prs, mon = new Map(), wv = new Map(), ex = new Set();
+  let maxSess = 0, sets = 0, dur = 0, early = 0, night = 0, wkend = 0, prSess = 0;
+  logs.forEach(l => { let v = 0;
+    (l.entries || []).forEach(e => { (e.items || []).forEach(i => ex.add(i)); (e.sets || []).forEach(s => { if (s.done === false || (s.type || 'trab') !== 'trab') return; sets++;
+      (s.parts || []).forEach((p, pi) => { if ((e.meas && e.meas[pi] === 'tempo') || plE(e, pi)) return; v += partVol(p, numKg(p.kg), parseInt(p.reps) || 0); }); }); });
+    maxSess = Math.max(maxSess, v);
+    const d = new Date(l.date), s0 = new Date(+d - (l.dur || 0) * 1000), wk = dayKeyOf(weekStart(d)), mk = d.getFullYear() + '-' + d.getMonth();
+    wv.set(wk, (wv.get(wk) || 0) + v); if (!l.cardioOnly) mon.set(mk, (mon.get(mk) || 0) + 1);
+    dur += l.dur || 0; const h = s0.getHours(); if (h < 7) early++; if (h >= 21) night++; const wd = d.getDay(); if (wd === 0 || wd === 6) wkend++;
+    prSess = Math.max(prSess, (prReal(st).bySess[l.id] || 0)); });
+  const first = logs.length ? Math.min(...logs.map(l => +new Date(l.date))) : 0;
+  const rp = prReal(st);
+  return {prsX: rp.total, sessT: maxSess / 1000, weekT: Math.max(0, ...wv.values()) / 1000, sets, hrs: dur / 3600, early, night, wkend, exs: ex.size, prSess, maxMonth: Math.max(0, ...mon.values()), since: first ? Math.floor((Date.now() - first) / 864e5) : 0};
+}
 function achStats(st){
   const days = trainedDays(st), plan = plannedPerWeek(st), target = Math.max(1, Math.min(3, plan));
   const wk = new Map(); days.forEach(d => { const k = dayKeyOf(weekStart(d)); wk.set(k, (wk.get(k) || 0) + 1); });
@@ -1788,22 +1890,29 @@ function achStats(st){
   }
   let vol = 0;
   st.logs.forEach(l => l.entries.forEach(e => e.sets.forEach(s => { if (s.done === false || (s.type || 'trab') !== 'trab') return; s.parts.forEach((p, pi) => { if ((e.meas && e.meas[pi] === 'tempo') || plE(e, pi)) return; const kg = numKg(p.kg), r = parseInt(p.reps) || 0; vol += partVol(p, kg, r); }); })));
-  return {total: st.logs.length, fullWeeks, bestStreak, prs: prHistory(st).count, tons: vol / 1000};
+  return Object.assign({total: st.logs.length, fullWeeks, bestStreak, prs: prHistory(st).count, tons: vol / 1000}, achMore(st));
 }
-function unlocked(st){ const s = achStats(st); return ACH.filter(a => s[a.k] >= a.v); }
-const medal = (a, on) => `<span class="medal ${on ? 'on' : ''}" aria-hidden="true"><span>${a.ic}</span></span>`;
+function unlocked(st){ const s = achStats(st); return ACH.filter(a => (s[a.k] || 0) >= a.v); }
+const medal = (a, on) => `<span class="medal ${on ? 'on' : ''} t-${a.t || 'b'}" aria-hidden="true"><span>${a.ic}</span></span>`;
 function achSection(st){
-  const s = achStats(st), on = a => s[a.k] >= a.v;
-  const list = ACH.filter(on).concat(ACH.filter(a => !on(a)));
-  return `<section class="card"><div class="sechd"><p class="eyebrow">Conquistas</p><span class="muted small">${ACH.filter(on).length} de ${ACH.length}</span></div>
-    <div class="achgrid">${list.map(a => `<div class="ach ${on(a) ? 'on' : ''}">${medal(a, on(a))}<b>${a.n}</b><span>${on(a) ? a.d : fmtKg(Math.min(a.v, Math.floor(s[a.k]))) + ' de ' + a.v + (a.u || '')}</span></div>`).join('')}</div></section>`;
+  const s = achStats(st), on = a => (s[a.k] || 0) >= a.v, un = ACH.filter(on), lk = ACH.filter(a => !on(a));
+  const pct = a => Math.min(1, (s[a.k] || 0) / a.v);
+  const prog = a => fmtKg(Math.min(a.v, Math.floor((s[a.k] || 0) * 10) / 10)) + ' de ' + a.v + (a.u || '');
+  const item = a => `<div class="ach ${on(a) ? 'on' : ''}">${medal(a, on(a))}<b>${a.n}</b><span>${on(a) ? a.d : prog(a)}</span>${on(a) ? `<small class="achtier t-${a.t}">${ACHT[a.t]}</small>` : `<i class="achbar" aria-hidden="true"><i style="width:${Math.round(pct(a) * 100)}%"></i></i>`}</div>`;
+  let body;
+  if (state.achAll) body = `<p class="achleg"><span class="t-b">Bronze</span><span class="t-s">Prata</span><span class="t-g">Ouro</span><span class="t-l">Lendária</span></p>` + ACHC.map(([c, l]) => { const xs = ACH.filter(a => a.c === c);
+    return `<div class="achcat"><p class="achct">${l}<span>${xs.filter(on).length} de ${xs.length}</span></p><div class="achgrid">${xs.map(item).join('')}</div></div>`; }).join('');
+  else { const recent = un.slice(-3), next = lk.slice().sort((x, y) => pct(y) - pct(x)).slice(0, recent.length ? 3 : 6);
+    body = (recent.length ? `<p class="achct">Conquistadas</p><div class="achgrid">${recent.map(item).join('')}</div>` : '') + (next.length ? `<p class="achct">Mais perto de conquistar</p><div class="achgrid">${next.map(item).join('')}</div>` : ''); }
+  return `<section class="card achsec"><div class="sechd"><p class="eyebrow">Conquistas</p><span class="muted small">${un.length} de ${ACH.length}</span></div>${body}
+    <button type="button" class="moreb" data-act="ach-all">${state.achAll ? 'Mostrar menos' : 'Ver todas as conquistas (' + ACH.length + ')'}</button></section>`;
 }
 function recordsSection(st){
   const h = prHistory(st);
-  const rows = Object.entries(h.best).map(([id, b]) => ({id, ...b})).sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 8);
+  const all = Object.entries(h.best).map(([id, b]) => ({id, ...b})).sort((a, b) => a.date < b.date ? 1 : -1), rows = state.recAll ? all : all.slice(0, 5);
   if (!rows.length) return '';
-  return `<section class="card"><div class="sechd"><p class="eyebrow">Melhores marcas</p><span class="muted small">${h.count} recordes batidos</span></div>
-    <div class="reclist">${rows.map(r => `<div class="rec">${ICON_TROPHY}<span class="nm">${esc(lib(r.id).name)}<small>${dateBR(r.date, {day:'2-digit', month:'2-digit'})}</small></span><b>${esc(markTxt(r))}</b></div>`).join('')}</div></section>`;
+  return `<section class="card"><div class="sechd"><p class="eyebrow">Melhores marcas</p><span class="muted small">${prReal(st).total} ${prReal(st).total === 1 ? 'recorde batido' : 'recordes batidos'}</span></div>
+    <div class="reclist">${rows.map(r => `<div class="rec">${ICON_TROPHY}<span class="nm">${esc(lib(r.id).name)}<small>${dateBR(r.date, {day:'2-digit', month:'2-digit'})}</small></span><b>${esc(markTxt(r))}</b></div>`).join('')}</div>${all.length > 5 ? `<button type="button" class="moreb" data-act="rec-all">${state.recAll ? 'Mostrar menos' : 'Ver todas as marcas (' + all.length + ')'}</button>` : ''}</section>`;
 }
 function alertFor(s){
   const plan = plannedPerWeek(s); if (!plan) return null;
@@ -1847,15 +1956,15 @@ function doneView(st){
   const prs = Object.values(byLib);
   const ach = (state.done.newAch || []).map(id => ACH.find(a => a.id === id)).filter(Boolean);
   const f = freqStats(st);
+  STK_STYLES = ['center', 'left', 'manchete', 'selo', 'destaque'];
   return `<main class="wrap">
     <section class="card stkcard">
       <div><p class="eyebrow">Treino concluído</p><h2 class="stk-h">Mandou bem, ${esc(st.name.split(' ')[0])}!</h2>
         <p class="small muted">${f.week}º treino da semana${f.streak ? ' · ' + f.streak + (f.streak === 1 ? ' semana' : ' semanas') + ' de sequência' : ''}${l.dur ? ' · ' + durTxt(l.dur) + ' de treino' : ''}</p></div>
       <div class="stk-car" id="stk-car" role="group" aria-label="Modelos da imagem. Arraste para o lado para trocar.">
-        <div class="stk-prev stk-slide"><img id="stk-img-center" alt="Imagem do treino, modelo centralizado" hidden><p class="small stk-wait">Gerando imagem…</p></div>
-        <div class="stk-prev stk-slide"><img id="stk-img-left" alt="Imagem do treino, modelo alinhado à esquerda" hidden><p class="small stk-wait">Gerando imagem…</p></div>
+        ${STK_STYLES.map(k => `<div class="stk-prev stk-slide"><img id="stk-img-${k}" alt="Imagem do treino, modelo ${STK_NAMES[k]}" hidden><p class="small stk-wait">Gerando imagem…</p><span class="stk-name">${STK_NAMES[k]}</span></div>`).join('')}
       </div>
-      <div class="stk-dots"><button type="button" data-act="stk-go" data-v="0" aria-label="Modelo centralizado" aria-pressed="true"></button><button type="button" data-act="stk-go" data-v="1" aria-label="Modelo alinhado à esquerda" aria-pressed="false"></button></div>
+      <div class="stk-dots">${STK_STYLES.map((k, i) => `<button type="button" data-act="stk-go" data-v="${i}" aria-label="Modelo ${STK_NAMES[k]}" aria-pressed="${i === 0}"></button>`).join('')}</div>
       <p class="small muted">Imagem PNG com fundo transparente: no Instagram, coloque por cima da sua foto no story ou no post.</p>
       <button class="btn block" type="button" data-act="save-sticker" id="save-stk" disabled>Salvar imagem</button>
     </section>
@@ -1864,6 +1973,160 @@ function doneView(st){
     <button class="btn block ghost" type="button" data-act="done-close">Voltar ao app</button>
   </main>`;
 }
+const LOGO_CH = 'img/logo-guepardo.webp';
+const LOGO_CI = 'img/logo-circulo.webp';
+/* ---------- novos modelos da imagem de fim de treino (adesivos brancos, fundo transparente) ---------- */
+const STF = 'Montserrat, "Inter Tight", Inter, Arial, sans-serif', STB = 'Montserrat, Inter, Arial, sans-serif', STRED = '#FF4B3A';
+const UPP = s => String(s || '').toLocaleUpperCase('pt-BR');
+const kgTxt = v => Math.round(v || 0).toLocaleString('pt-BR');
+const durU = s => { if (!s || s < 60) return '—'; const m = Math.round(s / 60); return m < 60 ? m + ' MIN' : Math.floor(m / 60) + 'H' + String(m % 60).padStart(2, '0'); };
+const imgOf = src => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+async function stkFonts(){ try { await Promise.all(['900 100px Montserrat', '800 100px Montserrat', '700 40px Montserrat', '600 40px Montserrat'].map(f => document.fonts.load(f))); } catch(e){} }
+function stkShadow(ctx){ ctx.shadowColor = 'rgba(0,0,0,0.42)'; ctx.shadowBlur = 20; ctx.shadowOffsetY = 3; }
+// texto "condensado": a mesma Inter Tight, estreitada na horizontal, para o visual de pôster esportivo
+function cW(ctx, t, px, o = {}){ let {w = 900, sx = .84, sp = 0, fam = STF} = o; sx = Math.min(1, sx + .12); ctx.save(); ctx.font = `${w} ${px}px ${fam}`; const tw = ctx.measureText(t).width + sp * Math.max(0, [...t].length - 1); ctx.restore(); return tw * sx; }
+function cT(ctx, t, x, y, px, o = {}){
+  let {w = 900, sx = .84, sp = 0, fam = STF, al = 'left'} = o; const tw = cW(ctx, t, px, o); sx = Math.min(1, sx + .12);
+  const x0 = al === 'center' ? x - tw / 2 : al === 'right' ? x - tw : x;
+  ctx.save(); ctx.font = `${w} ${px}px ${fam}`; ctx.textAlign = 'left'; ctx.translate(x0, y); ctx.scale(sx, 1);
+  if (!sp) ctx.fillText(t, 0, 0); else { let cx = 0; for (const ch of t){ ctx.fillText(ch, cx, 0); cx += ctx.measureText(ch).width + sp; } }
+  ctx.restore(); return tw;
+}
+function fitPx(ctx, t, max, px, min, o){ while (px > min && cW(ctx, t, px, o) > max) px -= 2; return px; }
+// quebra um título em até 2 linhas para caber na largura
+function titleLines(ctx, t, max, px, min, o){
+  const one = fitPx(ctx, t, max, px, min, o); if (cW(ctx, t, one, o) <= max && one >= min + 10) return {lines: [t], px: one};
+  const ws = t.split(/\s+/); let best = null;
+  for (let i = 1; i < ws.length; i++){ const a = ws.slice(0, i).join(' '), b = ws.slice(i).join(' '), m = Math.max(cW(ctx, a, px, o), cW(ctx, b, px, o)); if (!best || m < best.m) best = {a, b, m}; }
+  if (!best) return {lines: [t], px: one};
+  let p = px; while (p > min && Math.max(cW(ctx, best.a, p, o), cW(ctx, best.b, p, o)) > max) p -= 2;
+  return {lines: [best.a, best.b], px: p};
+}
+function trof(ctx, x, yBase, px){ const ic = Math.round(px * 1.15); ctx.save(); if (typeof drawTrophy === 'function') drawTrophy(ctx, x, yBase - ic * .86, ic); ctx.restore(); return ic; }
+function sq(ctx, x, y, s, col){ ctx.save(); ctx.fillStyle = col; ctx.fillRect(x, y, s, s); ctx.restore(); }
+const blobOf = c => new Promise(res => c.toBlob(res, 'image/png'));
+
+function stkData(st, dd){
+  const l = dd.l, logs = st.logs.filter(x => !x.cardioOnly).slice().sort((a, b) => a.date < b.date ? -1 : 1);
+  let idx = logs.findIndex(x => x.id === l.id); if (idx < 0) idx = logs.length - 1;
+  const prev = logs.slice(0, idx).reverse().find(x => (l.day && x.day === l.day) || (l.title && x.title === l.title));
+  const prc = x => typeof prReal === 'function' ? (prReal(st).bySess[x.id] || 0) : new Set((prHistory(st).prs[x.id] || []).map(p => p.libId)).size;
+  const ps = x => { const s = logStats(x); return {vol: s.vol, sets: s.sets, dur: x.dur || 0, prs: prc(x), date: new Date(x.date)}; };
+  const f = freqStats(st);
+  return {title: l.title || 'Treino', date: new Date(l.date), n: idx + 1, now: Object.assign(ps(l), {vol: dd.vol, sets: dd.sets}), prev: prev ? ps(prev) : null,
+    eff: l.effort ? effTxt(l.effort) : '', nEx: (l.entries || []).length, streak: f.streak, hist: logs.slice(Math.max(0, idx - 7), idx + 1).map(x => logStats(x).vol), pr: topPR(st, l)};
+}
+
+// 1. PLACAR: números grandes em caixas, empilhados (ref. Pro Day)
+// 2. MANCHETE: título enorme e dados em colunas (ref. Run For You)
+async function stkManchete(D){
+  const W = 1080, PAD = 64, c = document.createElement('canvas'), ctx = c.getContext('2d'), ch = await imgOf(LOGO_CH);
+  const TO = {sx: .82}, name = UPP(D.title);
+  // nome sempre numa linha só: a letra diminui até caber
+  const px = fitPx(ctx, name, W - PAD * 2, 170, 30, TO);
+  const yB = 34 + px * .96, yLine = yB + 34, yCols = yLine + 72, yVal = yCols + 88;
+  // recorde numa linha embaixo de tudo
+  const pr = D.now.prs && D.pr, RL = {w: 700, fam: STB, sx: 1, sp: 4}, RV = {w: 800, fam: STB, sx: 1, sp: 1};
+  const rVal = pr ? UPP(D.pr.name) + ' · ' + UPP(D.pr.val) : '';
+  const rw = (lab, p) => p * 1.15 + 12 + cW(ctx, lab, p, RL) + 22 + cW(ctx, rVal, p, RV);
+  let rLab = 'RECORDE BATIDO', rp = 26;
+  if (pr){ while (rp > 20 && rw(rLab, rp) > W - PAD * 2) rp--; if (rw(rLab, rp) > W - PAD * 2){ rLab = 'RECORDE'; rp = 26; while (rp > 14 && rw(rLab, rp) > W - PAD * 2) rp--; } }
+  const yRec = yVal + 70;
+  c.width = W; c.height = (pr ? yRec : yVal) + 40;
+  ctx.fillStyle = '#fff'; stkShadow(ctx);
+  cT(ctx, name, W / 2, yB, px, Object.assign({al: 'center'}, TO));
+  ctx.save(); ctx.globalAlpha = .7; ctx.fillRect(PAD, yLine, W - PAD * 2, 3); ctx.restore();
+  const cols = [['VOLUME LOAD', kgTxt(D.now.vol) + ' kg'], ['SÉRIES', String(D.now.sets)]];
+  if (D.now.dur >= 60) cols.push(['TEMPO', durU(D.now.dur).toLowerCase()]);
+  const wt = [1.45, .8, 1, 1].slice(0, cols.length).concat([1]), sw = wt.reduce((a, b) => a + b, 0), U = (W - PAD * 2) / sw;
+  const cw = U * .92, LB = {w: 700, fam: STB, sx: 1, sp: 4};
+  let ww = 0, h2 = 0; if (ch){ ww = Math.min(cw, 104 * ch.width / ch.height); h2 = ww * ch.height / ch.width; }
+  const vps = cols.map(([l, v], i) => fitPx(ctx, v, wt[i] * U - 24, 76, 40, {sx: .82}));
+  let x = PAD; cols.forEach(([l, v], i) => { let xx = x, al = 'left';
+    if (cols.length === 2 && i === 1){ const e0 = PAD + Math.max(cW(ctx, cols[0][1], vps[0], {sx: .82}), cW(ctx, cols[0][0], 22, LB)), s1 = W - PAD - ww; xx = (e0 + s1) / 2; al = 'center'; }
+    ctx.save(); ctx.globalAlpha = .85; cT(ctx, l, xx, yCols, 22, Object.assign({al}, LB)); ctx.restore();
+    cT(ctx, v, xx, yVal, vps[i], {sx: .82, al}); x += wt[i] * U; });
+  if (ch) ctx.drawImage(ch, W - PAD - ww, yCols - 22 + (yVal - yCols + 22 - h2) / 2 + 4, ww, h2);
+  if (pr){ const ic = trof(ctx, PAD - 2, yRec + 2, rp), xl = PAD + ic + 10;
+    ctx.save(); ctx.globalAlpha = .85; const lw = cT(ctx, rLab, xl, yRec, rp, RL); ctx.restore();
+    cT(ctx, rVal, xl + lw + 22, yRec, rp, RV); }
+  return blobOf(c);
+}
+// 3. COMPARATIVO: último treino x hoje (ref. tabela do capacete)
+// 4. SELO: frase, logo circular e o número do treino (ref. "Your body will thank you")
+async function stkSelo(D){
+  // três blocos com a mesma altura: texto à esquerda, logo no meio, séries e recorde à direita
+  const W = 1080, X0 = 56, XR = W - 56, LW = 330, RW = 290, M = 50, c = document.createElement('canvas'), ctx = c.getContext('2d'), ci = await imgOf(LOGO_CI);
+  const CAP = .72, TO = {sx: .8}, LP = 20, LAB = {w: 700, fam: STB, sx: 1, sp: 4};
+  const nm = UPP(D.title), ws = nm.split(/\s+/);
+  // nome em até 3 linhas: escolhe a divisão que deixa a letra maior sem estourar a altura
+  const splits = (n, k) => { if (k === 1) return [[n.join(' ')]]; const out = []; for (let i = 1; i <= n.length - k + 1; i++) splits(n.slice(i), k - 1).forEach(r => out.push([n.slice(0, i).join(' ')].concat(r))); return out; };
+  let T = null;
+  for (let k = 1; k <= Math.min(3, ws.length); k++) splits(ws, k).forEach(ls => { const p = Math.min(...ls.map(l => fitPx(ctx, l, LW, 80, 24, TO)));
+    if (ls.some(l => cW(ctx, l, p, TO) > LW)) return; const need = ls.length * p * CAP + (ls.length - 1) * p * .32;
+    if (need > 190) return; if (!T || p > T.px + 4) T = {lines: ls, px: p}; });
+  if (!T) T = {lines: [nm], px: fitPx(ctx, nm, LW, 80, 14, TO)};
+  const vol = kgTxt(D.now.vol) + ' KG', vp = fitPx(ctx, vol, LW, 64, 34, {sx: .8});
+  const lg = T.px * .32, hTitle = T.lines.length * T.px * CAP + (T.lines.length - 1) * lg;
+  const leftNeed = hTitle + 34 + vp * CAP + 14 + LP * CAP;
+  const pr = D.now.prs && D.pr, EX = {w: 800, fam: STB, sx: 1, sp: 1};
+  const exN = pr ? UPP(D.pr.name) : '', exV = pr ? UPP(D.pr.val) : '';
+  const ep = pr ? fitPx(ctx, exN, RW, 26, 15, EX) : 0, xp = pr ? fitPx(ctx, exV, RW, 46, 28, {sx: .8}) : 0;
+  const recH = pr ? LP * CAP + 12 + ep * CAP + 12 + xp * CAP : 0;
+  const Hb = Math.max(250, leftNeed), H = Hb + M * 2, y0 = M;
+  c.width = W; c.height = H; ctx.fillStyle = '#fff'; stkShadow(ctx);
+  // esquerda: nome no topo, volume na base
+  T.lines.forEach((ln, i) => cT(ctx, ln, X0, y0 + T.px * CAP + i * (T.px * CAP + lg), T.px, TO));
+  ctx.save(); ctx.globalAlpha = .85; cT(ctx, 'VOLUME LOAD', X0, y0 + Hb, LP, LAB); ctx.restore();
+  cT(ctx, vol, X0, y0 + Hb - LP * CAP - 14, vp, {sx: .8});
+  // meio: logo com a altura do bloco
+  const L = Math.min(Hb, 300), lw = ci ? L * ci.width / ci.height : L, mid = ((X0 + LW) + (XR - RW)) / 2;
+  if (ci) ctx.drawImage(ci, mid - lw / 2, y0 + (Hb - L) / 2, lw, L);
+  // direita: séries no topo, recorde na base
+  const n = String(D.now.sets), room = Hb - (LP * CAP + 14) - (pr ? recH + 30 : 0);
+  const np = Math.min(room / CAP, 150, fitPx(ctx, n, RW, 150, 60, {sx: .8}));
+  const blockH = LP * CAP + 14 + np * CAP + (pr ? 30 + recH : 0), yr = y0 + (Hb - blockH) / 2;
+  const xn = pr ? XR : (mid + lw / 2 + XR) / 2, aln = pr ? 'right' : 'center';
+  cT(ctx, 'SÉRIES', xn, yr + LP * CAP, LP, Object.assign({al: aln}, LAB));
+  cT(ctx, n, xn, yr + LP * CAP + 14 + np * CAP, np, {al: aln, sx: .8});
+  if (pr){ let y = yr + LP * CAP + 14 + np * CAP + 30 + LP * CAP;
+    const lt = 'RECORDE BATIDO', lw2 = cW(ctx, lt, LP, LAB);
+    trof(ctx, XR - lw2 - LP * 1.15 - 10, y + 2, LP); ctx.save(); ctx.globalAlpha = .85; cT(ctx, lt, XR, y, LP, Object.assign({al: 'right'}, LAB)); ctx.restore();
+    y += 12 + ep * CAP; cT(ctx, exN, XR, y, ep, Object.assign({al: 'right'}, EX));
+    y += 12 + xp * CAP; cT(ctx, exV, XR, y, xp, {al: 'right', sx: .8}); }
+  return blobOf(c);
+}
+
+async function stkDestaque(D){
+  // números em cima, nome grande no meio, recorde embaixo e o logo redondo
+  const W = 1080, c = document.createElement('canvas'), ctx = c.getContext('2d'), lo = await imgOf(LOGO_CI);
+  const TO = {sx: .86}, TP = {w: 700, fam: STB, sx: 1, sp: 2}, name = D.title;
+  const px = fitPx(ctx, name, 940, 190, 40, TO), nw = cW(ctx, name, px, TO);
+  const bw = Math.max(nw, 660), x0 = (W - bw) / 2, x1 = x0 + bw;
+  const top = [kgTxt(D.now.vol) + ' KG', D.now.sets + ' SÉRIES'].concat(D.now.dur >= 60 ? [durU(D.now.dur)] : []);
+  const tpx = Math.min(...top.map(s => fitPx(ctx, s, bw / top.length - 20, 30, 18, TP)));
+  const hasPr = D.now.prs && D.pr, prV = hasPr ? `${UPP(D.pr.name)} · ${UPP(D.pr.val)}` : '';
+  let sub = hasPr ? `RECORDE BATIDO · ${prV}` : 'TREINO CONCLUÍDO', spx = fitPx(ctx, sub, bw - (hasPr ? 40 : 0), 28, 16, TP);
+  if (hasPr && spx < 22){ sub = `RECORDE · ${prV}`; spx = fitPx(ctx, sub, bw - 40, 28, 16, TP); }
+  const yTop = 40 + tpx * .72, yName = yTop + 40 + px * .74, ySub = yName + px * .22 + 22 + spx * .72;
+  const LWd = 190, LH = lo ? LWd * lo.height / lo.width : 0, yLogo = ySub + 40;
+  c.width = W; c.height = yLogo + LH + 36;
+  ctx.fillStyle = '#fff'; stkShadow(ctx);
+  top.forEach((s, i) => { const al = top.length === 1 ? 'center' : i === 0 ? 'left' : i === top.length - 1 ? 'right' : 'center';
+    cT(ctx, s, al === 'left' ? x0 : al === 'right' ? x1 : W / 2, yTop, tpx, Object.assign({al}, TP)); });
+  cT(ctx, name, W / 2, yName, px, Object.assign({al: 'center'}, TO));
+  if (hasPr){ const sw = cW(ctx, sub, spx, TP), ic = Math.round(spx * 1.15), x = W / 2 - (ic + 10 + sw) / 2;
+    trof(ctx, x, ySub + 2, spx); cT(ctx, sub, x + ic + 10, ySub, spx, TP); }
+  else cT(ctx, sub, W / 2, ySub, spx, Object.assign({al: 'center'}, TP));
+  if (lo) ctx.drawImage(lo, (W - LWd) / 2, yLogo, LWd, LH);
+  return blobOf(c);
+}
+// 5. AURA: a "rota" do volume nos últimos treinos e os dados em grade (ref. Share Aura)
+async function makeSticker2(kind, D){
+  await stkFonts();
+  return kind === 'manchete' ? stkManchete(D) : kind === 'selo' ? stkSelo(D) : stkDestaque(D);
+}
+
 /* imagem PNG transparente para compartilhar */
 let STICKER = null, STKCACHE = null;
 function wrapLines(ctx, text, max){
@@ -1905,13 +2168,13 @@ function fitOneLine(ctx, text, max){
 }
 async function makeSticker(title, vol, sets, pr, align){
   const LEFT = align === 'left';
-  const serif = '"Playfair Display", Georgia, "Times New Roman", serif', sans = 'Montserrat, "Helvetica Neue", Arial, sans-serif';
-  try { await Promise.all(['italic 700 120px "Playfair Display"', '800 100px Montserrat', '700 60px Montserrat', '500 40px Montserrat'].map(f => document.fonts.load(f))); } catch(e){}
+  const serif = '"Inter Tight", Inter, "Helvetica Neue", Arial, sans-serif', sans = 'Inter, "Helvetica Neue", Arial, sans-serif';
+  try { await Promise.all(['800 120px "Inter Tight"', '800 100px Inter', '700 60px Inter', '500 40px Inter'].map(f => document.fonts.load(f))); } catch(e){}
   const logo = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = LOGO_HI; });
   const W = 1080, PAD = 64, MAX = W - PAD * 2, c = document.createElement('canvas'), ctx = c.getContext('2d');
   const logoW = 400, logoH = Math.round(logoW * logo.height / logo.width);
-  let fs = 124; ctx.font = `italic 700 ${fs}px ${serif}`;
-  while (ctx.measureText(title).width > MAX && fs > 56){ fs -= 4; ctx.font = `italic 700 ${fs}px ${serif}`; }
+  let fs = 124; ctx.font = `800 ${fs}px ${serif}`;
+  while (ctx.measureText(title).width > MAX && fs > 56){ fs -= 4; ctx.font = `800 ${fs}px ${serif}`; }
   const tTxt = fitOneLine(ctx, title, MAX);
   let pfs = 62, pTxt = '';
   if (pr){
@@ -1941,9 +2204,9 @@ async function makeSticker(title, vol, sets, pr, align){
   ctx.font = `700 48px ${sans}`; ctx.fillText('kg', xVol + wNum + 12, ySN);
   ctx.textAlign = LEFT ? 'left' : 'center'; const tx = LEFT ? PAD : W / 2;
   ctx.font = `500 40px ${sans}`; ctx.fillText('Treino concluído', tx, yTL);
-  ctx.font = `italic 700 ${fs}px ${serif}`; ctx.fillText(tTxt, tx, yT);
+  ctx.font = `800 ${fs}px ${serif}`; ctx.fillText(tTxt, tx, yT);
   if (pr){
-    ctx.font = `500 40px ${sans}`; ctx.fillText('PR · maior progresso', tx, yPL);
+    ctx.font = `500 40px ${sans}`; ctx.fillText('Recorde batido', tx, yPL);
     ctx.font = `700 ${pfs}px ${sans}`;
     const ic = Math.round(pfs * 1.02), gap = pfs * 0.28, wTxt = ctx.measureText(pTxt).width, x0 = LEFT ? PAD - 4 : (W - (ic + gap + wTxt)) / 2;
     drawTrophy(ctx, x0, yP - ic * 0.86, ic);
@@ -1952,19 +2215,21 @@ async function makeSticker(title, vol, sets, pr, align){
   const blob = await new Promise(res => c.toBlob(res, 'image/png'));
   return blob;
 }
-const STK_STYLES = ['center', 'left'];
+let STK_STYLES = ['center', 'left', 'manchete', 'selo', 'destaque'];
+const STK_NAMES = {center: 'Centralizado', left: 'À esquerda', manchete: 'Manchete', selo: 'Selo', destaque: 'Destaque'};
 async function renderSticker(){
   const st = stu(); if (!st || !state.done) return; const dd = doneData(st); if (!dd) return;
   STKCACHE = STKCACHE || {};
   const d = new Date(dd.l.date), stamp = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const car = document.getElementById('stk-car');
-  if (car && state.stkStyle === 'left') car.scrollLeft = car.clientWidth;
+  const si = STK_STYLES.indexOf(state.stkStyle); if (car && si > 0) car.scrollLeft = si * car.clientWidth;
   try {
     for (const sty of STK_STYLES){
       const ck = dd.l.id + '|' + sty;
       if (!STKCACHE[ck]){
-        const blob = await makeSticker(dd.l.title || 'Treino', dd.vol, dd.sets, topPR(st, dd.l), sty);
-        STKCACHE[ck] = {logId: dd.l.id, key: ck, blob, url: URL.createObjectURL(blob), name: `treino-jau-training-${stamp}-${sty === 'left' ? 'esquerda' : 'centro'}.png`};
+        const blob = sty === 'center' || sty === 'left' ? await makeSticker(dd.l.title || 'Treino', dd.vol, dd.sets, topPR(st, dd.l), sty) : await makeSticker2(sty, stkData(st, dd));
+        if (!blob) continue;
+        STKCACHE[ck] = {logId: dd.l.id, key: ck, blob, url: URL.createObjectURL(blob), name: `treino-jau-training-${stamp}-${sty === 'left' ? 'esquerda' : sty === 'center' ? 'centro' : sty}.png`};
       }
       const im = document.getElementById('stk-img-' + sty); if (!im) return;
       im.src = STKCACHE[ck].url; im.hidden = false;
@@ -2097,7 +2362,7 @@ function feedItem(st, l, inRow){
       <div class="fwho">${inRow ? `<b>${esc(whenTxt(l.date))}</b><span>${l.protocol ? esc(l.protocol) : 'Treino'}${l.sample ? ' · exemplo' : ''}</span>` : `<b>${esc(st.name)}</b><span>${esc(whenTxt(l.date))}${l.protocol ? ' · ' + esc(l.protocol) : ''}${l.sample ? ' · exemplo' : ''}</span>`}</div>
       ${notes.length ? `<span class="fcnt" title="Anotações do aluno neste treino">${ICON_NOTE}${notes.length}<span class="fcntl"> ${notes.length === 1 ? 'anotação' : 'anotações'}</span></span>` : ''}${seen ? '' : '<span class="fdot" title="Não lido"></span>'}</div>
     <p class="ftitle"><b>${esc(l.title || 'Treino')}</b>${l.dur ? ' · ' + durTxt(l.dur) : ''}${l.effort ? ' · esforço ' + effTxt(l.effort).toLowerCase() : ''}${l.cardioOnly ? ' · cardio' : ` · ${sx.sets} ${sx.sets === 1 ? 'série' : 'séries'}${sx.vol ? ' · ' + sx.vol.toLocaleString('pt-BR') + ' kg' : ''}`}${l.auto ? ' · finalizado automaticamente' : ''}</p>
-    <div class="fprs">${prs.length ? `<span class="mpill gold" title="${esc(prs.map(p => lib(p.libId).name + ': ' + markTxt(p)).join(' · '))}">${ICON_TROPHY}<span class="fpt">${esc(lib(prs[0].libId).name)}: ${esc(markTxt(prs[0]))}</span></span>${more(prs.length - 1, 'recorde', 'recordes')}` : '<span class="fnone">Sem recorde neste treino</span>'}</div>
+    ${progPills(l)}<div class="fprs">${prs.length ? `<span class="mpill gold" title="${esc(prs.map(p => lib(p.libId).name + ': ' + markTxt(p)).join(' · '))}">${ICON_TROPHY}<span class="fpt">${esc(lib(prs[0].libId).name)}: ${esc(markTxt(prs[0]))}</span></span>${more(prs.length - 1, 'recorde', 'recordes')}` : '<span class="fnone">Sem recorde neste treino</span>'}</div>
     <div class="fnote">${notes.length ? `<div class="cmt"><b>${esc(notes[0][0])}</b><span class="fclamp">${esc(notes[0][1])}</span></div>${more(notes.length - 1, 'observação', 'observações')}` : '<span class="fnone">Sem observações</span>'}</div>
     <div class="row factions"><button type="button" class="btn sm quiet" data-act="feed-open" data-v="${st.id}" data-log="${l.id}">Ver treino completo</button><button type="button" class="linkbtn" data-act="feed-seen" data-v="${l.id}">${seen ? 'Marcar como não lido' : 'Marcar como lido'}</button></div>
   </article>`;
@@ -2157,13 +2422,13 @@ function loadPdfLib(){
   return pdfLibP;
 }
 async function pdfFonts(){
-  const get = async (f) => { const r = await fetch('fonts/pdf/montserrat-' + f + '.ttf'); if (!r.ok) throw new Error('font ' + f); const b = new Uint8Array(await r.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
-  return Promise.all([['400-normal','Montserrat','normal'],['400-italic','Montserrat','italic'],['700-normal','Montserrat','bold'],['800-normal','MontserratX','normal']].map(async ([f, fam, sty]) => ['m-' + f + '.ttf', fam, sty, await get(f)]));
+  const get = async (f) => { const r = await fetch('fonts/pdf/inter-' + f + '.ttf'); if (!r.ok) throw new Error('font ' + f); const b = new Uint8Array(await r.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
+  return Promise.all([['400-normal','Inter','normal'],['400-italic','Inter','italic'],['700-normal','Inter','bold'],['800-normal','InterX','normal']].map(async ([f, fam, sty]) => ['i-' + f + '.ttf', fam, sty, await get(f)]));
 }
 function pdfImg(src){
   return new Promise((res, rej) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, 0, 0); res({url: c.toDataURL('image/png'), w: c.width, h: c.height}); }; im.onerror = rej; im.src = src; });
 }
-const PDF_RED = [163, 0, 0], PDF_GRAY = [228, 228, 228], PDF_INK = [28, 22, 22];
+const PDF_RED = [184, 18, 26], PDF_GRAY = [243, 238, 237], PDF_INK = [26, 18, 19];
 function pdfReps(ex, k){
   const groups = [];
   (ex.series || []).forEach(s => { const ps = String(s.reps || '').split(/\s*\+\s*/); const r = ps[k] || ps[0] || '';
@@ -2188,10 +2453,11 @@ async function fichaPDF(st){
   const [fonts, logo, chee] = await Promise.all([pdfFonts(), pdfImg(typeof LOGO_HI !== 'undefined' ? LOGO_HI : LOGO), pdfImg(CHEETAH)]);
   const doc = new jsPDF({orientation: 'landscape', unit: 'mm', format: 'a4', compress: true});
   fonts.forEach(([file, fam, sty, b64]) => { doc.addFileToVFS(file, b64); doc.addFont(file, fam, sty); });
+  const [NBG, NB38, NB30] = await Promise.all([pdfNoirBg(297, 210), pdfNoirBg(297, 38, true), pdfNoirBg(297, 30, true)]);
   const W = 297, H = 210, M = 12, CREF = 'CREF RJ-056749';
-  const font = (sty, size, color) => { doc.setFont(sty === 'x' ? 'MontserratX' : 'Montserrat', sty === 'x' ? 'normal' : sty); doc.setFontSize(size); doc.setTextColor(...(color || PDF_INK)); };
+  const font = (sty, size, color) => { doc.setFont(sty === 'x' ? 'InterX' : 'Inter', sty === 'x' ? 'normal' : sty); doc.setFontSize(size); doc.setTextColor(...(color || PDF_INK)); };
   const header = (big, small) => {
-    doc.setFillColor(...PDF_RED); doc.rect(0, 0, W, 38, 'F');
+    doc.addImage(NB38, 'JPEG', 0, 0, W, 38);
     font('bold', 7, [255, 255, 255]); doc.text(CREF, M, 9);
     const cw = 46, ch = cw * chee.h / chee.w; doc.addImage(chee.url, 'PNG', W - M - cw, 19 - ch / 2, cw, ch);
     font('x', 18, [255, 255, 255]); doc.text(big, W / 2, 17, {align: 'center'});
@@ -2199,7 +2465,7 @@ async function fichaPDF(st){
   };
   const foot = () => { doc.setFillColor(...PDF_RED); doc.rect(0, H - 3, W, 3, 'F'); };
   // 1. capa
-  doc.setFillColor(...PDF_RED); doc.rect(0, 0, W, H, 'F');
+  doc.addImage(NBG, 'JPEG', 0, 0, W, H);
   const lw = 120, lh = lw * logo.h / logo.w; doc.addImage(logo.url, 'PNG', (W - lw) / 2, 30, lw, lh);
   font('bold', 10, [255, 255, 255]); doc.setCharSpace(1.2); doc.text((st.protocol || 'Protocolo de treino').toUpperCase(), W / 2, 30 + lh + 16, {align: 'center'}); doc.setCharSpace(0);
   font('italic', 20, [255, 255, 255]); doc.text(st.name, W / 2, 30 + lh + 27, {align: 'center'});
@@ -2209,15 +2475,15 @@ async function fichaPDF(st){
   doc.addPage(); header('SUA DIVISÃO DE TREINOS', st.name);
   doc.autoTable({startY: 46, margin: {left: M, right: M}, theme: 'grid',
     head: [ks.map(k => lab(k).toUpperCase())], body: [ks.map(k => { const d = st.days[k]; return d && d.ex.length ? (d.title || 'Treino') : d && cardioList(d).length ? (d.title || 'Cardio') : 'Descanso'; })],
-    styles: {font: 'Montserrat', fontStyle: 'italic', fontSize: 10, halign: 'center', valign: 'middle', textColor: PDF_INK, fillColor: PDF_GRAY, lineColor: [255, 255, 255], lineWidth: 0.8, minCellHeight: 42, cellPadding: 3},
-    headStyles: {font: 'Montserrat', fontStyle: 'bold', fontSize: 9, fillColor: PDF_RED, textColor: [255, 255, 255], minCellHeight: 14},
+    styles: {font: 'Inter', fontStyle: 'italic', fontSize: 10, halign: 'center', valign: 'middle', textColor: PDF_INK, fillColor: PDF_GRAY, lineColor: [255, 255, 255], lineWidth: 0.8, minCellHeight: 42, cellPadding: 3},
+    headStyles: {font: 'Inter', fontStyle: 'bold', fontSize: 9, fillColor: PDF_RED, textColor: [255, 255, 255], minCellHeight: 14},
     columnStyles: Object.fromEntries(ks.map((_, i) => [i, {cellWidth: (W - 2 * M) / ks.length}]))});
   let y = doc.lastAutoTable.finalY + 8;
   const cds = ks.map(k => [k, cardioList(st.days[k] || {ex: []})]).filter(([, l]) => l.length);
   if (cds.length){
     doc.autoTable({startY: y, margin: {left: 40, right: 40}, theme: 'grid',
       head: [['ORIENTAÇÕES DE CARDIO']], body: cds.map(([k, l]) => [lab(k) + ': ' + l.map(c => [c.mod || 'Cardio', c.dur, c.int ? 'intensidade ' + c.int : '', WHEN[c.when] ? WHEN[c.when].toLowerCase() : '', c.obs].filter(Boolean).join(' · ')).join(' | ')]),
-      styles: {font: 'Montserrat', fontStyle: 'italic', fontSize: 9, halign: 'center', textColor: PDF_INK, fillColor: PDF_GRAY, lineColor: [255, 255, 255], lineWidth: 0.6, cellPadding: 3.2},
+      styles: {font: 'Inter', fontStyle: 'italic', fontSize: 9, halign: 'center', textColor: PDF_INK, fillColor: PDF_GRAY, lineColor: [255, 255, 255], lineWidth: 0.6, cellPadding: 3.2},
       headStyles: {fontStyle: 'bold', fontSize: 10, fillColor: PDF_RED, textColor: [255, 255, 255]}});
     y = doc.lastAutoTable.finalY + 8;
   }
@@ -2230,7 +2496,7 @@ async function fichaPDF(st){
     doc.addPage(); const big = lab(k).toUpperCase(), sub = d.title || '';
     header(big, sub); let yy = 44;
     const tbl = (opt) => doc.autoTable(Object.assign({margin: {left: M, right: M, top: 44, bottom: 10}, theme: 'grid', rowPageBreak: 'avoid',
-      styles: {font: 'Montserrat', fontSize: 8.2, textColor: PDF_INK, fillColor: PDF_GRAY, lineColor: [255, 255, 255], lineWidth: 0.6, cellPadding: 2.6, valign: 'middle', overflow: 'linebreak'},
+      styles: {font: 'Inter', fontSize: 8.2, textColor: PDF_INK, fillColor: PDF_GRAY, lineColor: [255, 255, 255], lineWidth: 0.6, cellPadding: 2.6, valign: 'middle', overflow: 'linebreak'},
       headStyles: {fontStyle: 'bold', fontSize: 8.6, fillColor: PDF_RED, textColor: [255, 255, 255], halign: 'center', valign: 'middle', minCellHeight: 10},
       didDrawPage: dd => { if (dd.pageNumber > 1 && doc.internal.getCurrentPageInfo().pageNumber !== pg){ header(big, sub + ' (continuação)'); foot(); } }}, opt));
     const pg = doc.internal.getCurrentPageInfo().pageNumber;
@@ -2851,6 +3117,8 @@ function profView(){
   const ag = age(x.nasc), peso = profPeso(s, x), bmi = imc(x.altura, peso ? peso.v : x.peso);
   const f = freqStats(s), lastLog = s.logs[s.logs.length - 1];
   const kv = (l, v, sub) => v ? `<div class="pfkv"><small>${l}</small><b>${esc(v)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div>` : '';
+  const num = (l, v, sub) => `<div class="pfnum"><small>${l}</small><b>${v ? esc(v) : '—'}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div>`;
+  const unit = (v, u) => { const t = String(v || '').trim(); return t && /^[\d.,]+$/.test(t) ? t + ' ' + u : t; };
   const Q = k => ALLQ().find(q => q.k === k);
   const health = ['pato', 'cir', 'dor', 'ergo', 'med'].map(Q).filter(q => x[q.k] && !NEG.test(String(x[q.k])));
   const ph = all.filter(a => (a.photos || []).length), lp = ph[ph.length - 1];
@@ -2865,8 +3133,8 @@ function profView(){
       <div class="pfacts"><button class="btn sm" type="button" data-act="p-edit" data-v="${s.id}">Editar ficha</button><button class="btn sm quiet" type="button" data-act="p-track" data-v="${s.id}">Acompanhar</button><button class="btn sm ghost" type="button" data-act="p-anam" data-v="${s.id}">Anamnese completa</button><button class="btn sm ghost" type="button" data-act="p-open" data-v="${s.id}">Ver como aluno</button></div></section>
     <div class="pfgrid">
       ${noAnam}
-      ${last ? `<section class="card pfcard"><p class="eyebrow">Dados</p><div class="pfkvs">${kv('Nascimento', nasc, ag ? ag + ' anos' : '')}${kv('Altura', x.altura)}${kv('Peso', peso && peso.v, peso && peso.d ? 'em ' + ddmm(peso.d) : (last ? 'na anamnese' : ''))}${kv('IMC', bmi)}${kv('Treina', x.dias)}${kv('Tempo por treino', x.tempo)}${kv('Academia', x.academia)}</div></section>
-      <section class="card pfcard"><p class="eyebrow">Objetivo</p><p class="pfbig">${esc(x.obj || s.focus || '—')}</p>${x.enfase ? `<p class="small"><b>Ênfase:</b> ${esc(x.enfase)}</p>` : ''}${x.gosto ? `<p class="small muted"><b>Gosta / não gosta:</b> ${esc(x.gosto)}</p>` : ''}</section>
+      ${last ? `<section class="card pfcard"><p class="eyebrow">Dados</p><div class="pfnums">${num('Idade', ag ? ag + ' anos' : '', nasc)}${num('Altura', unit(x.altura, 'm'))}${num('Peso', unit(peso && peso.v, 'kg'), peso && peso.d ? 'em ' + ddmm(peso.d) : 'na anamnese')}${num('IMC', bmi)}</div><div class="pfkvs">${kv('Treina', x.dias)}${kv('Tempo por treino', x.tempo)}${kv('Academia', x.academia)}</div></section>
+      <section class="card pfcard"><p class="eyebrow">Objetivo</p><p class="pfbig">${esc(x.obj || s.focus || '—')}</p>${x.enfase || x.gosto ? `<div class="pfkvs">${kv('Ênfase', x.enfase)}${kv('Gosta / não gosta', x.gosto)}</div>` : ''}</section>
       <section class="card pfcard ${health.length ? 'pfwarn' : ''}"><p class="eyebrow">Saúde</p>${health.length ? health.map(q => `<div class="pfh"><span class="asmwarn">Atenção</span><b>${esc(q.l)}</b><p>${esc(x[q.k])}</p></div>`).join('') : '<p class="small muted">Nada relatado na anamnese (patologias, cirurgias, dores, ergogênicos e medicação).</p>'}</section>
       <section class="card pfcard"><p class="eyebrow">Rotina e hábitos</p><div class="pfkvs">${kv('Trabalho', x.trabalho)}${kv('No dia a dia', x.dia)}${kv('Esforço no trabalho', x.esforco)}${kv('Outras atividades', x.outra)}${kv('Água', x.agua)}${kv('Álcool', x.alcool)}${kv('Fumante', x.fuma)}${kv('Alimentação', x.dieta)}</div></section>` : ''}
       <section class="card pfcard"><p class="eyebrow">Treinos</p><div class="pfkvs">${kv('Nesta semana', f.week + ' de ' + f.plan)}${kv('No mês', String(f.month))}${kv('Sequência', f.streak + (f.streak === 1 ? ' semana' : ' semanas'))}${kv('Último treino', lastLog ? dateBR(lastLog.date) : 'Nenhum ainda')}${kv('Total registrado', s.logs.length + (s.logs.length === 1 ? ' treino' : ' treinos'))}${fb ? kv('Último feedback', ddmm(fb.d)) : ''}</div></section>
@@ -3386,21 +3654,94 @@ function weekStrip(st){
     <span class="wdots">${f.weekDays.map(d => `<span class="wd ${d.on ? 'on' : ''} ${d.today ? 'today' : ''}"><i>${d.on ? ICON_CHECK : ''}</i>${d.l[0]}</span>`).join('')}</span>
     <span class="wmsg"><b>${esc(m.h)}</b><span>${esc(m.s)}</span></span></button>`;
 }
+
+function pcover(st){
+  const f = freqStats(st), parts = st.name.trim().split(/\s+/), ini = ((parts[0] || '')[0] || '') + (parts.length > 1 ? parts[parts.length - 1][0] : '');
+  const p = planState(st), tipo = st.plan ? planLbl(st) : '';
+  const desde = f.first ? new Date(f.first).toLocaleDateString('pt-BR', {month: 'short', year: 'numeric'}).replace('.', '').replace(' de ', ' ') : '';
+  const ok = !p || p === 'ok' || p === 'breve';
+  const sub = [tipo ? 'Plano ' + tipo.toLowerCase() : 'Aluno Jau Training', desde ? 'desde ' + desde : ''].filter(Boolean).join(' · ');
+  return `<section class="card pcv"><div class="pcv-top" aria-hidden="true"></div><div class="pcv-body">
+    <div class="pcv-row"><div class="pcv-av" aria-hidden="true">${esc(ini.toUpperCase())}</div><button type="button" class="pcv-cta" data-act="stab" data-v="evolucao">Ver evolução</button></div>
+    <h2 class="pcv-name">${esc(st.name)}${ok ? '<svg class="pcv-ok" viewBox="0 0 24 24" role="img" aria-label="Aluno ativo"><path fill="#E0262B" d="M12 1.5l2.6 1.9 3.2-.2 1 3.1 2.7 1.8-1 3.1 1 3.1-2.7 1.8-1 3.1-3.2-.2L12 22.5l-2.6-1.9-3.2.2-1-3.1-2.7-1.8 1-3.1-1-3.1 2.7-1.8 1-3.1 3.2.2z"/><path d="M7.6 12.3l3 3 5.8-6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}</h2>
+    <p class="pcv-sub">${esc(sub)}</p>
+    ${st.focus ? `<p class="pcv-bio">${esc(st.focus)}</p>` : ''}
+    ${f.all ? `<div class="pcv-stats"><div><b>${f.all}</b>${f.all === 1 ? 'treino' : 'treinos'}</div><div><b>${f.streak}</b>${f.streak === 1 ? 'semana seguida' : 'semanas seguidas'}</div><div><b>${fmtKg(f.avg3)}</b>por semana</div></div>` : '<p class="pcv-new">Começando agora. Seus números aparecem a partir do primeiro treino.</p>'}
+  </div></section>`;
+}
 function profile(st){
-  return `    <section class="card pinfo"><p class="eyebrow">Sua ficha</p><h3>${esc(st.protocol || '—')}</h3><p class="muted small">Foco: ${esc(st.focus || '—')}</p>${st.cardio ? `<p class="small">Cardio: ${esc(st.cardio)}</p>` : ''}
-      ${profWeek(st)}${isSeq(st) ? `<p class="small muted">Sequência: faça os treinos na ordem, em qualquer dia. Meta: ${plannedPerWeek(st)} por semana.</p>` : ''}</section>
+  return `    <section class="card pinfo"><p class="eyebrow">Sua ficha</p>${noFicha(st) ? '<h3>Em montagem</h3><p class="muted small">Seu personal está montando a sua ficha. Ela aparece aqui quando ficar pronta.</p>' : `<h3>${esc(st.protocol || '—')}</h3><p class="muted small">Foco: ${esc(st.focus || '—')}</p>`}${st.cardio ? `<p class="small">Cardio: ${esc(st.cardio)}</p>` : ''}
+      ${noFicha(st) ? '' : profWeek(st)}${isSeq(st) ? `<p class="small muted">Sequência: faça os treinos na ordem, em qualquer dia. Meta: ${plannedPerWeek(st)} por semana.</p>` : ''}</section>
     ${(() => { const p = planState(st), d = st.planDue ? daysTo(st.planDue) : null;
       const chip = !p ? '' : p === 'ok' ? '<span class="plchip ok">Em dia</span>' : p === 'breve' ? '<span class="plchip breve">Vence em ' + d + (d === 1 ? ' dia' : ' dias') + '</span>' : p === 'hoje' ? '<span class="plchip hoje">Vence hoje</span>' : '<span class="plchip vencido">Vencido há ' + (-d) + (d === -1 ? ' dia' : ' dias') + '</span>';
       const urgent = p === 'hoje' || p === 'vencido' || p === 'breve', tipo = st.plan && typeof planLbl === 'function' ? planLbl(st) : '';
       return `<section class="card plancard"><div class="sechd"><p class="eyebrow">Seu plano</p>${chip}</div>
         <div class="plgrid"><div><span>Plano</span><b>${tipo ? esc(tipo) : 'Não informado'}</b></div><div><span>Renovação</span><b>${st.planDue ? esc(dateBR(st.planDue + 'T12:00', {day: '2-digit', month: '2-digit', year: 'numeric'})) : 'Sem data'}</b></div></div>
         ${p === 'vencido' ? '<p class="small plnote">Seu plano venceu. Renove para continuar recebendo treinos atualizados.</p>' : p === 'hoje' ? '<p class="small plnote">Seu plano vence hoje. Renove para não ficar sem acompanhamento.</p>' : p === 'breve' ? '<p class="small plnote">Falta pouco para a renovação. Já pode garantir o próximo período.</p>' : ''}
-        ${waNum() ? `<a class="btn block" href="${esc(waLink('Oi! Quero renovar meu plano' + (tipo ? ' ' + tipo.toLowerCase() : '') + '.'))}" target="_blank" rel="noopener">${ICON_CHAT}Renovar pelo WhatsApp</a>` : ''}</section>`; })()}
+        ${waNum() && p ? `<a class="btn block${p === 'ok' ? ' quiet' : ''}" href="${esc(waLink(renMsg(st)))}" target="_blank" rel="noopener">${ICON_CHAT}Renovar pelo WhatsApp</a>` : ''}</section>`; })()}
     ${waNum() ? `<a class="btn block ghost" href="${esc(waLink('Oi! '))}" target="_blank" rel="noopener">${ICON_CHAT}Chamar o personal no WhatsApp</a><p class="small muted" style="text-align:center;margin-top:-12px">${esc(waPretty())}</p>` : ''}
     ${themeHTML()}
     <div class="row" style="justify-content:center"><button type="button" class="linkbtn" data-act="ob-reset">Rever o tutorial</button></div>
 `;
 }
+
+/* ---------- evolução: calendário por período ---------- */
+function heatWeeks(f, W){
+  const ws = weekStart(new Date()), start = new Date(+ws - (W - 1) * 7 * DAY_MS), now = new Date(), on = new Set(f.days.map(dayKeyOf));
+  let heat = '<span></span>';
+  for (let c = 0; c < W; c++){ const d0 = new Date(+start + c * 7 * DAY_MS); let lbl = '';
+    for (let i = 0; i < 7; i++){ const d = new Date(+d0 + i * DAY_MS); if (d.getDate() === 1 || c === 0 && i === 0 && new Date(+d0 + 6 * DAY_MS).getDate() < 3 === false && new Date(+d0 + 13 * DAY_MS).getDate() > 14) lbl = d.toLocaleDateString('pt-BR', {month:'short'}).replace('.', ''); }
+    heat += `<span class="hm">${lbl}</span>`; }
+  DAYS.forEach((x, i) => {
+    heat += `<span class="hd">${i % 2 === 0 ? x.l[0] : ''}</span>`;
+    for (let c = 0; c < W; c++){ const d = new Date(+start + (c * 7 + i) * DAY_MS);
+      const cls = d > now ? 'fut' : on.has(dayKeyOf(d)) ? 'on' : '';
+      heat += `<span class="hc ${cls} ${dayKeyOf(d) === dayKeyOf(now) ? 'today' : ''}" title="${dateBR(d)}"></span>`; }
+  });
+  return `<div class="heat w${W}" style="grid-template-columns:16px repeat(${W},minmax(0,1fr))">${heat}</div>`;
+}
+function monthCal(f){
+  const now = new Date(), y = now.getFullYear(), m = now.getMonth(), first = new Date(y, m, 1), n = new Date(y, m + 1, 0).getDate();
+  const on = new Set(f.days.map(dayKeyOf)), lead = (first.getDay() + 6) % 7;
+  let out = DAYS.map(x => `<span class="mh">${x.l[0]}</span>`).join('');
+  for (let i = 0; i < lead; i++) out += '<span class="md pad"></span>';
+  for (let d = 1; d <= n; d++){ const dt = new Date(y, m, d), k = dayKeyOf(dt), fut = dt > now && k !== dayKeyOf(now);
+    out += `<span class="md ${fut ? 'fut' : on.has(k) ? 'on' : ''} ${k === dayKeyOf(now) ? 'today' : ''}" title="${dateBR(dt)}">${d}</span>`; }
+  return `<div class="mcal">${out}</div>`;
+}
+function calCard(f, per){
+  const now = new Date(), mn = now.toLocaleDateString('pt-BR', {month: 'long'});
+  const t = per === 'mes' ? mn.charAt(0).toUpperCase() + mn.slice(1) + ' de ' + now.getFullYear() : per === 'm3' ? 'Últimos 3 meses' : 'Últimos 6 meses';
+  if (per === 'mes') return `<section class="card"><p class="eyebrow" style="margin-bottom:10px">${t}</p>${monthCal(f)}
+    <div class="legend" style="margin-top:12px"><span><i></i>Treinou</span><span><i class="z"></i>Sem treino</span></div></section>`;
+  return `<section class="card"><div class="sechd"><p class="eyebrow">${t}</p><span class="muted small">treinos por semana</span></div>${weekBars(f, per === 'm3' ? 13 : 26)}
+    <div class="legend wblg" style="margin-top:12px"><span><i></i>Bateu a meta</span><span><i class="p"></i>Abaixo da meta</span><span><i class="m"></i>Meta: ${f.plan} por semana</span></div></section>`;
+}
+/* 3 e 6 meses: uma barra por semana, altura = treinos na semana, linha da meta */
+function weekBars(f, W){
+  const ws = weekStart(new Date()), start = new Date(+ws - (W - 1) * 7 * DAY_MS), cnt = new Map();
+  f.days.forEach(d => { const k = dayKeyOf(weekStart(new Date(d))); cnt.set(k, (cnt.get(k) || 0) + 1); });
+  const wk = Array.from({length: W}, (_, c) => { const d0 = new Date(+start + c * 7 * DAY_MS); return {d0, n: cnt.get(dayKeyOf(d0)) || 0, cur: c === W - 1}; });
+  const plan = Math.max(1, f.plan || 1), top = Math.max(plan, ...wk.map(w => w.n)) + 1;
+  const bars = wk.map(w => { const cls = w.n >= plan ? 'full' : w.n > 0 ? 'part' : 'zero';
+    return `<span class="wb ${cls} ${w.cur ? 'cur' : ''}" style="--h:${Math.max(3, w.n / top * 100)}%" title="Semana de ${dateBR(w.d0, {day: '2-digit', month: '2-digit'})}: ${w.n} ${w.n === 1 ? 'treino' : 'treinos'}${w.cur ? ' (semana atual)' : ''}">${W <= 13 && w.n ? `<em>${w.n}</em>` : ''}</span>`; }).join('');
+  let prevM = -1;
+  const lbl = wk.map((w, c) => { const e = new Date(+w.d0 + 6 * DAY_MS), m = e.getMonth(), show = m !== prevM && (c > 0 || e.getDate() <= 10); prevM = m;
+    return `<span>${show ? e.toLocaleDateString('pt-BR', {month: 'short'}).replace('.', '') : ''}</span>`; }).join('');
+  return `<div class="wbars w${W}" style="--cols:${W}"><div class="wbplot"><span class="wbmeta" style="bottom:${plan / top * 100}%"></span>${bars}</div><div class="wblbl">${lbl}</div></div>`;
+}
+/* ---------- histórico: cada treino resumido numa linha; toque para abrir ---------- */
+function logSum(st, l, prMap){
+  const s = logStats(l), nEx = (l.entries || []).length, prs = (prMap[l.id] || []).length;
+  return `<button type="button" class="logsum" data-act="log-open" data-v="${l.id}" aria-expanded="false">
+    <span class="lsd"><b>${esc(dateBR(l.date, {weekday: 'short'}).replace('.', ''))}</b><small>${esc(dateBR(l.date, {day: '2-digit', month: '2-digit'}))}</small></span>
+    <span class="lst"><b>${esc(l.title || 'Treino')}</b><small>${l.cardioOnly ? 'Cardio' : [nEx + (nEx === 1 ? ' exercício' : ' exercícios'), s.sets + ' séries', l.dur ? durTxt(l.dur) : ''].filter(Boolean).join(' · ')}</small></span>
+    ${prs ? `<span class="lspr" title="Recordes neste treino">${ICON_TROPHY}${prs}</span>` : ''}${l.effort ? effChip(l.effort) : ''}<span class="lsch" aria-hidden="true">›</span></button>`;
+}
+function logFull(st, l, prMap){
+  return logCard(st, l, prMap, logViewHTML(st, l, prMap).replace('<button type="button" class="icon" data-act="log-edit"', `<button type="button" class="icon" data-act="log-open" data-v="${l.id}">Fechar</button><button type="button" class="icon" data-act="log-edit"`));
+}
+
 function progressAll(st){
   const f = freqStats(st), m = freqMsg(f), per = state.fperiod;
   const PER = {mes:['Mês', f.month], m3:['3 meses', f.m3], tudo:['Tudo', f.all]};
@@ -3433,8 +3774,7 @@ function progressAll(st){
       <div class="stat"><span>Total</span><b>${f.all}</b></div>
     </div>
     <p class="small muted" style="margin-top:-12px">Sequência: semanas seguidas com ${f.target} ou mais treinos.</p>
-    <section class="card"><p class="eyebrow" style="margin-bottom:10px">Últimas 12 semanas</p><div class="heat">${heat}</div>
-      <div class="legend" style="margin-top:10px"><span><i></i>Treinou</span><span><i class="z"></i>Sem treino</span></div></section>
+    ${calCard(f, per)}
     ${evolution(st)}${recordsSection(st)}${achSection(st)}${histSection(st)}
     ${st.logs.some(l => l.sample) ? '<p class="sample">A frequência inclui o histórico de exemplo das últimas 10 semanas.</p>' : ''}`;
 }
@@ -3719,11 +4059,12 @@ async function epPDF(m){
   const [fonts, logo, chee] = await Promise.all([pdfFonts(), pdfImg(typeof LOGO_HI !== 'undefined' ? LOGO_HI : LOGO), pdfImg(CHEETAH)]);
   const doc = new jsPDF({orientation: 'landscape', unit: 'mm', format: 'a4', compress: true});
   fonts.forEach(([file, fam, sty, b64]) => { doc.addFileToVFS(file, b64); doc.addFont(file, fam, sty); });
+  const [NBG, NB38, NB30] = await Promise.all([pdfNoirBg(297, 210), pdfNoirBg(297, 38, true), pdfNoirBg(297, 30, true)]);
   const W = 297, H = 210, M = 14, st = m.st;
   const KC = {up: [23, 116, 74], flat: [110, 100, 100], stuck: [168, 106, 0], down: [190, 20, 20], few: [140, 130, 130]};
-  const font = (sty, size, color) => { doc.setFont(sty === 'x' ? 'MontserratX' : 'Montserrat', sty === 'x' ? 'normal' : sty); doc.setFontSize(size); doc.setTextColor(...(color || PDF_INK)); };
+  const font = (sty, size, color) => { doc.setFont(sty === 'x' ? 'InterX' : 'Inter', sty === 'x' ? 'normal' : sty); doc.setFontSize(size); doc.setTextColor(...(color || PDF_INK)); };
   const header = (big, small) => {
-    doc.setFillColor(...PDF_RED); doc.rect(0, 0, W, 30, 'F');
+    doc.addImage(NB30, 'JPEG', 0, 0, W, 30);
     const cw = 38, ch = cw * chee.h / chee.w; doc.addImage(chee.url, 'PNG', W - M - cw, 15 - ch / 2, cw, ch);
     font('x', 17, [255, 255, 255]); doc.text(big, M, 15);
     if (small){ font('italic', 10, [255, 255, 255]); doc.text(small, M, 23); }
@@ -3731,7 +4072,7 @@ async function epPDF(m){
   };
   const pill = (k, x, y) => { const t = EPK[k]; font('bold', 8, [255, 255, 255]); const w = doc.getTextWidth(t) + 8; doc.setFillColor(...KC[k]); doc.roundedRect(x, y - 4.6, w, 6.6, 3.3, 3.3, 'F'); doc.text(t, x + 4, y); return w; };
   // capa
-  doc.setFillColor(...PDF_RED); doc.rect(0, 0, W, H, 'F');
+  doc.addImage(NBG, 'JPEG', 0, 0, W, H);
   const lw = 110, lh = lw * logo.h / logo.w; doc.addImage(logo.url, 'PNG', (W - lw) / 2, 26, lw, lh);
   font('bold', 10, [255, 255, 255]); doc.setCharSpace(1.2); doc.text('SUA EVOLUÇÃO', W / 2, 26 + lh + 16, {align: 'center'}); doc.setCharSpace(0);
   font('italic', 22, [255, 255, 255]); doc.text(st.name, W / 2, 26 + lh + 28, {align: 'center'});
@@ -3746,7 +4087,7 @@ async function epPDF(m){
   doc.autoTable({startY: 38, margin: {left: M, right: M, top: 38}, theme: 'grid', rowPageBreak: 'avoid',
     head: [['EXERCÍCIO', 'INÍCIO', 'MELHOR', 'ÚLTIMO TREINO', 'SITUAÇÃO']],
     body: m.rows.map(r => [r.name, epMark(r.first, r.U, r.pl) + '\n' + ddmm(r.first.d), epMark(r.best, r.U, r.pl) + '\n' + ddmm(r.best.d), epMark(r.last, r.U, r.pl) + '\n' + ddmm(r.last.d), EPK[r.k] + (r.k !== 'up' && r.k !== 'few' ? '\n' + r.since + (r.since === 1 ? ' treino' : ' treinos') + ' sem superar' : '')]),
-    styles: {font: 'Montserrat', fontSize: 9, textColor: PDF_INK, fillColor: [248, 246, 246], lineColor: [255, 255, 255], lineWidth: 0.6, cellPadding: 2.6, valign: 'middle'},
+    styles: {font: 'Inter', fontSize: 9, textColor: PDF_INK, fillColor: [248, 246, 246], lineColor: [255, 255, 255], lineWidth: 0.6, cellPadding: 2.6, valign: 'middle'},
     headStyles: {fontStyle: 'bold', fontSize: 8.5, fillColor: PDF_RED, textColor: [255, 255, 255]},
     columnStyles: {0: {fontStyle: 'bold', cellWidth: 82}, 4: {fontStyle: 'bold', cellWidth: 46}},
     didParseCell: d => { if (d.section === 'body' && d.column.index === 4){ d.cell.styles.textColor = KC[m.rows[d.row.index].k]; } },
@@ -3813,7 +4154,7 @@ function evolution(st){
   Object.values(st.days).forEach(d => d.ex.forEach(e => e.items.forEach(i => { if (!ids.includes(i)) ids.push(i); })));
   st.logs.forEach(l => l.entries.forEach(e => e.items.forEach(i => { if (!ids.includes(i)) ids.push(i); })));
   const rows = ids.map(id => ({id, ser: seriesFor(st, id)})).filter(r => r.ser.length);
-  if (!rows.length) return `<div class="empty">Assim que ${esc(st.name.split(' ')[0])} registrar cargas, os gráficos de evolução aparecem aqui.</div>`;
+  if (!rows.length) return `<div class="empty">${state.mode === 'aluno' ? 'Assim que você registrar cargas' : 'Assim que ' + esc(st.name.split(' ')[0]) + ' registrar cargas'}, os gráficos de evolução aparecem aqui.</div>`;
   if (!state.evoLib || !rows.some(r => r.id === state.evoLib)) state.evoLib = rows[0].id;
   const cur = rows.find(r => r.id === state.evoLib), ser = cur.ser, U = ser.unit || 'kg', mode = state.evoMode === 'reps' && U !== 'kg' ? 'max' : state.evoMode;
   const first = ser[0].best, last = ser[ser.length - 1].best, delta = last.kg - first.kg, best = Math.max(...ser.map(p => p.best.kg));
@@ -3841,10 +4182,10 @@ function evolution(st){
       <p class="small muted">${U === 's' ? (mode === 'serie' ? 'Exercício por tempo: uma linha para cada série de trabalho, em segundos. Toque no gráfico para ver o tempo e a carga, se houver.' : 'Maior tempo segurado em cada treino, em segundos.') : mode === 'reps' ? 'Cada grupo é um treino e cada barra é uma série, com as repetições que o aluno fez. A carga aparece em cima quando muda, e as barras ficam mais fortes quando ela sobe.' : (mode === 'serie' ? 'Uma linha para cada série de trabalho (aquecimento e preparatória ficam de fora). Toque no gráfico para ver carga e repetições.' : 'Maior carga feita em cada treino.')}</p>
       ${table}
     </section>
-    <section class="card"><p class="eyebrow" style="margin-bottom:6px">Todos os exercícios</p><div class="evlist">${rows.map(r => {
+    <section class="card"><p class="eyebrow" style="margin-bottom:6px">Todos os exercícios</p><div class="evlist">${(state.evoAll ? rows : rows.filter((r, i) => i < 6 || r.id === cur.id)).map(r => {
       const d = r.ser[r.ser.length - 1].best.kg - r.ser[0].best.kg, px = planExFor(st, r.id);
       return `<button type="button" class="evrow" data-act="evo" data-v="${r.id}" aria-pressed="${r.id === cur.id}"><span class="nm">${esc(lib(r.id).name)}${px ? methPill(px.method, 'inl') : ''}${repTag(r.ser)}</span>${spark(r.ser)}<span class="vl">${r.ser.pl ? plTxtV(r.ser[r.ser.length - 1].best.kg) : fmtKg(r.ser[r.ser.length - 1].best.kg) + ' ' + r.ser.unit}<small class="${d > 0 ? '' : 'flat'}">${r.ser.pl ? plDelta(r.ser[0].best.kg, r.ser[r.ser.length - 1].best.kg) : (d > 0 ? '+' + fmtKg(d) : '=') + ' ' + r.ser.unit}</small></span></button>`;
-    }).join('')}</div></section>
+    }).join('')}</div>${rows.length > 6 ? `<button type="button" class="moreb" data-act="evo-all">${state.evoAll ? 'Mostrar menos' : 'Ver todos os exercícios (' + rows.length + ')'}</button>` : ''}</section>
     ${st.logs.some(l => l.sample) ? '<p class="sample">O histórico das últimas 10 semanas é de exemplo, para demonstrar os gráficos. Os treinos registrados no app entram junto.</p>' : ''}`;
 }
 
@@ -4011,44 +4352,82 @@ const pqTexts = r => Object.keys(PQT).filter(k => (r.ans[k] || '').trim());
 function pqWho(st, r){ const n = (r.nome || (st ? st.name : 'Aluno')).replace(/\s*\(.*?\)\s*/g, ' ').trim().split(/\s+/); return /iniciais/.test(r.ans.pub) ? n.map(p => p[0].toUpperCase() + '.').join(' ') : n[0] + (n.length > 1 ? ' ' + n[n.length - 1][0].toUpperCase() + '.' : ''); }
 // ----- imagem do depoimento (1080 x 1350) -----
 function pqLoadImg(src){ return new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; }); }
+const NOIR_BG = "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%201000%201800%27%20preserveAspectRatio%3D%27xMidYMid%20slice%27%3E%3Cdefs%3E%3CradialGradient%20id%3D%27a1%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23FF6B52%27%20stop-opacity%3D%270.95%27%2F%3E%3Cstop%20offset%3D%270.14%27%20stop-color%3D%27%23F2432F%27%20stop-opacity%3D%270.85%27%2F%3E%3Cstop%20offset%3D%270.32%27%20stop-color%3D%27%23C61E25%27%20stop-opacity%3D%270.62%27%2F%3E%3Cstop%20offset%3D%270.52%27%20stop-color%3D%27%238E141A%27%20stop-opacity%3D%270.34%27%2F%3E%3Cstop%20offset%3D%270.74%27%20stop-color%3D%27%235A0E12%27%20stop-opacity%3D%270.12%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%233A0A0D%27%20stop-opacity%3D%270%27%2F%3E%3C%2FradialGradient%3E%3CradialGradient%20id%3D%27b1%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23F23A2C%27%20stop-opacity%3D%270.95%27%2F%3E%3Cstop%20offset%3D%270.2%27%20stop-color%3D%27%23D3252A%27%20stop-opacity%3D%270.82%27%2F%3E%3Cstop%20offset%3D%270.42%27%20stop-color%3D%27%23A3161D%27%20stop-opacity%3D%270.58%27%2F%3E%3Cstop%20offset%3D%270.64%27%20stop-color%3D%27%236E1015%27%20stop-opacity%3D%270.3%27%2F%3E%3Cstop%20offset%3D%270.84%27%20stop-color%3D%27%233A0B0E%27%20stop-opacity%3D%270.1%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%231A0A0B%27%20stop-opacity%3D%270%27%2F%3E%3C%2FradialGradient%3E%3CradialGradient%20id%3D%27b2%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%230D0A0B%27%20stop-opacity%3D%271%27%2F%3E%3Cstop%20offset%3D%270.45%27%20stop-color%3D%27%230D0A0B%27%20stop-opacity%3D%270.92%27%2F%3E%3Cstop%20offset%3D%270.75%27%20stop-color%3D%27%230D0A0B%27%20stop-opacity%3D%270.45%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%230D0A0B%27%20stop-opacity%3D%270%27%2F%3E%3C%2FradialGradient%3E%3CradialGradient%20id%3D%27b3%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23FF4A36%27%20stop-opacity%3D%270.55%27%2F%3E%3Cstop%20offset%3D%270.18%27%20stop-color%3D%27%23FF4A36%27%20stop-opacity%3D%270.451%27%2F%3E%3Cstop%20offset%3D%270.38%27%20stop-color%3D%27%23FF4A36%27%20stop-opacity%3D%270.275%27%2F%3E%3Cstop%20offset%3D%270.58%27%20stop-color%3D%27%23FF4A36%27%20stop-opacity%3D%270.132%27%2F%3E%3Cstop%20offset%3D%270.78%27%20stop-color%3D%27%23FF4A36%27%20stop-opacity%3D%270.044%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%23FF4A36%27%20stop-opacity%3D%270.0%27%2F%3E%3C%2FradialGradient%3E%3CradialGradient%20id%3D%27a2%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23A3161C%27%20stop-opacity%3D%270.3%27%2F%3E%3Cstop%20offset%3D%270.18%27%20stop-color%3D%27%23A3161C%27%20stop-opacity%3D%270.246%27%2F%3E%3Cstop%20offset%3D%270.38%27%20stop-color%3D%27%23A3161C%27%20stop-opacity%3D%270.15%27%2F%3E%3Cstop%20offset%3D%270.58%27%20stop-color%3D%27%23A3161C%27%20stop-opacity%3D%270.072%27%2F%3E%3Cstop%20offset%3D%270.78%27%20stop-color%3D%27%23A3161C%27%20stop-opacity%3D%270.024%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%23A3161C%27%20stop-opacity%3D%270.0%27%2F%3E%3C%2FradialGradient%3E%3CradialGradient%20id%3D%27a3%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23D3302A%27%20stop-opacity%3D%270.45%27%2F%3E%3Cstop%20offset%3D%270.18%27%20stop-color%3D%27%23D3302A%27%20stop-opacity%3D%270.369%27%2F%3E%3Cstop%20offset%3D%270.38%27%20stop-color%3D%27%23D3302A%27%20stop-opacity%3D%270.225%27%2F%3E%3Cstop%20offset%3D%270.58%27%20stop-color%3D%27%23D3302A%27%20stop-opacity%3D%270.108%27%2F%3E%3Cstop%20offset%3D%270.78%27%20stop-color%3D%27%23D3302A%27%20stop-opacity%3D%270.036%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%23D3302A%27%20stop-opacity%3D%270.0%27%2F%3E%3C%2FradialGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%271000%27%20height%3D%271800%27%20fill%3D%27%230D0A0B%27%2F%3E%3Cellipse%20cx%3D%27500%27%20cy%3D%27-150%27%20rx%3D%27860%27%20ry%3D%27700%27%20fill%3D%27url%28%23b1%29%27%2F%3E%3Cellipse%20cx%3D%27500%27%20cy%3D%27860%27%20rx%3D%27700%27%20ry%3D%27760%27%20fill%3D%27url%28%23b2%29%27%2F%3E%3Cellipse%20cx%3D%27500%27%20cy%3D%27-30%27%20rx%3D%27320%27%20ry%3D%27120%27%20fill%3D%27url%28%23b3%29%27%2F%3E%3Cellipse%20cx%3D%27190%27%20cy%3D%271290%27%20rx%3D%27768%27%20ry%3D%27520%27%20fill%3D%27url%28%23a2%29%27%2F%3E%3Cellipse%20cx%3D%27-110%27%20cy%3D%271290%27%20rx%3D%27640%27%20ry%3D%27400%27%20fill%3D%27url%28%23a1%29%27%2F%3E%3Cellipse%20cx%3D%271050%27%20cy%3D%271350%27%20rx%3D%27154%27%20ry%3D%27200%27%20fill%3D%27url%28%23a3%29%27%2F%3E%3C%2Fsvg%3E";
+const NOIR_BG_D = "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%201600%201000%27%20preserveAspectRatio%3D%27xMidYMid%20slice%27%3E%3Cdefs%3E%3CradialGradient%20id%3D%27a1%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23FF6B52%27%20stop-opacity%3D%270.95%27%2F%3E%3Cstop%20offset%3D%270.14%27%20stop-color%3D%27%23F2432F%27%20stop-opacity%3D%270.85%27%2F%3E%3Cstop%20offset%3D%270.32%27%20stop-color%3D%27%23C61E25%27%20stop-opacity%3D%270.62%27%2F%3E%3Cstop%20offset%3D%270.52%27%20stop-color%3D%27%238E141A%27%20stop-opacity%3D%270.34%27%2F%3E%3Cstop%20offset%3D%270.74%27%20stop-color%3D%27%235A0E12%27%20stop-opacity%3D%270.12%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%233A0A0D%27%20stop-opacity%3D%270%27%2F%3E%3C%2FradialGradient%3E%3CradialGradient%20id%3D%27b1%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23F23A2C%27%20stop-opacity%3D%270.95%27%2F%3E%3Cstop%20offset%3D%270.2%27%20stop-color%3D%27%23D3252A%27%20stop-opacity%3D%270.82%27%2F%3E%3Cstop%20offset%3D%270.42%27%20stop-color%3D%27%23A3161D%27%20stop-opacity%3D%270.58%27%2F%3E%3Cstop%20offset%3D%270.64%27%20stop-color%3D%27%236E1015%27%20stop-opacity%3D%270.3%27%2F%3E%3Cstop%20offset%3D%270.84%27%20stop-color%3D%27%233A0B0E%27%20stop-opacity%3D%270.1%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%231A0A0B%27%20stop-opacity%3D%270%27%2F%3E%3C%2FradialGradient%3E%3CradialGradient%20id%3D%27b2%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%230D0A0B%27%20stop-opacity%3D%271%27%2F%3E%3Cstop%20offset%3D%270.45%27%20stop-color%3D%27%230D0A0B%27%20stop-opacity%3D%270.92%27%2F%3E%3Cstop%20offset%3D%270.75%27%20stop-color%3D%27%230D0A0B%27%20stop-opacity%3D%270.45%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%230D0A0B%27%20stop-opacity%3D%270%27%2F%3E%3C%2FradialGradient%3E%3CradialGradient%20id%3D%27b3%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23FF4A36%27%20stop-opacity%3D%270.55%27%2F%3E%3Cstop%20offset%3D%270.18%27%20stop-color%3D%27%23FF4A36%27%20stop-opacity%3D%270.451%27%2F%3E%3Cstop%20offset%3D%270.38%27%20stop-color%3D%27%23FF4A36%27%20stop-opacity%3D%270.275%27%2F%3E%3Cstop%20offset%3D%270.58%27%20stop-color%3D%27%23FF4A36%27%20stop-opacity%3D%270.132%27%2F%3E%3Cstop%20offset%3D%270.78%27%20stop-color%3D%27%23FF4A36%27%20stop-opacity%3D%270.044%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%23FF4A36%27%20stop-opacity%3D%270.0%27%2F%3E%3C%2FradialGradient%3E%3CradialGradient%20id%3D%27a2%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23A3161C%27%20stop-opacity%3D%270.3%27%2F%3E%3Cstop%20offset%3D%270.18%27%20stop-color%3D%27%23A3161C%27%20stop-opacity%3D%270.246%27%2F%3E%3Cstop%20offset%3D%270.38%27%20stop-color%3D%27%23A3161C%27%20stop-opacity%3D%270.15%27%2F%3E%3Cstop%20offset%3D%270.58%27%20stop-color%3D%27%23A3161C%27%20stop-opacity%3D%270.072%27%2F%3E%3Cstop%20offset%3D%270.78%27%20stop-color%3D%27%23A3161C%27%20stop-opacity%3D%270.024%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%23A3161C%27%20stop-opacity%3D%270.0%27%2F%3E%3C%2FradialGradient%3E%3CradialGradient%20id%3D%27a3%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23D3302A%27%20stop-opacity%3D%270.45%27%2F%3E%3Cstop%20offset%3D%270.18%27%20stop-color%3D%27%23D3302A%27%20stop-opacity%3D%270.369%27%2F%3E%3Cstop%20offset%3D%270.38%27%20stop-color%3D%27%23D3302A%27%20stop-opacity%3D%270.225%27%2F%3E%3Cstop%20offset%3D%270.58%27%20stop-color%3D%27%23D3302A%27%20stop-opacity%3D%270.108%27%2F%3E%3Cstop%20offset%3D%270.78%27%20stop-color%3D%27%23D3302A%27%20stop-opacity%3D%270.036%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%23D3302A%27%20stop-opacity%3D%270.0%27%2F%3E%3C%2FradialGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%271600%27%20height%3D%271000%27%20fill%3D%27%230D0A0B%27%2F%3E%3Cellipse%20cx%3D%27800%27%20cy%3D%27-83%27%20rx%3D%271500%27%20ry%3D%27620%27%20fill%3D%27url%28%23b1%29%27%2F%3E%3Cellipse%20cx%3D%27800%27%20cy%3D%27470%27%20rx%3D%27820%27%20ry%3D%27380%27%20fill%3D%27url%28%23b2%29%27%2F%3E%3Cellipse%20cx%3D%27800%27%20cy%3D%27-17%27%20rx%3D%27560%27%20ry%3D%27110%27%20fill%3D%27url%28%23b3%29%27%2F%3E%3Cellipse%20cx%3D%27180%27%20cy%3D%27640%27%20rx%3D%271200%27%20ry%3D%27598%27%20fill%3D%27url%28%23a2%29%27%2F%3E%3Cellipse%20cx%3D%27-120%27%20cy%3D%27640%27%20rx%3D%271000%27%20ry%3D%27460%27%20fill%3D%27url%28%23a1%29%27%2F%3E%3Cellipse%20cx%3D%271650%27%20cy%3D%27700%27%20rx%3D%27240%27%20ry%3D%27230%27%20fill%3D%27url%28%23a3%29%27%2F%3E%3C%2Fsvg%3E";
+const NOIR_GRAIN = "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27220%27%20height%3D%27220%27%3E%3Cfilter%20id%3D%27n%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%27.85%27%20numOctaves%3D%272%27%20stitchTiles%3D%27stitch%27%2F%3E%3CfeColorMatrix%20values%3D%270%200%200%200%201%20%200%200%200%200%201%20%200%200%200%200%201%20%200%200%200%20.55%200%27%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%27220%27%20height%3D%27220%27%20filter%3D%27url%28%23n%29%27%20opacity%3D%27.09%27%2F%3E%3C%2Fsvg%3E";
+
+// fundo do app (Fundo 4, versão deitada) para a capa e os cabeçalhos dos PDFs
+async function pdfNoirBg(w, h, band){
+  const S = 7, cw = Math.round(w * S), chh = Math.round(h * S), c = document.createElement('canvas'); c.width = cw; c.height = chh;
+  const g = c.getContext('2d'); g.fillStyle = '#0D0A0B'; g.fillRect(0, 0, cw, chh);
+  const [im, gr] = await Promise.all([pqLoadImg(NOIR_BG_D), pqLoadImg(NOIR_GRAIN)]);
+  if (im){ const s = band ? cw / 1600 : Math.max(cw / 1600, chh / 1000), bw = 1600 * s, bh = 1000 * s; g.drawImage(im, (cw - bw) / 2, band ? 0 : (chh - bh) / 2, bw, bh); }
+  if (gr){ for (let x = 0; x < cw; x += 220) for (let y = 0; y < chh; y += 220) g.drawImage(gr, x, y, 220, 220); }
+  return c.toDataURL('image/jpeg', .9);
+}
 async function pqImage(r, sel){
-  // Story 9:16 (1080x1920). Tudo fica na faixa do meio (1080x1350, formato 4:5 do feed):
-  // dá para cortar para o feed sem perder nada, e o topo/rodapé ficam livres da barra do Story.
+  // Story 9:16 (1080x1920). Tudo fica na faixa do meio (1080x1350, formato 4:5 do feed).
+  // Layout: fundo preto com faixas vermelhas em retícula, cartão de vidro vermelho→escuro com a nota, o texto e o aluno.
   const st = db.students.find(x => x.id === r.sid), W = 1080, H = 1920, OY = 285, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const g = cv.getContext('2d');
-  try { await Promise.all([document.fonts.load('600 52px Montserrat'), document.fonts.load('800 30px Montserrat'), document.fonts.load('italic 700 200px "Playfair Display"')]); } catch(_){}
-  const bg = g.createLinearGradient(0, 0, W * .6, H); bg.addColorStop(0, '#D0201E'); bg.addColorStop(.55, '#9E0A0E'); bg.addColorStop(1, '#3E0000'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  const glow = g.createRadialGradient(W * .8, OY + 200, 0, W * .8, OY + 200, 800); glow.addColorStop(0, 'rgba(255,190,170,.35)'); glow.addColorStop(1, 'rgba(255,190,170,0)'); g.fillStyle = glow; g.fillRect(0, 0, W, H);
+  const g = cv.getContext('2d'), F = 'Inter, "Helvetica Neue", Arial, sans-serif', FT = '"Inter Tight", Inter, "Helvetica Neue", Arial, sans-serif';
+  try { await Promise.all(['500 44px Inter', '600 30px Inter', '700 30px Inter', '800 150px "Inter Tight"', '800 40px "Inter Tight"'].map(f => document.fonts.load(f))); } catch(_){}
+  // fundo: o mesmo do app (Fundo 4) + granulado
+  g.fillStyle = '#0D0A0B'; g.fillRect(0, 0, W, H);
+  const bgi = await pqLoadImg(NOIR_BG), gri = await pqLoadImg(NOIR_GRAIN);
+  if (bgi){ const s = Math.max(W / 1000, H / 1800), bw = 1000 * s, bh = 1800 * s; g.drawImage(bgi, (W - bw) / 2, 0, bw, bh); }
+  if (gri){ for (let x = 0; x < W; x += 220) for (let y = 0; y < H; y += 220) g.drawImage(gri, x, y, 220, 220); }
+  // logo
   const logo = await pqLoadImg(typeof LOGO_HI !== 'undefined' ? LOGO_HI : LOGO);
-  if (logo){ const lw = 300, lh = lw * logo.height / logo.width; g.drawImage(logo, (W - lw) / 2, OY + 80, lw, lh); }
-  g.fillStyle = 'rgba(255,255,255,.18)'; g.font = 'italic 700 300px "Playfair Display", Georgia, serif'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText('“', 70, OY + 560);
+  let logoB = OY + 30;
+  if (logo){ const lw = 230, lh = lw * logo.height / logo.width; g.drawImage(logo, (W - lw) / 2, OY + 30, lw, lh); logoB = OY + 30 + lh; }
   // texto: as respostas escolhidas; diminui a fonte até caber, e se nem no mínimo couber, corta com "…"
   sel = sel && sel.length ? sel : ['msg'];
   const blocks = sel.filter(k => (r.ans[k] || '').trim()).map(k => ({label: sel.length > 1 ? PQT[k].toUpperCase() : '', text: r.ans[k].trim()}));
-  const boxW = W - 200, boxTop = OY + 470, boxH = 540, MIN = 30;
+  const cx = 110, cw = W - 220, pad = 70, boxW = cw - pad * 2, MIN = 30;
+  const AREA_T = logoB + 60, AREA_B = OY + 1250;            // o cartão sempre fica dentro do corte 4:5
+  const STARS = 46, GAP1 = 56, GAP2 = 64, AUTH = 78;
+  const boxH = (AREA_B - AREA_T) - (pad * 2 + STARS + GAP1 + GAP2 + AUTH);
   const wrapT = (txt, font) => { g.font = font; const out = []; let line = ''; txt.split(/\s+/).forEach(w => { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > boxW && line){ out.push(line); line = w; } else line = t; }); if (line) out.push(line); return out; };
-  const lay = sz => { const lf = `700 ${Math.max(20, Math.round(sz * .46))}px Montserrat, Arial, sans-serif`, ls = Math.max(20, Math.round(sz * .46)) * 1.35, tf = `600 ${sz}px Montserrat, Arial, sans-serif`, th = sz * 1.38, gap = Math.round(sz * .85);
+  const lay = sz => { const lsz = Math.max(20, Math.round(sz * .46)), lf = `700 ${lsz}px ${F}`, ls = lsz * 1.35, tf = `500 ${sz}px ${F}`, th = sz * 1.42, gap = Math.round(sz * .85);
     let h = 0; const L = blocks.map((bk, i) => { const ll = bk.label ? wrapT(bk.label, lf) : [], tl = wrapT(bk.text, tf); h += (i ? gap : 0) + ll.length * ls + (ll.length ? 8 : 0) + tl.length * th; return {ll, tl}; });
     return {L, h, lf, ls, tf, th, gap}; };
-  let size = 56, P, cut = false;
+  let size = 58, P, cutT = false;
   for (; size >= MIN; size -= 2){ P = lay(size); if (P.h <= boxH) break; }
   if (size < MIN){ size = MIN; P = lay(size);
-    while (P.h > boxH){ const last = P.L[P.L.length - 1]; if (last.tl.length > 1){ last.tl.pop(); P.h -= P.th; } else { P.L.pop(); P.h = boxH; } cut = true; }
-    const last = P.L[P.L.length - 1]; if (cut && last){ g.font = P.tf; let l = last.tl[last.tl.length - 1]; while (l && g.measureText(l + '…').width > boxW) l = l.replace(/\s*\S+$/, ''); last.tl[last.tl.length - 1] = l.replace(/[,.;:!?\s]+$/, '') + '…'; } }
-  g.textAlign = 'left'; g.textBaseline = 'top';
-  let y = boxTop + Math.max(0, (boxH - P.h) / 2);
+    while (P.h > boxH){ const last = P.L[P.L.length - 1]; if (last.tl.length > 1){ last.tl.pop(); P.h -= P.th; } else { P.L.pop(); P.h = boxH; } cutT = true; }
+    const last = P.L[P.L.length - 1]; if (cutT && last){ g.font = P.tf; let l = last.tl[last.tl.length - 1]; while (l && g.measureText(l + '…').width > boxW) l = l.replace(/\s*\S+$/, ''); last.tl[last.tl.length - 1] = l.replace(/[,.;:!?\s]+$/, '') + '…'; } }
+  // cartão do tamanho do conteúdo, centralizado na área livre
+  const ch = Math.round(pad * 2 + STARS + GAP1 + Math.min(P.h, boxH) + GAP2 + AUTH), cy = Math.round(AREA_T + (AREA_B - AREA_T - ch) / 2), rad = 40, cut = 96;
+  const path = () => { g.beginPath(); g.moveTo(cx + rad, cy); g.lineTo(cx + cw - cut, cy); g.lineTo(cx + cw, cy + cut); g.lineTo(cx + cw, cy + ch - rad); g.quadraticCurveTo(cx + cw, cy + ch, cx + cw - rad, cy + ch); g.lineTo(cx + rad, cy + ch); g.quadraticCurveTo(cx, cy + ch, cx, cy + ch - rad); g.lineTo(cx, cy + rad); g.quadraticCurveTo(cx, cy, cx + rad, cy); g.closePath(); };
+  // vidro escuro igual aos cartões do app
+  g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 64; g.shadowOffsetY = 26; path(); g.fillStyle = 'rgba(19,15,16,.6)'; g.fill(); g.restore();
+  g.save(); path(); g.clip();
+  const cg = g.createLinearGradient(cx, cy, cx + cw * .45, cy + ch); cg.addColorStop(0, 'rgba(44,33,35,.88)'); cg.addColorStop(.45, 'rgba(26,20,21,.9)'); cg.addColorStop(1, 'rgba(19,15,16,.92)'); g.fillStyle = cg; g.fillRect(cx, cy, cw, ch);
+  const hi = g.createLinearGradient(0, cy, 0, cy + 3); hi.addColorStop(0, 'rgba(255,255,255,.18)'); hi.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = hi; g.fillRect(cx, cy, cw, 3);
+  g.restore();
+  path(); g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 2; g.stroke();
+  // só as estrelas (sem a nota em número)
+  const nota = Math.max(1, Math.min(5, ((+r.ans.atend || 5) + (+r.ans.result || 5)) / 2)), stars = Math.round(nota);
+  const star = (x, y, R, on) => { g.beginPath(); for (let i = 0; i < 10; i++){ const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? R * .45 : R; g.lineTo(x + rr * Math.cos(a), y + rr * Math.sin(a)); } g.closePath(); g.fillStyle = on ? '#FF4B3A' : 'rgba(255,255,255,.18)'; g.fill(); };
+  for (let i = 0; i < 5; i++) star(cx + pad + 23 + i * 58, cy + pad + 24, 24, i < stars);
+  g.textBaseline = 'top';
+  let y = cy + pad + STARS + GAP1;
   P.L.forEach((bk, i) => { if (i) y += P.gap;
-    g.font = P.lf; g.fillStyle = 'rgba(255,214,200,.85)'; bk.ll.forEach(l => { g.fillText(l, 100, y); y += P.ls; }); if (bk.ll.length) y += 8;
-    g.font = P.tf; g.fillStyle = '#fff'; bk.tl.forEach(l => { g.fillText(l, 100, y); y += P.th; }); });
-  // estrelas e autor
-  const stars = Math.max(1, Math.min(5, Math.round(((+r.ans.atend || 5) + (+r.ans.result || 5)) / 2)));
-  g.font = '64px Arial, sans-serif'; g.fillStyle = '#FFC83D'; g.textBaseline = 'alphabetic'; g.fillText('★★★★★'.slice(0, stars), 100, OY + 1100);
-  g.fillStyle = '#fff'; g.font = '800 40px Montserrat, Arial, sans-serif'; g.fillText(pqWho(st, r), 100, OY + 1166);
-  g.fillStyle = 'rgba(255,255,255,.75)'; g.font = '500 28px Montserrat, Arial, sans-serif'; g.fillText(pqTempo(r.ans.tempo), 100, OY + 1212);
-  g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(100, OY + 1250, W - 200, 2);
-  g.fillStyle = 'rgba(255,255,255,.85)'; g.font = '800 26px Montserrat, Arial, sans-serif'; g.textAlign = 'right'; g.fillText('JAU TRAINING', W - 100, OY + 1300); g.textAlign = 'left'; g.font = '600 24px Montserrat, Arial, sans-serif'; g.fillText(r.sample ? 'Exemplo ilustrativo' : 'Depoimento', 100, OY + 1300);
-  if (r.sample){ g.save(); g.translate(W / 2, H / 2); g.rotate(-0.42); g.fillStyle = 'rgba(255,255,255,.16)'; g.font = '900 190px Montserrat, Arial, sans-serif'; g.textAlign = 'center'; g.fillText('EXEMPLO', 0, 60); g.restore(); }
-  cv.cut = cut; cv.size = size;
+    g.font = P.lf; g.fillStyle = 'rgba(255,190,178,.9)'; bk.ll.forEach(l => { g.fillText(l, cx + pad, y); y += P.ls; }); if (bk.ll.length) y += 8;
+    g.font = P.tf; g.fillStyle = 'rgba(255,255,255,.92)'; bk.tl.forEach(l => { g.fillText(l, cx + pad, y); y += P.th; }); });
+  // aluno: iniciais num quadrado vermelho + nome + tempo de consultoria
+  const who = pqWho(st, r), ini = who.replace(/\./g, '').split(/\s+/).map(p => p[0] || '').join('').slice(0, 2).toUpperCase();
+  const ay = cy + ch - pad - AUTH, as = 78;
+  const ag = g.createLinearGradient(cx + pad, ay, cx + pad + as, ay + as); ag.addColorStop(0, '#F2453A'); ag.addColorStop(1, '#B3121A');
+  g.beginPath(); g.roundRect ? g.roundRect(cx + pad, ay, as, as, 20) : g.rect(cx + pad, ay, as, as); g.fillStyle = ag; g.fill();
+  g.fillStyle = '#fff'; g.font = `800 32px ${FT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ini, cx + pad + as / 2, ay + as / 2 + 1);
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.font = `700 36px ${F}`; g.fillText(who, cx + pad + as + 26, ay + 34);
+  g.fillStyle = 'rgba(255,255,255,.66)'; g.font = `500 27px ${F}`; g.fillText(pqTempo(r.ans.tempo), cx + pad + as + 26, ay + 72);
+  // rodapé
+  g.fillStyle = 'rgba(255,255,255,.8)'; g.font = `800 26px ${FT}`; g.textAlign = 'right'; g.fillText('JAU TRAINING', W - 110, OY + 1300);
+  g.textAlign = 'left'; g.fillStyle = 'rgba(255,255,255,.6)'; g.font = `600 24px ${F}`; g.fillText(r.sample ? 'Exemplo ilustrativo' : 'Depoimento de aluno', 110, OY + 1300);
+  if (r.sample){ g.save(); g.translate(W / 2, H / 2); g.rotate(-0.42); g.fillStyle = 'rgba(255,255,255,.14)'; g.font = `900 190px ${FT}`; g.textAlign = 'center'; g.fillText('EXEMPLO', 0, 60); g.restore(); }
+  cv.cut = cutT; cv.size = size;
   return cv;
 }
 async function pqImgOpen(id, sel){
@@ -4087,7 +4466,7 @@ function header(){
     ? [['inicio','Início'], ['treino','Treino'], ['evolucao','Evolução'], ['perfil','Perfil']].map(([k, l]) => `<button type="button" data-act="stab" data-v="${k}" aria-pressed="${state.stab === k}">${TABI[k]}<span>${l}</span></button>`).join('')
     : [['painel','Painel'], ['alunos','Alunos'], ['feed','Atividade'], ['lib','Biblioteca'], ['metodos','Métodos']].map(([k, l]) => `<button type="button" data-act="psec" data-v="${k}" aria-pressed="${state.psec === k}">${PTABI[k] || ''}<span>${l}</span>${k === 'feed' && unreadCount() ? `<span class="tbadge">${unreadCount()}</span>` : ''}</button>`).join('');
   return `<header class="band"><div class="wrap">
-    <div class="band-top"><img class="logo" src="${LOGO}" alt="Jau Training, Online Strength Coaching" width="560" height="406">
+    <div class="band-top"><img class="logo logo-w" src="${LOGO}" alt="Jau Training, Online Strength Coaching" width="560" height="406"><img class="logo logo-k" src="${LOGO_K}" alt="" aria-hidden="true" width="560" height="406">
     ${isP() ? `<div class="modes" role="group" aria-label="Visão">
       <button type="button" data-act="mode" data-v="aluno" aria-pressed="${state.mode === 'aluno'}">Aluno</button>
       <button type="button" data-act="mode" data-v="personal" aria-pressed="${state.mode === 'personal'}">Personal</button>
@@ -4118,6 +4497,8 @@ function dueChip(s){
 }
 /* ---------- aluno: aviso do vencimento do plano ---------- */
 const ICON_ALERT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>';
+function renMsg(st){ const p = planState(st), tipo = st.plan && typeof planLbl === 'function' ? planLbl(st).toLowerCase() : '', nm = (st.name || '').trim().split(/\s+/)[0];
+  return 'Oi! ' + (nm ? 'Aqui é ' + nm + '. ' : '') + (st.planDue ? 'Meu plano' + (tipo ? ' ' + tipo : '') + (p === 'vencido' ? ' venceu em ' : p === 'hoje' ? ' vence hoje (' : ' vence em ') + dueBR(st.planDue) + (p === 'hoje' ? ')' : '') + ' e quero renovar.' : 'Quero renovar meu plano.'); }
 function planCard(st){
   const p = planState(st); if (!p || p === 'ok') return '';
   const n = Math.round((new Date(st.planDue + 'T12:00') - new Date(isoToday() + 'T12:00')) / 864e5);
@@ -4125,11 +4506,11 @@ function planCard(st){
   const k = p === 'vencido' ? 'vencido' : p === 'hoje' || n === 1 ? 'hoje' : 'breve';
   const t = p === 'vencido' ? 'Seu plano está vencido' : p === 'hoje' ? 'Seu plano venceu hoje' : n === 1 ? 'Seu plano vence amanhã' : `Seu plano vence em ${n} dias`;
   const sub = p === 'vencido' ? `Venceu em ${dueBR(st.planDue)}. Renove com seu personal para continuar recebendo treinos novos e ajustes.` : `Vencimento: ${dueBR(st.planDue)}. Renove para não ficar sem acompanhamento.`;
-  return `<section class="plancard ${k}" role="status"><span class="plic">${k === 'breve' ? ICON_CAL : ICON_ALERT}</span><div class="pltx"><b>${t}</b><small>${esc(sub)}</small></div>${waNum() ? `<a class="btn sm plbtn" href="${esc(waLink('Oi! Quero renovar meu plano.'))}" target="_blank" rel="noopener">Renovar pelo WhatsApp</a>` : ''}</section>`;
+  return `<section class="plancard ${k}" role="status"><span class="plic">${k === 'breve' ? ICON_CAL : ICON_ALERT}</span><div class="pltx"><b>${t}</b><small>${esc(sub)}</small></div>${waNum() ? `<a class="btn sm plbtn" href="${esc(waLink(renMsg(st)))}" target="_blank" rel="noopener">Renovar pelo WhatsApp</a>` : ''}</section>`;
 }
 function planMsg(s){
   const p = planState(s); if (p !== 'hoje' && p !== 'vencido') return '';
-  return `<div class="planmsg ${p}" role="status"><b>${p === 'hoje' ? 'Seu plano vence hoje' : 'Seu plano venceu'}</b>${waNum() ? `<a href="${esc(waLink('Oi! Quero renovar meu plano.'))}" target="_blank" rel="noopener">Renovar pelo WhatsApp</a>` : ''}</div>`;
+  return `<div class="planmsg ${p}" role="status"><b>${p === 'hoje' ? 'Seu plano vence hoje' : 'Seu plano venceu'}</b>${waNum() ? `<a href="${esc(waLink(renMsg(s)))}" target="_blank" rel="noopener">Renovar pelo WhatsApp</a>` : ''}</div>`;
 }
 
 /* ---------- vídeo dentro do app ---------- */
@@ -4173,12 +4554,12 @@ function studentView(){
   const first = st.name.split(' ')[0];
   const picker = isP() && db.students.length > 1 ? `<label class="viewas" for="viewas">Vendo como
       <select id="viewas" data-change="viewas">${db.students.map(s => `<option value="${s.id}" ${s.id === st.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>` : '';
-  const hello = preview + autoBanner(st) + asmPrompt(st) + newProtoMsg(st, isSeq(st) ? nextSlot(st) : DAYS[(new Date().getDay() + 6) % 7].k) + `<section class="hello"><p class="eyebrow">${esc(st.protocol || 'Sua ficha')}</p><h1>Olá, ${esc(first)}</h1><p class="muted small">Foco: ${esc(st.focus || '—')}</p>${picker}</section>`;
+  const hello = preview + autoBanner(st) + asmPrompt(st) + newProtoMsg(st, isSeq(st) ? nextSlot(st) : DAYS[(new Date().getDay() + 6) % 7].k) + `<section class="hello"><p class="eyebrow">${esc(st.protocol || 'Sua ficha')}</p><h1>Olá, ${esc(first)}</h1>${st.focus ? `<p class="muted small">Foco: ${esc(st.focus)}</p>` : ''}${picker}</section>`;
   const mini = preview + autoBanner(st) + planMsg(st);
   const minip = preview + autoBanner(st) + asmPrompt(st);
-  if (state.stab === 'inicio') return `<main class="wrap">${hello}${planCard(st)}${pqCard(st)}${homeView(st)}</main>${onboardHTML(st)}`;
-  if (state.stab === 'evolucao') return `<main class="wrap">${mini}<div class="tabhead"><p class="eyebrow">Seu progresso</p><h2 class="serif">Evolução</h2></div>${progressAll(st)}</main>`;
-  if (state.stab === 'perfil') return `<main class="wrap">${minip}<div class="tabhead"><p class="eyebrow">Sua conta</p><h2 class="serif">${esc(st.name)}</h2>${picker}</div>${profile(st)}${isP() ? '' : accountHTML()}</main>`;
+  if (state.stab === 'inicio') return `<main class="wrap">${hello}${planCard(st)}${pqCard(st)}${isNewSt(st) ? homeFirst(st) : homeView(st)}</main>${onboardHTML(st)}`;
+  if (state.stab === 'evolucao') return `<main class="wrap">${mini}<div class="tabhead"><p class="eyebrow">Seu progresso</p><h2 class="serif">Evolução</h2></div>${isNewSt(st) ? evoEmpty(st) : progressAll(st)}</main>`;
+  if (state.stab === 'perfil') return `<main class="wrap">${minip}<div class="tabhead"><p class="eyebrow">Sua conta</p>${picker}</div>${pcover(st)}${profile(st)}${isP() ? '' : accountHTML()}</main>`;
   const seq = isSeq(st), nxt = seq ? nextSlot(st) : null;
   if (seq && (!state.dayPicked || !seqSlots(st).includes(state.day))) state.day = nxt;
   const d = st.days[state.day] || {title:'', ex:[]};
@@ -4186,8 +4567,8 @@ function studentView(){
   let body;
   if (!d.ex.length && !(d.mob || []).length){
     const isCardio = /barquinho|remo|cardio|corrida|bike/i.test(d.title);
-    body = cardioList(d).length ? cardioCard(d, 'solo') : `<div class="restday"><h3>${esc(d.title || 'Sem treino neste dia')}</h3>
-      <p>${isCardio ? esc(st.cardio || 'Dia de cardio.') : (d.title ? 'Dia de recuperação. Sono, hidratação e alimentação também fazem parte do treino.' : 'O personal ainda não montou o treino deste dia.')}</p></div>`;
+    body = cardioList(d).length ? cardioCard(d, 'solo') : `<div class="restday"><h3>${esc(d.title || (noFicha(st) ? 'Sua ficha está sendo montada' : 'Sem treino neste dia'))}</h3>
+      <p>${isCardio ? esc(st.cardio || 'Dia de cardio.') : (d.title ? 'Dia de recuperação. Sono, hidratação e alimentação também fazem parte do treino.' : noFicha(st) ? 'Assim que o personal terminar, seus treinos aparecem aqui, dia a dia.' : 'O personal ainda não montou o treino deste dia.')}</p></div>`;
   } else {
     body = !trainOpen() ? planCard(st) + startHTML(d) : `<button type="button" class="photobtn" data-act="sum-open">${ICON_CAM}<span><b>Ficha do dia numa tela só</b><small>Para mostrar ao professor da academia ou tirar foto</small></span></button>${cardioCard(d, true)}${mobHTML(d)}<div class="list">${d.ex.map((ex, i) => exCard(st, ex, i)).join('')}</div>
       ${muscleCard(d, 'O que foi treinado hoje', true)}
@@ -4202,7 +4583,7 @@ function studentView(){
       return `<button type="button" data-act="day" data-v="${x.k}" aria-pressed="${x.k === state.day}" class="${x.k === todayKey ? 'today' : ''}" title="${esc(t)}"><span class="d">${x.l}</span><span class="t">${esc(shortTitle(t))}</span></button>`;
     }).join('')}</nav>`}
     <header class="dayhead">
-      <div><p class="eyebrow">${df.f}${seq ? (state.day === nxt ? ' · próximo da sequência' : '') : (state.day === todayKey ? ' · hoje' : '')}</p><h2 class="serif">${esc(d.title || '—')}</h2></div>
+      <div><p class="eyebrow">${df.f}${seq ? (state.day === nxt ? ' · próximo da sequência' : '') : (state.day === todayKey ? ' · hoje' : '')}</p><h2 class="serif">${esc(d.title || (noFicha(st) ? 'Em montagem' : '—'))}</h2></div>
       <div class="dhr">${trainOpen() ? wclockHTML() : ''}${d.ex.length ? `<span class="prog" id="prog">${progText(d)}</span>` : ''}</div>
     </header>
     ${newProtoMsg(st, state.day)}${body}${guide()}
@@ -4214,6 +4595,41 @@ function progText(d){
   d.ex.forEach(ex => { const n = targets(ex).length; tot += n; for (let i = 0; i < n; i++) if (dr[ex.id] && dr[ex.id].sets && dr[ex.id].sets[i] && dr[ex.id].sets[i].done) done++; });
   return `${done} de ${tot} séries`;
 }
+
+/* ---------- sugestão de progressão ----------
+   Só aparece quando o aluno bate o topo da faixa em TODAS as séries de trabalho do exercício.
+   Aí o app pergunta como foi a execução, porque bater o topo falhando ou com a técnica ruim
+   não é o mesmo que bater com folga: a sugestão para o próximo treino depende da resposta. */
+const PROG = {
+  up:   {lbl: 'Sobrou repetição, técnica limpa', now: 'Na próxima: suba um pouco a carga', sub: 'Salto pequeno: 1 kg a mais já conta. Técnica e controle em primeiro lugar; é normal as repetições caírem um pouco.', today: 'Hoje: suba um pouco a carga', tag: 'pronto para subir', ic: '↑'},
+  hold: {lbl: 'Fui no limite para fechar', now: 'Na próxima: repita a carga', sub: 'Busque o topo da faixa em todas as séries antes de subir.', today: 'Hoje: repita a carga', tag: 'repetir a carga', ic: '='},
+  tech: {lbl: 'A técnica caiu no final', now: 'Na próxima: mantenha a carga', sub: 'Capriche na execução; só suba quando fechar com técnica limpa.', today: 'Hoje: mantenha a carga e capriche na execução', tag: 'técnica caiu', ic: '!'}
+};
+function topRep(r){ const n = String(r || '').match(/\d+/g); return n ? +n[n.length - 1] : 0; }
+function progOn(){ return !(db.settings && db.settings.prog === 'off'); }
+function progEligible(ex, rec){
+  if (!progOn() || !ex || !rec || !rec.sets) return false;
+  const tg = targets(ex), w = tg.map((_, i) => i).filter(i => stypeOf(ex, i) === 'trab');
+  if (!w.length || ex.items.some((_, k) => measOf(ex, k) === 'tempo')) return false;
+  return w.every(i => { const t = topRep(tg[i]), s = rec.sets[i]; if (!t || !s || !s.done) return false;
+    return ex.items.every((_, k) => { const p = s.parts && s.parts[k]; return p && parseFloat(String(p.reps).replace(',', '.')) >= t; }); });
+}
+function progUpSub(ex){ return PROG.up.sub; }
+function progBox(ex, dr){
+  if (!progEligible(ex, dr)) return '';
+  const k = dr.prog, p = k && PROG[k];
+  if (p) return `<div class="progbox ${k}"><span class="progic" aria-hidden="true">${p.ic}</span><div class="progtx"><b>${p.now}</b><small>${k === 'up' ? progUpSub(ex) : p.sub}</small></div><button type="button" class="linkbtn" data-act="prog" data-ex="${ex.id}" data-v="">Mudar</button></div>`;
+  return `<div class="progbox ask"><p><b>Você bateu o topo da faixa em todas as séries.</b> Como foi a execução?</p>
+    <div class="progopts" role="radiogroup" aria-label="Como foi a execução">${Object.keys(PROG).map(x => `<button type="button" class="progopt ${x}" role="radio" aria-checked="false" data-act="prog" data-ex="${ex.id}" data-v="${x}">${PROG[x].lbl}</button>`).join('')}</div>
+    <p class="proghint">Sua resposta vai para o seu personal.</p></div>`;
+}
+function progSug(ex, refs){
+  const r = refs && refs[0]; if (!progOn() || !r || !r.entry || !PROG[r.entry.prog]) return '';
+  const k = r.entry.prog, p = PROG[k];
+  return `<div class="progsug ${k}"><span class="progic" aria-hidden="true">${p.ic}</span><div><b>${p.today}</b><small>${k === 'up' ? '1 kg a mais já conta. Mantenha a técnica e o controle; tudo bem fazer menos repetições.' : 'No último treino você marcou: ' + p.lbl.toLowerCase() + '.'}</small></div></div>`;
+}
+const progPills = l => { const ps = (l.entries || []).filter(e => PROG[e.prog]); return ps.length ? `<div class="fprog">${ps.map(e => `<span class="progpill ${e.prog}"><i aria-hidden="true">${PROG[e.prog].ic}</i>${esc(lib(e.items[0]).name)}: ${PROG[e.prog].tag}</span>`).join('')}</div>` : ''; };
+
 function exCard(st, ex, i){
   const dr = (draft()[ex.id]) || {sets:{}, comment:''}, used = usedItems(ex, dr);
   const ps = used.map(lib), conj = ps.length > 1, L = k => String.fromCharCode(65 + k);
@@ -4222,11 +4638,11 @@ function exCard(st, ex, i){
   const nSets = tg.length, nDone = tg.filter((_, si) => dr.sets && dr.sets[si] && dr.sets[si].done).length, allDone = nSets > 0 && nDone === nSets;
   if (allDone && !state.openEx[ex.id]) return `<article class="ex exdone" id="exc-${ex.id}"><div class="ex-top"><span class="num ok">${ICON_CHECK}</span>
     <div style="min-width:0;flex:1"><h3>${ps.map(p => esc(p.name)).join(' + ')}</h3><p class="musc">${nSets} de ${nSets} séries concluídas${prs.size ? ' · novo recorde!' : ''}</p></div>
-    <button type="button" class="icon" data-act="ex-open" data-v="${ex.id}">Ver séries</button></div></article>`;
+    <button type="button" class="icon" data-act="ex-open" data-v="${ex.id}">Ver séries</button></div>${progBox(ex, dr)}</article>`;
   const isSw = k => !!(dr.swap && dr.swap[k] && ex.alt && ex.alt[k]);
   const swapBtns = ex.items.map((id, k) => { const a = ex.alt && ex.alt[k]; if (!a) return '';
     return `<button type="button" class="swapbtn" data-act="swap" data-ex="${ex.id}" data-i="${k}">${isSw(k) ? ICON_SWAP + 'Voltar para ' + esc(lib(id).name) : ICON_SWAP + 'Trocar por exercício alternativo: ' + esc(lib(a).name)}</button>`; }).join('');
-  const lastTxt = refLine(st, refs, conj);
+  const lastTxt = refLine(st, refs, conj), sugTxt = progSug(ex, refs);
   const tag = k => isSw(k) ? '<span class="alttag">Alternativa</span>' : '';
   const title = conj ? ps.map((p, k) => `<span class="sub"><span class="ab">${L(k)}</span>${esc(p.name)}${tag(k)}</span>`).join('') : esc(ps[0].name) + tag(0);
   const muscles = [...new Set(ps.flatMap(p => p.primary))].map(k => MNAME[k]).join(', ');
@@ -4268,6 +4684,7 @@ function exCard(st, ex, i){
       ${best ? `<span class="last rbest">${ICON_TROPHY}Recorde: ${esc(markTxt(best))}</span>` : ''}
       ${refs.some(Boolean) ? `<button type="button" class="linkbtn" data-act="goevo" data-v="${used[0]}">Ver evolução</button>` : ''}
       ${allDone ? `<button type="button" class="linkbtn" data-act="ex-close" data-v="${ex.id}">Recolher</button>` : ''}</div>
+    ${allDone ? '' : sugTxt}
     <div class="sets">
       <div class="tleg">${['aq','prep','trab'].filter(t => countType(ex, t)).map(t => `<span>${dot(t)}${STYPES[t].l}</span>`).join('')}</div>
       <div class="shead"><span>#</span><div class="cols ${conj ? 'withl' : ''}">${conj ? '<span></span>' : ''}<span>Meta</span><span>${ex.items.every((_, k) => plOf(ex, k)) ? 'Placas' : 'Carga'}</span><span>${ex.items.every((_, k) => measOf(ex, k) === 'tempo') ? 'Tempo' : ex.items.some((_, k) => measOf(ex, k) === 'tempo') ? 'Reps/tempo' : 'Reps'}</span></div><span></span></div>
@@ -4300,6 +4717,7 @@ function trainerView(){
     ${notifHTML()}
     ${themeHTML()}
     <section class="card form"><label>Seu WhatsApp <span class="hint">Os alunos falam com você por ele, direto do exercício. Com DDD, só números.</span><input id="set-wa" inputmode="tel" data-setwa="1" value="${esc(waNum().replace(/^55/, ''))}" placeholder="21984183052"></label></section>
+    <section class="card form"><p class="eyebrow">Sugestão de progressão</p><p class="small muted">Quando o aluno bate o topo da faixa em todas as séries de trabalho, o app pergunta como foi a execução e sugere subir, repetir ou manter a carga no próximo treino. A resposta aparece para você no feed.</p><div class="seg" role="group" aria-label="Sugestão de progressão"><button type="button" data-act="prog-cfg" data-v="on" aria-pressed="${progOn()}">Ligada</button><button type="button" data-act="prog-cfg" data-v="off" aria-pressed="${!progOn()}">Desligada</button></div></section>
     ${accountHTML()}
   </main>`;
   if (state.psec === 'painel' && state.pview === 'list') return panelView();
@@ -4433,7 +4851,7 @@ function logCard(st, l, prMap, html){ return state.editLog === l.id ? logEditHTM
 function logViewHTML(st, l, prMap){
   return `<article class="log">
       <div class="loghd"><div><p class="eyebrow">${esc(dateBR(l.date, {weekday:'long', day:'2-digit', month:'2-digit'}))}${l.protocol ? ' · ' + esc(l.protocol) : ''}</p><h3>${esc(l.title)}</h3></div><button type="button" class="icon" data-act="log-edit" data-v="${l.id}">Editar</button></div>
-      ${l.auto ? `<p class="effline autoline">Finalizado automaticamente</p>` : ''}${l.effort ? `<p class="effline">Esforço: ${effChip(l.effort)}</p>` : ''}${l.effortMsg ? `<div class="cmt cardiocmt"><b>Recado do treino</b>${esc(l.effortMsg)}</div>` : ''}${l.cardioCmt ? `<div class="cmt cardiocmt"><b>Observação do cardio</b>${esc(l.cardioCmt)}</div>` : ''}<div class="tablewrap"><table>${l.entries.map(e => `<tr><td>${esc(e.items.map(i => lib(i).name).join(' + '))}${(prMap[l.id] || []).some(p => p.exId === e.exId) ? '<span class="mpill inl gold">Recorde</span>' : ''}</td><td>${e.sets.map(x => `${dot(x.type || 'trab')} ` + esc(x.parts.map((p, pi) => partTxt(e, p, pi)).join(' + '))).join('<br>')}</td></tr>${e.comment ? `<tr class="c"><td colspan="2"><div class="cmt"><b>Observação</b>${esc(e.comment)}</div></td></tr>` : ''}`).join('')}</table></div>
+      ${l.auto ? `<p class="effline autoline">Finalizado automaticamente</p>` : ''}${l.effort ? `<p class="effline">Esforço: ${effChip(l.effort)}</p>` : ''}${l.effortMsg ? `<div class="cmt cardiocmt"><b>Recado do treino</b>${esc(l.effortMsg)}</div>` : ''}${l.cardioCmt ? `<div class="cmt cardiocmt"><b>Observação do cardio</b>${esc(l.cardioCmt)}</div>` : ''}<div class="tablewrap"><table>${l.entries.map(e => `<tr><td>${esc(e.items.map(i => lib(i).name).join(' + '))}${(prMap[l.id] || []).some(p => p.exId === e.exId) ? '<span class="mpill inl gold">Recorde</span>' : ''}${PROG[e.prog] ? `<span class="progpill inl ${e.prog}"><i aria-hidden="true">${PROG[e.prog].ic}</i>${PROG[e.prog].tag}</span>` : ''}</td><td>${e.sets.map(x => `${dot(x.type || 'trab')} ` + esc(x.parts.map((p, pi) => partTxt(e, p, pi)).join(' + '))).join('<br>')}</td></tr>${e.comment ? `<tr class="c"><td colspan="2"><div class="cmt"><b>Observação</b>${esc(e.comment)}</div></td></tr>` : ''}`).join('')}</table></div>
     </article>`;
 }
 function logEditHTML(st, l){
@@ -4451,8 +4869,8 @@ function logEditHTML(st, l){
 function histSection(st){
   const all = st.logs.slice().sort((a, b) => a.date < b.date ? 1 : -1), logs = all.slice(0, state.histN), prMap = prHistory(st).prs;
   if (!logs.length) return '';
-  return `<section class="hsec"><div class="sechd"><p class="eyebrow">Seus últimos treinos</p><span class="muted small">Digitou errado? Toque em Editar.</span></div>
-    ${logs.map(l => logCard(st, l, prMap, logViewHTML(st, l, prMap))).join('')}
+  return `<section class="hsec"><div class="sechd"><p class="eyebrow">Seus últimos treinos</p><span class="muted small">Toque para ver ou corrigir.</span></div>
+    <div class="logsums">${logs.map(l => state.openLog === l.id || state.editLog === l.id ? logFull(st, l, prMap) : logSum(st, l, prMap)).join('')}</div>
     ${all.length > logs.length ? '<button class="btn block quiet" type="button" data-act="hist-more">Ver mais treinos</button>' : ''}</section>`;
 }
 function trackView(){
@@ -4461,7 +4879,7 @@ function trackView(){
   const histN = state.histFor === s.id ? state.histN : 5;
   const hist = logs.length ? logs.slice(0, histN).map(l => logCard(s, l, prMap, `<article class="log">
       <div class="loghd"><div><p class="eyebrow">${esc(dateBR(l.date, {weekday:'long', day:'2-digit', month:'2-digit'}))}${l.protocol ? ' · ' + esc(l.protocol) : ''}${l.sample ? ' · exemplo' : ''}</p><h3>${esc(l.title)}</h3></div><button type="button" class="icon" data-act="log-edit" data-v="${l.id}">Editar</button></div>
-      ${l.auto ? `<p class="effline autoline">Finalizado automaticamente</p>` : ''}${l.effort ? `<p class="effline">Esforço: ${effChip(l.effort)}</p>` : ''}${l.effortMsg ? `<div class="cmt cardiocmt"><b>Recado do treino</b>${esc(l.effortMsg)}</div>` : ''}${l.cardioCmt ? `<div class="cmt cardiocmt"><b>Observação do cardio</b>${esc(l.cardioCmt)}</div>` : ''}<div class="tablewrap"><table>${l.entries.map(e => `<tr><td>${esc(e.items.map(i => lib(i).name).join(' + '))}${methPill(e.method || (e.items.length > 1 ? 'conjugado' : 'normal'), 'inl')}${e.alt ? '<span class="mpill inl alt">Alternativa</span>' : ''}${(prMap[l.id] || []).some(p => p.exId === e.exId) ? '<span class="mpill inl gold">Recorde</span>' : ''}</td><td>${e.sets.map(st => st.parts.map((p, pi) => partTxt(e, p, pi)).join(' + ')).map(esc).join('<br>')}</td></tr>${e.comment ? `<tr class="c"><td colspan="2"><div class="cmt"><b>Observação</b>${esc(e.comment)}</div></td></tr>` : ''}`).join('')}</table></div>
+      ${l.auto ? `<p class="effline autoline">Finalizado automaticamente</p>` : ''}${l.effort ? `<p class="effline">Esforço: ${effChip(l.effort)}</p>` : ''}${l.effortMsg ? `<div class="cmt cardiocmt"><b>Recado do treino</b>${esc(l.effortMsg)}</div>` : ''}${l.cardioCmt ? `<div class="cmt cardiocmt"><b>Observação do cardio</b>${esc(l.cardioCmt)}</div>` : ''}<div class="tablewrap"><table>${l.entries.map(e => `<tr><td>${esc(e.items.map(i => lib(i).name).join(' + '))}${methPill(e.method || (e.items.length > 1 ? 'conjugado' : 'normal'), 'inl')}${e.alt ? '<span class="mpill inl alt">Alternativa</span>' : ''}${(prMap[l.id] || []).some(p => p.exId === e.exId) ? '<span class="mpill inl gold">Recorde</span>' : ''}${PROG[e.prog] ? `<span class="progpill inl ${e.prog}"><i aria-hidden="true">${PROG[e.prog].ic}</i>${PROG[e.prog].tag}</span>` : ''}</td><td>${e.sets.map(st => st.parts.map((p, pi) => partTxt(e, p, pi)).join(' + ')).map(esc).join('<br>')}</td></tr>${e.comment ? `<tr class="c"><td colspan="2"><div class="cmt"><b>Observação</b>${esc(e.comment)}</div></td></tr>` : ''}`).join('')}</table></div>
     </article>`)).join('') : `<div class="empty">Quando ${esc(s.name.split(' ')[0])} finalizar um treino, as cargas, repetições e observações de cada exercício aparecem aqui.</div>`;
   return `<main class="wrap">
     <button class="back" type="button" data-act="p-back">← Alunos</button>
@@ -4648,6 +5066,12 @@ document.addEventListener('click', e => {
   else if (act === 'evomode'){ state.evoMode = v; render(); }
   else if (act === 'fper'){ state.fperiod = v; render(); }
   else if (act === 'pl-extra'){ const rec = drEx(v); rec.extra = true; save(); render(); const f0 = document.querySelector(`[data-in="ex"][data-ex="${v}"]`); if (f0) f0.focus(); }
+  else if (act === 'prog'){ const rec = drEx(b.dataset.ex); if (v) rec.prog = v; else delete rec.prog; save(); render(); }
+  else if (act === 'prog-cfg'){ db.settings = db.settings || {}; db.settings.prog = v === 'off' ? 'off' : 'on'; save(); render(); }
+  else if (act === 'evo-all'){ state.evoAll = !state.evoAll; render(); }
+  else if (act === 'rec-all'){ state.recAll = !state.recAll; render(); }
+  else if (act === 'ach-all'){ state.achAll = !state.achAll; render(); }
+  else if (act === 'log-open'){ state.openLog = state.openLog === v ? null : v; render(); const e = document.querySelector('[data-act="log-open"][data-v="' + v + '"]'); if (e) e.closest('.log, .logsum').scrollIntoView({block: 'nearest'}); }
   else if (act === 'set'){
     const exId = b.dataset.ex, si = +b.dataset.set, rec = drEx(exId), f = findEx(exId), st = stu();
     touchStart();
