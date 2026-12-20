@@ -2004,7 +2004,20 @@ function titleLines(ctx, t, max, px, min, o){
 }
 function trof(ctx, x, yBase, px){ const ic = Math.round(px * 1.15); ctx.save(); if (typeof drawTrophy === 'function') drawTrophy(ctx, x, yBase - ic * .86, ic); ctx.restore(); return ic; }
 function sq(ctx, x, y, s, col){ ctx.save(); ctx.fillStyle = col; ctx.fillRect(x, y, s, s); ctx.restore(); }
-const blobOf = c => new Promise(res => c.toBlob(res, 'image/png'));
+/* margem transparente garantida: limpa a sombra quase invisível e recorta com folga,
+   para o Instagram reconhecer a imagem como figurinha sem fundo */
+function stkTrim(c){
+  const w = c.width, h = c.height, ctx = c.getContext('2d'), d = ctx.getImageData(0, 0, w, h), px = d.data;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++){ const i = (y * w + x) * 4 + 3;
+    if (px[i] <= 3){ px[i] = 0; continue; } if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return c;
+  ctx.putImageData(d, 0, 0);
+  const P = 48, cw = x1 - x0 + 1, ch = y1 - y0 + 1, o = document.createElement('canvas');
+  o.width = cw + P * 2; o.height = ch + P * 2; o.getContext('2d').drawImage(c, x0, y0, cw, ch, P, P, cw, ch);
+  return o;
+}
+const blobOf = c => new Promise(res => stkTrim(c).toBlob(res, 'image/png'));
 
 function stkData(st, dd){
   const l = dd.l, logs = st.logs.filter(x => !x.cardioOnly).slice().sort((a, b) => a.date < b.date ? -1 : 1);
@@ -2212,7 +2225,7 @@ async function makeSticker(title, vol, sets, pr, align){
     drawTrophy(ctx, x0, yP - ic * 0.86, ic);
     ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'left'; ctx.fillText(pTxt, x0 + ic + gap, yP);
   }
-  const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+  const blob = await new Promise(res => stkTrim(c).toBlob(res, 'image/png'));
   return blob;
 }
 let STK_STYLES = ['center', 'left', 'manchete', 'selo', 'destaque'];
