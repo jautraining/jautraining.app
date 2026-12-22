@@ -1549,7 +1549,7 @@ function presHTML(){
   if (!state.pres) return '';
   const st = db.students.find(s => s.id === state.pres.sid); if (!st){ state.pres = null; return ''; }
   const sl = presSlides(st), i = Math.min(state.pres.i, sl.length - 1); state.pres.i = i;
-  return `<div class="pshow" role="dialog" aria-modal="true" aria-label="Apresentação do protocolo"><div class="pres-top"><span class="muted small">${i + 1} de ${sl.length}</span><button type="button" class="icon" data-act="pres-close">Fechar</button></div>
+  return `<div class="pshow" role="dialog" aria-modal="true" aria-label="Apresentação do protocolo"><div class="pres-top"><span class="muted small">${i + 1} de ${sl.length}</span><span><button type="button" class="icon" data-act="pres-pdf">Baixar PDF</button> <button type="button" class="icon" data-act="pres-close">Fechar</button></span></div>
     <div class="pres-slide"><div class="ps-in">${sl[i]}</div></div>
     <div class="pres-nav"><button type="button" class="btn quiet" data-act="pres-go" data-v="${i - 1}" ${i ? '' : 'disabled'}>← Anterior</button><div class="pres-dots">${sl.map((_, k) => `<button type="button" data-act="pres-go" data-v="${k}" aria-label="Slide ${k + 1}" aria-pressed="${k === i}"></button>`).join('')}</div><button type="button" class="btn" data-act="pres-go" data-v="${i + 1}" ${i < sl.length - 1 ? '' : 'disabled'}>Próximo →</button></div></div>`;
 }
@@ -2720,6 +2720,9 @@ function asmMine(){
   asmSeed(); const st = stu(); return st ? (db.assessments || []).filter(a => a.student_id === st.id) : [];
 }
 function needAnam(st){ if (st && st.anam === 'ok') return false; if (asmCloud() && ASM.mine === null) return false; return !asmMine().some(a => a.kind === 'anamnese'); }
+// nova anamnese pedida pelo personal (ex.: virada do ano): vale até o aluno enviar uma anamnese depois do pedido
+function needAnamRe(st){ if (!st || !st.askAnam) return false; if (asmCloud() && ASM.mine === null) return false; return !asmMine().some(a => a.kind === 'anamnese' && a.created_at > st.askAnam); }
+const anamLaterKey = st => 'jau-anam-depois:' + st.askAnam + ':' + st.id;
 function needPhotos(st){ if (!st || !st.askPhotos) return false; if (asmCloud() && ASM.mine === null) return false; return !asmMine().some(a => a.kind === 'fotos' && a.created_at > st.askPhotos); }
 // busca as avaliações; se falhar (sem internet ou tabela ainda não criada), espera antes de tentar de novo
 async function asmLoad(){
@@ -2948,6 +2951,15 @@ function asmPrompt(st){
   if (needPhotos(st)) return `<section class="card asmcta"><span class="asmic">${ICON_CAM}</span><div><p class="eyebrow">Pedido do personal</p><h3>Envie novas fotos de avaliação</h3><p class="small muted">Frente, lado esquerdo, lado direito e costas, para comparar com as anteriores.</p></div><button class="btn" type="button" data-act="anf-open" data-v="fotos">Enviar fotos</button></section>`;
   return '';
 }
+function anamReCard(st){
+  if (ANF.open || isP() || !st || needAnam(st) || !needAnamRe(st) || pqLS(anamLaterKey(st)) === isoToday()) return '';
+  return `<section class="card asmcta anamre"><span class="asmic">${ICON_CLIP}</span><div><p class="eyebrow">Pedido do personal</p><h3>Atualize a sua anamnese</h3><p class="small muted">Conte como estão a sua rotina, os seus objetivos e as dores hoje, para o personal ajustar o seu treino. Leva uns 10 minutos, e as fotos são opcionais.</p></div><div class="pqacts"><button class="btn" type="button" data-act="anf-open" data-v="anamnese">Responder agora</button><button type="button" class="linkbtn" data-act="anam-later">Depois</button></div></section>`;
+}
+// perfil do aluno: enviar fotos de avaliação quando quiser (ou quando o personal pedir pelo WhatsApp)
+function photoSendHTML(){
+  const last = (ASM.mine || []).filter(a => a.kind === 'fotos').map(a => a.created_at).sort().pop();
+  return `<section class="card phsend"><span class="asmic">${ICON_CAM}</span><div><p class="eyebrow">Fotos de avaliação</p><h3>Enviar fotos</h3><p class="small muted">Frente, lados e costas, para o personal acompanhar a sua evolução.${last ? ' Últimas fotos enviadas em ' + esc(dateBR(last, {day: '2-digit', month: '2-digit', year: 'numeric'})) + '.' : ''}</p></div><button class="btn" type="button" data-act="anf-open" data-v="fotos">Enviar fotos</button></section>`;
+}
 function waitingAnam(){
   if (!asmCloud()) return '';
   if (ASM.mine === null) return '';
@@ -3041,7 +3053,9 @@ function asmView(s, compact){
   const list = asmFor(s), an = list.filter(a => a.kind === 'anamnese'), last = an[an.length - 1];
   if (!compact) asmSeen(list);
   const pend = s.askPhotos && !list.some(a => a.kind === 'fotos' && a.created_at > s.askPhotos);
-  const ask = `<div class="row asmacts">${pend ? `<span class="chip">Fotos pedidas em ${esc(dateBR(s.askPhotos))}</span><button type="button" class="linkbtn" data-act="ask-photos-off" data-v="${s.id}">Cancelar pedido</button>` : `<button type="button" class="btn sm ghost" data-act="ask-photos" data-v="${s.id}">${ICON_CAM}Pedir novas fotos</button>`}<button type="button" class="btn sm ghost" data-act="anf-fotos-p" data-v="${s.id}">${ICON_CAM}Adicionar fotos</button></div>`;
+  const pendA = s.askAnam && !list.some(a => a.kind === 'anamnese' && a.created_at > s.askAnam);
+  const askA = pendA ? `<span class="chip">Anamnese pedida em ${esc(dateBR(s.askAnam))}</span><button type="button" class="linkbtn" data-act="ask-anam-off" data-v="${s.id}">Cancelar pedido</button>` : `<button type="button" class="btn sm ghost" data-act="ask-anam" data-v="${s.id}">${ICON_CLIP}Pedir nova anamnese</button>`;
+  const ask = `<div class="row asmacts">${askA}${pend ? `<span class="chip">Fotos pedidas em ${esc(dateBR(s.askPhotos))}</span><button type="button" class="linkbtn" data-act="ask-photos-off" data-v="${s.id}">Cancelar pedido</button>` : `<button type="button" class="btn sm ghost" data-act="ask-photos" data-v="${s.id}">${ICON_CAM}Pedir novas fotos</button>`}<button type="button" class="btn sm ghost" data-act="anf-fotos-p" data-v="${s.id}">${ICON_CAM}Adicionar fotos</button></div>`;
   if (asmCloud() && !ASM.loaded) return `<div class="empty">Carregando a anamnese...</div>`;
   const head = last ? `<div class="asmhead"><div><p class="eyebrow">Anamnese de ${esc(dateBR(last.created_at))}</p><h3>${esc((last.data.answers || {}).nome || s.name)}</h3><div class="asmchips">${asmSummary(last).map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div>
       ${(last.data.answers || {}).obj ? `<p class="asmobj"><span class="eyebrow">Objetivo</span>${esc(last.data.answers.obj)}</p>` : ''}${last.data.manual ? '<p class="small muted">Preenchida por você.</p>' : ''}</div><button type="button" class="btn sm ghost" data-act="anf-edit" data-v="${last.id}" data-s="${s.id}">Editar respostas</button></div>` : `<div class="empty">${s.anam === 'ok' ? 'A anamnese deste aluno foi marcada como respondida fora do app (Google Forms).' : `${esc(s.name.split(' ')[0])} ainda não preencheu a anamnese. Ela aparece no app ${s.email ? 'dele(a)' : 'quando você cadastrar o e-mail de acesso'}.`}<button type="button" class="btn sm" data-act="anf-manual" data-v="${s.id}" style="margin-top:10px">Preencher anamnese manualmente</button></div>`;
@@ -4058,7 +4072,7 @@ function epHTML(){
   const st = db.students.find(s => s.id === c.sid); if (!st){ state.evoPres = null; return ''; }
   if (c.step !== 'show') return epSetupHTML(st);
   const sl = epSlides(epModel(st)), i = Math.min(c.i || 0, sl.length - 1); c.i = i;
-  return `<div class="pshow epshow" role="dialog" aria-modal="true" aria-label="Apresentação da evolução"><div class="pres-top"><span class="muted small">${i + 1} de ${sl.length}</span><span><button type="button" class="icon" data-act="ep-back">Editar</button> <button type="button" class="icon" data-act="ep-close">Fechar</button></span></div>
+  return `<div class="pshow epshow" role="dialog" aria-modal="true" aria-label="Apresentação da evolução"><div class="pres-top"><span class="muted small">${i + 1} de ${sl.length}</span><span><button type="button" class="icon" data-act="ep-pdf">Baixar PDF</button> <button type="button" class="icon" data-act="ep-back">Editar</button> <button type="button" class="icon" data-act="ep-close">Fechar</button></span></div>
     <div class="pres-slide"><div class="ps-in">${sl[i]}</div></div>
     <div class="pres-nav"><button type="button" class="btn quiet" data-act="ep-go" data-v="${i - 1}" ${i ? '' : 'disabled'}>← Anterior</button><div class="pres-dots">${sl.map((_, k) => `<button type="button" data-act="ep-go" data-v="${k}" aria-label="Slide ${k + 1}" aria-pressed="${k === i}"></button>`).join('')}</div><button type="button" class="btn" data-act="ep-go" data-v="${i + 1}" ${i < sl.length - 1 ? '' : 'disabled'}>Próximo →</button></div></div>`;
 }
@@ -4160,6 +4174,89 @@ async function epPDFGo(btn){
   finally { if (btn && btn.isConnected){ btn.disabled = false; btn.textContent = t0; } }
 }
 function drawCharts(){ document.querySelectorAll('[data-chart]').forEach(drawChart); }
+
+/* ---------- PDF das apresentações ----------
+   Cada slide é montado numa tela 16:9 fora da vista (com o mesmo CSS da apresentação)
+   e "fotografado" pelo próprio navegador, para o PDF sair igual ao que aparece na videochamada. */
+let shotLibP = null;
+function loadShotLib(){
+  if (shotLibP) return shotLibP;
+  shotLibP = new Promise((res, rej) => { const el = document.createElement('script'); el.src = 'vendor/modern-screenshot.js'; el.onload = () => window.modernScreenshot ? res(window.modernScreenshot) : rej(new Error('shot')); el.onerror = () => rej(new Error('shot')); document.head.appendChild(el); })
+    .catch(e => { shotLibP = null; throw e; });
+  return shotLibP;
+}
+async function pdfDeliver(doc, name){
+  const blob = doc.output('blob'), file = typeof File === 'function' ? new File([blob], name, {type: 'application/pdf'}) : null, mobile = matchMedia('(pointer: coarse)').matches;
+  let cdl = null; try { cdl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch(_){ cdl = null; }
+  if (cdl){ try { await cdl.save({filename: name, data: blob}); } catch (e){ if (!e || e.code !== 'declined') throw e; } return; }
+  if (mobile && file && navigator.canShare && navigator.canShare({files: [file]})){ try { await navigator.share({files: [file], title: name}); } catch (e){ if (e && e.name !== 'AbortError') doc.save(name); } }
+  else doc.save(name);
+}
+const pdfName = (k, st) => (k + ' - ' + st.name + ' - ' + isoToday().split('-').reverse().join('-')).replace(/[\\/:*?"<>|]+/g, '').trim() + '.pdf';
+// o fundo da apresentação (luz vermelha + granulado) vira uma imagem pronta antes da captura,
+// porque a biblioteca de captura não lê os desenhos em SVG usados no fundo
+async function shotBg(win, el, w, h, sc){
+  const cs = win.getComputedStyle(el), urls = String(cs.backgroundImage).split('url("').slice(1).map(s => s.slice(0, s.indexOf('")')));
+  const sizes = String(cs.backgroundSize).split(',').map(s => s.trim());
+  const dim = u => { try { const s = decodeURIComponent(u.slice(u.indexOf(',') + 1)), vb = s.match(/viewBox=['"]\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/);
+    if (vb) return [+vb[1], +vb[2]]; const W = s.match(/width=['"]([\d.]+)/), H = s.match(/height=['"]([\d.]+)/); if (W && H) return [+W[1], +H[1]]; } catch(e){} return [1600, 900]; };
+  const load = src => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
+  const c = document.createElement('canvas'); c.width = Math.round(w * sc); c.height = Math.round(h * sc);
+  const x = c.getContext('2d'); x.fillStyle = cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' ? cs.backgroundColor : '#0D0A0B'; x.fillRect(0, 0, c.width, c.height);
+  for (let k = urls.length - 1; k >= 0; k--){
+    const u = urls[k]; if (!u.startsWith('data:image/svg')) continue; const im = await load(u), sz = sizes[k] || sizes[0] || '', px = sz.match(/^([\d.]+)px/);
+    if (px){ const ts = Math.round(+px[1] * sc), t = document.createElement('canvas'); t.width = t.height = ts; t.getContext('2d').drawImage(im, 0, 0, ts, ts); x.fillStyle = x.createPattern(t, 'repeat'); x.fillRect(0, 0, c.width, c.height); }
+    else { const [iw, ih] = dim(u), s = Math.max(c.width / iw, c.height / ih); x.drawImage(im, (c.width - iw * s) / 2, 0, iw * s, ih * s); }
+  }
+  return c.toDataURL('image/jpeg', .92);
+}
+async function slidesPDF(slides, cls, name, btn){
+  const t0 = btn ? btn.textContent : '', say = s => { if (btn && btn.isConnected) btn.textContent = s; };
+  if (btn) btn.disabled = true; say('Preparando o PDF...');
+  const W = 1280, H = 720; let fr = null;
+  try {
+    const [shot, jsPDF] = await Promise.all([loadShotLib(), loadPdfLib()]);
+    fr = document.createElement('iframe'); fr.setAttribute('aria-hidden', 'true'); fr.tabIndex = -1;
+    fr.style.cssText = `position:fixed;left:-${W + 400}px;top:0;width:${W}px;height:${H}px;border:0;pointer-events:none`;
+    document.body.appendChild(fr);
+    const d = fr.contentDocument;
+    d.open(); d.write(`<!doctype html><html lang="pt-BR" data-theme="dark"><head><meta charset="utf-8"><link rel="stylesheet" href="${new URL('styles.css', location.href).href}"><style>html,body{margin:0;overflow:hidden;background:#130D0D}.pshow{position:relative;inset:auto;width:${W}px;height:${H}px;box-sizing:border-box}.pres-slide{overflow:hidden}.pres-top{min-height:34px}</style></head><body><div class="pshow ${cls}"><div class="pres-top"><span class="muted small" id="pg"></span></div><div class="pres-slide"><div class="ps-in" id="sl"></div></div><div></div></div></body></html>`); d.close();
+    await new Promise(r => { const l = d.querySelector('link'); if (l.sheet) return r(); l.onload = r; l.onerror = r; setTimeout(r, 5000); });
+    const root = d.querySelector('.pshow'), box = d.querySelector('.pres-slide'), sl = d.getElementById('sl'), pg = d.getElementById('pg');
+    let doc = null; const bgs = {};
+    const bgFor = async h => { if (!(h in bgs)){ try { bgs[h] = await shotBg(fr.contentWindow, root, W, h, 1.5); } catch(e){ bgs[h] = null; } } return bgs[h]; };
+    for (let k = 0; k < slides.length; k++){
+      say(`Gerando PDF... ${k + 1} de ${slides.length}`);
+      root.style.height = H + 'px'; fr.style.height = H + 'px';
+      sl.innerHTML = slides[k]; pg.textContent = `${k + 1} de ${slides.length}`;
+      sl.querySelectorAll('[data-chart]').forEach(drawChart);
+      await Promise.all([...sl.querySelectorAll('img')].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
+      try { await d.fonts.ready; } catch(e){}
+      // slide mais alto que a tela (ficha comprida, tabela grande): a página cresce em vez de cortar
+      let h = H; if (box.scrollHeight > box.clientHeight + 2){ h = H + box.scrollHeight - box.clientHeight + 16; root.style.height = h + 'px'; fr.style.height = h + 'px'; sl.querySelectorAll('[data-chart]').forEach(drawChart); }
+      root.style.removeProperty('background'); const bg = await bgFor(h);
+      if (bg) root.style.setProperty('background', `#0D0A0B url("${bg}") 0 0 / 100% 100% no-repeat`, 'important');
+      await new Promise(r => setTimeout(r, 80));
+      const url = await shot.domToJpeg(root, {width: W, height: h, scale: 1.5, quality: .84, backgroundColor: '#130D0D'});
+      if (!doc) doc = new jsPDF({orientation: 'landscape', unit: 'px', format: [W, h], hotfixes: ['px_scaling'], compress: true});
+      else doc.addPage([W, h], h > W ? 'portrait' : 'landscape');
+      doc.addImage(url, 'JPEG', 0, 0, W, h, undefined, 'FAST');
+    }
+    say('Salvando...'); await pdfDeliver(doc, name);
+    return true;
+  } catch (e){ console.error(e); return false; }
+  finally { if (fr) fr.remove(); if (btn && btn.isConnected){ btn.disabled = false; btn.textContent = t0; } }
+}
+async function presPDFGo(btn){
+  const st = state.pres && db.students.find(s => s.id === state.pres.sid); if (!st) return;
+  const ok = await slidesPDF(presSlides(st), '', pdfName('Protocolo', st), btn);
+  toast(ok ? 'PDF da apresentação pronto' : 'Não consegui gerar o PDF. Verifique a internet e tente de novo.');
+}
+async function epSlidesPDFGo(btn){
+  const c = state.evoPres, st = c && db.students.find(s => s.id === c.sid); if (!st) return;
+  const ok = await slidesPDF(epSlides(epModel(st)), 'epshow', pdfName('Evolução', st), btn);
+  if (ok) toast('PDF da evolução pronto'); else epPDFGo(btn);   // se a captura falhar neste aparelho, sai o PDF simples
+}
 let rzT; window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(drawCharts, 120); });
 
 function evolution(st){
@@ -4341,6 +4438,19 @@ function pqStats(list){
   const avg = k => { const v = list.map(r => +r.ans[k]).filter(n => n > 0); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length * 10) / 10 : null; };
   const nps = list.map(r => +r.ans.nps).filter(n => !isNaN(n)), pro = nps.filter(n => n >= 9).length, det = nps.filter(n => n <= 6).length;
   return {n: list.length, atend: avg('atend'), result: avg('result'), app: avg('app'), nps: nps.length ? Math.round((pro - det) / nps.length * 100) : null};
+}
+const ANR = {ask: false};
+function anamReqHTML(){
+  const sts = db.students || []; if (!sts.length) return '';
+  if (asmCloud() && !ASM.loaded && !ASM.loading) asmLoad().then(ch => { if (ch) render(); });
+  const pend = sts.filter(s => s.askAnam), done = pend.filter(s => asmFor(s).some(a => a.kind === 'anamnese' && a.created_at > s.askAnam));
+  const since = pend.map(s => s.askAnam).sort()[0], rest = sts.length - pend.length;
+  const confirm = ANR.ask ? `<div class="anrconf"><p class="small"><b>Pedir para ${rest === sts.length ? 'todos os ' + sts.length + ' alunos' : 'os outros ' + rest + ' alunos'}?</b> O convite aparece no Início deles a partir de agora.</p><div class="row"><button type="button" class="btn sm" data-act="anam-all" data-v="1">Sim, pedir</button><button type="button" class="linkbtn" data-act="anam-all" data-v="0">Cancelar</button></div></div>` : '';
+  return `<section class="card pqadm anreq"><p class="eyebrow">Nova anamnese</p>
+    <p class="small">Pede para os alunos responderem a anamnese de novo, com fotos opcionais. As respostas antigas continuam guardadas. O convite aparece no Início de cada aluno até ele responder; quem toca em "Depois" vê de novo no dia seguinte.</p>
+    ${pend.length ? `<div class="pqstats"><div><b>${asmCloud() && !ASM.loaded ? '…' : done.length}</b><span>de ${pend.length} já ${done.length === 1 ? 'respondeu' : 'responderam'}</span></div></div><p class="small muted">Pedido feito em ${esc(dateBR(since, {day: '2-digit', month: '2-digit', year: 'numeric'}))}. As respostas aparecem na aba Anamnese de cada aluno.</p>` : ''}
+    ${confirm || `<div class="row">${rest ? `<button type="button" class="btn sm" data-act="anam-all">${pend.length ? 'Pedir também para os outros ' + rest : 'Pedir para todos os alunos (' + sts.length + ')'}</button>` : ''}${pend.length ? `<button type="button" class="btn sm ghost" data-act="anam-all-off">Encerrar pedido</button>` : ''}</div>`}
+  </section>`;
 }
 function pesqHTML(){
   pqLoadAll();
@@ -4567,12 +4677,12 @@ function studentView(){
   const first = st.name.split(' ')[0];
   const picker = isP() && db.students.length > 1 ? `<label class="viewas" for="viewas">Vendo como
       <select id="viewas" data-change="viewas">${db.students.map(s => `<option value="${s.id}" ${s.id === st.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>` : '';
-  const hello = preview + autoBanner(st) + asmPrompt(st) + newProtoMsg(st, isSeq(st) ? nextSlot(st) : DAYS[(new Date().getDay() + 6) % 7].k) + `<section class="hello"><p class="eyebrow">${esc(st.protocol || 'Sua ficha')}</p><h1>Olá, ${esc(first)}</h1>${st.focus ? `<p class="muted small">Foco: ${esc(st.focus)}</p>` : ''}${picker}</section>`;
+  const hello = preview + autoBanner(st) + asmPrompt(st) + anamReCard(st) + newProtoMsg(st, isSeq(st) ? nextSlot(st) : DAYS[(new Date().getDay() + 6) % 7].k) + `<section class="hello"><p class="eyebrow">${esc(st.protocol || 'Sua ficha')}</p><h1>Olá, ${esc(first)}</h1>${st.focus ? `<p class="muted small">Foco: ${esc(st.focus)}</p>` : ''}${picker}</section>`;
   const mini = preview + autoBanner(st) + planMsg(st);
   const minip = preview + autoBanner(st) + asmPrompt(st);
   if (state.stab === 'inicio') return `<main class="wrap">${hello}${planCard(st)}${pqCard(st)}${isNewSt(st) ? homeFirst(st) : homeView(st)}</main>${onboardHTML(st)}`;
   if (state.stab === 'evolucao') return `<main class="wrap">${mini}<div class="tabhead"><p class="eyebrow">Seu progresso</p><h2 class="serif">Evolução</h2></div>${isNewSt(st) ? evoEmpty(st) : progressAll(st)}</main>`;
-  if (state.stab === 'perfil') return `<main class="wrap">${minip}<div class="tabhead"><p class="eyebrow">Sua conta</p>${picker}</div>${pcover(st)}${profile(st)}${isP() ? '' : accountHTML()}</main>`;
+  if (state.stab === 'perfil') return `<main class="wrap">${minip}<div class="tabhead"><p class="eyebrow">Sua conta</p>${picker}</div>${pcover(st)}${isP() || !asmCloud() && !db.assessments ? '' : photoSendHTML()}${profile(st)}${isP() ? '' : accountHTML()}</main>`;
   const seq = isSeq(st), nxt = seq ? nextSlot(st) : null;
   if (seq && (!state.dayPicked || !seqSlots(st).includes(state.day))) state.day = nxt;
   const d = st.days[state.day] || {title:'', ex:[]};
@@ -4628,9 +4738,14 @@ function progEligible(ex, rec){
     return ex.items.every((_, k) => { const p = s.parts && s.parts[k]; return p && parseFloat(String(p.reps).replace(',', '.')) >= t; }); });
 }
 function progUpSub(ex){ return PROG.up.sub; }
-function progBox(ex, dr){
+const PROG_CURTO = {up: 'Sobrou repetição', hold: 'Fui no limite', tech: 'Técnica caiu'};
+function progBox(ex, dr, mini){
   if (!progEligible(ex, dr)) return '';
   const k = dr.prog, p = k && PROG[k];
+  /* versão compacta: exercício concluído e recolhido */
+  if (mini && p) return `<div class="progbox mini ${k}"><span class="progic" aria-hidden="true">${p.ic}</span><div class="progtx"><b>${p.now}</b>${k === 'up' ? '<small>1 kg a mais já conta</small>' : ''}</div><button type="button" class="linkbtn" data-act="prog" data-ex="${ex.id}" data-v="">Mudar</button></div>`;
+  if (mini) return `<div class="progbox ask mini"><p><b>Bateu o topo em todas as séries.</b> Como foi a execução?</p>
+    <div class="progopts" role="radiogroup" aria-label="Como foi a execução">${Object.keys(PROG).map(x => `<button type="button" class="progopt ${x}" role="radio" aria-checked="false" data-act="prog" data-ex="${ex.id}" data-v="${x}" aria-label="${PROG[x].lbl}">${PROG_CURTO[x]}</button>`).join('')}</div></div>`;
   if (p) return `<div class="progbox ${k}"><span class="progic" aria-hidden="true">${p.ic}</span><div class="progtx"><b>${p.now}</b><small>${k === 'up' ? progUpSub(ex) : p.sub}</small></div><button type="button" class="linkbtn" data-act="prog" data-ex="${ex.id}" data-v="">Mudar</button></div>`;
   return `<div class="progbox ask"><p><b>Você bateu o topo da faixa em todas as séries.</b> Como foi a execução?</p>
     <div class="progopts" role="radiogroup" aria-label="Como foi a execução">${Object.keys(PROG).map(x => `<button type="button" class="progopt ${x}" role="radio" aria-checked="false" data-act="prog" data-ex="${ex.id}" data-v="${x}">${PROG[x].lbl}</button>`).join('')}</div>
@@ -4651,7 +4766,7 @@ function exCard(st, ex, i){
   const nSets = tg.length, nDone = tg.filter((_, si) => dr.sets && dr.sets[si] && dr.sets[si].done).length, allDone = nSets > 0 && nDone === nSets;
   if (allDone && !state.openEx[ex.id]) return `<article class="ex exdone" id="exc-${ex.id}"><div class="ex-top"><span class="num ok">${ICON_CHECK}</span>
     <div style="min-width:0;flex:1"><h3>${ps.map(p => esc(p.name)).join(' + ')}</h3><p class="musc">${nSets} de ${nSets} séries concluídas${prs.size ? ' · novo recorde!' : ''}</p></div>
-    <button type="button" class="icon" data-act="ex-open" data-v="${ex.id}">Ver séries</button></div>${progBox(ex, dr)}</article>`;
+    <button type="button" class="icon" data-act="ex-open" data-v="${ex.id}">Ver séries</button></div>${progBox(ex, dr, true)}</article>`;
   const isSw = k => !!(dr.swap && dr.swap[k] && ex.alt && ex.alt[k]);
   const swapBtns = ex.items.map((id, k) => { const a = ex.alt && ex.alt[k]; if (!a) return '';
     return `<button type="button" class="swapbtn" data-act="swap" data-ex="${ex.id}" data-i="${k}">${isSw(k) ? ICON_SWAP + 'Voltar para ' + esc(lib(id).name) : ICON_SWAP + 'Trocar por exercício alternativo: ' + esc(lib(a).name)}</button>`; }).join('');
@@ -4704,6 +4819,7 @@ function exCard(st, ex, i){
       ${rows}
       ${ex.items.some((_, k) => plOf(ex, k)) && !(dr.extra || Object.values(dr.sets || {}).some(q => q && q.parts && q.parts.some(p => p && p.ex))) ? `<button type="button" class="linkbtn plx" data-act="pl-extra" data-v="${ex.id}">+ Peso extra (anilha, halter)</button>` : ''}
     </div>
+    ${allDone ? progBox(ex, dr) : ''}
     <div class="cmtbox"><label for="cm-${ex.id}">Observação para o personal</label>
       <textarea id="cm-${ex.id}" rows="1" data-cm="${ex.id}" placeholder="Incômodo, equipamento que usou, ajuste de carga...">${esc(dr.comment || '')}</textarea></div>
     ${waNum() ? `<a class="walink" href="${esc(waLink(`Oi! Tenho uma dúvida no exercício ${ps.map(p => p.name).join(' + ')} (${st.days[state.day] ? st.days[state.day].title : ''}): `))}" target="_blank" rel="noopener">${ICON_CHAT}Dúvida? Fale com o personal no WhatsApp</a>` : ''}
@@ -4725,6 +4841,7 @@ function trainerView(){
   if (state.psec === 'ajustes') return `<main class="wrap v-narrow v-ajustes">
     <div class="sectionhead"><div><p class="eyebrow">Painel do personal</p><h2>Ajustes</h2></div></div>
     ${pesqHTML()}
+    ${anamReqHTML()}
     ${bkHTML()}
     ${faltaHTML()}
     ${notifHTML()}
@@ -5052,6 +5169,11 @@ document.addEventListener('click', e => {
   if (act === 'asm-toggle'){ state.asmOpen = state.asmOpen === v ? null : v; render(); return; }
   if (act === 'asm-create'){ const a = asmAll().find(x => x.id === v); if (!a) return; const x = a.data.answers || {}; state.newPre = {name: x.nome || '', email: a.email || '', focus: x.obj || '', asm: a.id}; state.newOpen = true; state.psec = 'alunos'; state.pview = 'list'; render(); window.scrollTo(0, 0); const f = document.getElementById('newst'); if (f) f.scrollIntoView({block: 'center', behavior: 'smooth'}); return; }
   if (act === 'ask-photos'){ const s = db.students.find(x => x.id === v); if (!s) return; s.askPhotos = new Date().toISOString(); save(); render(); toast('Pedido enviado. Aparece no app de ' + s.name.split(' ')[0] + '.'); return; }
+  if (act === 'ask-anam'){ const s = db.students.find(x => x.id === v); if (!s) return; s.askAnam = new Date().toISOString(); save(); render(); toast('Pedido enviado. Aparece no Início de ' + s.name.split(' ')[0] + '.'); return; }
+  if (act === 'ask-anam-off'){ const s = db.students.find(x => x.id === v); if (!s) return; delete s.askAnam; save(); render(); return; }
+  if (act === 'anam-all'){ if (!v){ ANR.ask = true; render(); return; } ANR.ask = false; if (v === '1'){ const now = new Date().toISOString(); let n = 0; db.students.forEach(s => { if (!s.askAnam){ s.askAnam = now; n++; } }); save(); toast('Pedido enviado para ' + n + (n === 1 ? ' aluno.' : ' alunos.')); } render(); return; }
+  if (act === 'anam-all-off'){ db.students.forEach(s => { delete s.askAnam; }); save(); render(); toast('Pedido encerrado. O convite sumiu do app dos alunos.'); return; }
+  if (act === 'anam-later'){ const s = stu(); if (s) pqLS(anamLaterKey(s), isoToday()); render(); toast('Tudo bem! Amanhã o convite aparece de novo.'); return; }
   if (act === 'ask-photos-off'){ const s = db.students.find(x => x.id === v); if (!s) return; delete s.askPhotos; save(); render(); return; }
   if (act === 'push-on'){ pushOn(); return; }
   if (act === 'push-off'){ pushOff(); return; }
@@ -5183,7 +5305,8 @@ document.addEventListener('click', e => {
   else if (act === 'ep-show'){ if (state.evoPres){ state.evoPres.step = 'show'; state.evoPres.i = 0; render(); } }
   else if (act === 'ep-back'){ if (state.evoPres){ state.evoPres.step = 'setup'; render(); } }
   else if (act === 'ep-go'){ if (state.evoPres){ state.evoPres.i = Math.max(0, +v); render(); } }
-  else if (act === 'ep-pdf'){ epPDFGo(b); }
+  else if (act === 'ep-pdf'){ epSlidesPDFGo(b); }
+  else if (act === 'pres-pdf'){ presPDFGo(b); }
   else if (act === 'pres-open'){ state.pres = {sid: stu().id, i: 0}; render(); }
   else if (act === 'pres-close'){ state.pres = null; render(); }
   else if (act === 'pres-go'){ if (state.pres){ state.pres.i = Math.max(0, +v); render(); } }
