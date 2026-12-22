@@ -4628,9 +4628,14 @@ function progEligible(ex, rec){
     return ex.items.every((_, k) => { const p = s.parts && s.parts[k]; return p && parseFloat(String(p.reps).replace(',', '.')) >= t; }); });
 }
 function progUpSub(ex){ return PROG.up.sub; }
-function progBox(ex, dr){
+const PROG_CURTO = {up: 'Sobrou repetição', hold: 'Fui no limite', tech: 'Técnica caiu'};
+function progBox(ex, dr, mini){
   if (!progEligible(ex, dr)) return '';
   const k = dr.prog, p = k && PROG[k];
+  /* versão compacta: exercício concluído e recolhido */
+  if (mini && p) return `<div class="progbox mini ${k}"><span class="progic" aria-hidden="true">${p.ic}</span><b>${p.now}</b><button type="button" class="linkbtn" data-act="prog" data-ex="${ex.id}" data-v="">Mudar</button></div>`;
+  if (mini) return `<div class="progbox ask mini"><p><b>Bateu o topo em todas as séries.</b> Como foi a execução?</p>
+    <div class="progopts" role="radiogroup" aria-label="Como foi a execução">${Object.keys(PROG).map(x => `<button type="button" class="progopt ${x}" role="radio" aria-checked="false" data-act="prog" data-ex="${ex.id}" data-v="${x}" aria-label="${PROG[x].lbl}">${PROG_CURTO[x]}</button>`).join('')}</div></div>`;
   if (p) return `<div class="progbox ${k}"><span class="progic" aria-hidden="true">${p.ic}</span><div class="progtx"><b>${p.now}</b><small>${k === 'up' ? progUpSub(ex) : p.sub}</small></div><button type="button" class="linkbtn" data-act="prog" data-ex="${ex.id}" data-v="">Mudar</button></div>`;
   return `<div class="progbox ask"><p><b>Você bateu o topo da faixa em todas as séries.</b> Como foi a execução?</p>
     <div class="progopts" role="radiogroup" aria-label="Como foi a execução">${Object.keys(PROG).map(x => `<button type="button" class="progopt ${x}" role="radio" aria-checked="false" data-act="prog" data-ex="${ex.id}" data-v="${x}">${PROG[x].lbl}</button>`).join('')}</div>
@@ -4651,7 +4656,7 @@ function exCard(st, ex, i){
   const nSets = tg.length, nDone = tg.filter((_, si) => dr.sets && dr.sets[si] && dr.sets[si].done).length, allDone = nSets > 0 && nDone === nSets;
   if (allDone && !state.openEx[ex.id]) return `<article class="ex exdone" id="exc-${ex.id}"><div class="ex-top"><span class="num ok">${ICON_CHECK}</span>
     <div style="min-width:0;flex:1"><h3>${ps.map(p => esc(p.name)).join(' + ')}</h3><p class="musc">${nSets} de ${nSets} séries concluídas${prs.size ? ' · novo recorde!' : ''}</p></div>
-    <button type="button" class="icon" data-act="ex-open" data-v="${ex.id}">Ver séries</button></div>${progBox(ex, dr)}</article>`;
+    <button type="button" class="icon" data-act="ex-open" data-v="${ex.id}">Ver séries</button></div>${progBox(ex, dr, true)}</article>`;
   const isSw = k => !!(dr.swap && dr.swap[k] && ex.alt && ex.alt[k]);
   const swapBtns = ex.items.map((id, k) => { const a = ex.alt && ex.alt[k]; if (!a) return '';
     return `<button type="button" class="swapbtn" data-act="swap" data-ex="${ex.id}" data-i="${k}">${isSw(k) ? ICON_SWAP + 'Voltar para ' + esc(lib(id).name) : ICON_SWAP + 'Trocar por exercício alternativo: ' + esc(lib(a).name)}</button>`; }).join('');
@@ -4704,6 +4709,7 @@ function exCard(st, ex, i){
       ${rows}
       ${ex.items.some((_, k) => plOf(ex, k)) && !(dr.extra || Object.values(dr.sets || {}).some(q => q && q.parts && q.parts.some(p => p && p.ex))) ? `<button type="button" class="linkbtn plx" data-act="pl-extra" data-v="${ex.id}">+ Peso extra (anilha, halter)</button>` : ''}
     </div>
+    ${allDone ? progBox(ex, dr) : ''}
     <div class="cmtbox"><label for="cm-${ex.id}">Observação para o personal</label>
       <textarea id="cm-${ex.id}" rows="1" data-cm="${ex.id}" placeholder="Incômodo, equipamento que usou, ajuste de carga...">${esc(dr.comment || '')}</textarea></div>
     ${waNum() ? `<a class="walink" href="${esc(waLink(`Oi! Tenho uma dúvida no exercício ${ps.map(p => p.name).join(' + ')} (${st.days[state.day] ? st.days[state.day].title : ''}): `))}" target="_blank" rel="noopener">${ICON_CHAT}Dúvida? Fale com o personal no WhatsApp</a>` : ''}
