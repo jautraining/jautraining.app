@@ -1549,7 +1549,7 @@ function presHTML(){
   if (!state.pres) return '';
   const st = db.students.find(s => s.id === state.pres.sid); if (!st){ state.pres = null; return ''; }
   const sl = presSlides(st), i = Math.min(state.pres.i, sl.length - 1); state.pres.i = i;
-  return `<div class="pshow" role="dialog" aria-modal="true" aria-label="Apresentação do protocolo"><div class="pres-top"><span class="muted small">${i + 1} de ${sl.length}</span><button type="button" class="icon" data-act="pres-close">Fechar</button></div>
+  return `<div class="pshow" role="dialog" aria-modal="true" aria-label="Apresentação do protocolo"><div class="pres-top"><span class="muted small">${i + 1} de ${sl.length}</span><span><button type="button" class="icon" data-act="pres-pdf">Baixar PDF</button> <button type="button" class="icon" data-act="pres-close">Fechar</button></span></div>
     <div class="pres-slide"><div class="ps-in">${sl[i]}</div></div>
     <div class="pres-nav"><button type="button" class="btn quiet" data-act="pres-go" data-v="${i - 1}" ${i ? '' : 'disabled'}>← Anterior</button><div class="pres-dots">${sl.map((_, k) => `<button type="button" data-act="pres-go" data-v="${k}" aria-label="Slide ${k + 1}" aria-pressed="${k === i}"></button>`).join('')}</div><button type="button" class="btn" data-act="pres-go" data-v="${i + 1}" ${i < sl.length - 1 ? '' : 'disabled'}>Próximo →</button></div></div>`;
 }
@@ -4072,7 +4072,7 @@ function epHTML(){
   const st = db.students.find(s => s.id === c.sid); if (!st){ state.evoPres = null; return ''; }
   if (c.step !== 'show') return epSetupHTML(st);
   const sl = epSlides(epModel(st)), i = Math.min(c.i || 0, sl.length - 1); c.i = i;
-  return `<div class="pshow epshow" role="dialog" aria-modal="true" aria-label="Apresentação da evolução"><div class="pres-top"><span class="muted small">${i + 1} de ${sl.length}</span><span><button type="button" class="icon" data-act="ep-back">Editar</button> <button type="button" class="icon" data-act="ep-close">Fechar</button></span></div>
+  return `<div class="pshow epshow" role="dialog" aria-modal="true" aria-label="Apresentação da evolução"><div class="pres-top"><span class="muted small">${i + 1} de ${sl.length}</span><span><button type="button" class="icon" data-act="ep-pdf">Baixar PDF</button> <button type="button" class="icon" data-act="ep-back">Editar</button> <button type="button" class="icon" data-act="ep-close">Fechar</button></span></div>
     <div class="pres-slide"><div class="ps-in">${sl[i]}</div></div>
     <div class="pres-nav"><button type="button" class="btn quiet" data-act="ep-go" data-v="${i - 1}" ${i ? '' : 'disabled'}>← Anterior</button><div class="pres-dots">${sl.map((_, k) => `<button type="button" data-act="ep-go" data-v="${k}" aria-label="Slide ${k + 1}" aria-pressed="${k === i}"></button>`).join('')}</div><button type="button" class="btn" data-act="ep-go" data-v="${i + 1}" ${i < sl.length - 1 ? '' : 'disabled'}>Próximo →</button></div></div>`;
 }
@@ -4174,6 +4174,89 @@ async function epPDFGo(btn){
   finally { if (btn && btn.isConnected){ btn.disabled = false; btn.textContent = t0; } }
 }
 function drawCharts(){ document.querySelectorAll('[data-chart]').forEach(drawChart); }
+
+/* ---------- PDF das apresentações ----------
+   Cada slide é montado numa tela 16:9 fora da vista (com o mesmo CSS da apresentação)
+   e "fotografado" pelo próprio navegador, para o PDF sair igual ao que aparece na videochamada. */
+let shotLibP = null;
+function loadShotLib(){
+  if (shotLibP) return shotLibP;
+  shotLibP = new Promise((res, rej) => { const el = document.createElement('script'); el.src = 'vendor/modern-screenshot.js'; el.onload = () => window.modernScreenshot ? res(window.modernScreenshot) : rej(new Error('shot')); el.onerror = () => rej(new Error('shot')); document.head.appendChild(el); })
+    .catch(e => { shotLibP = null; throw e; });
+  return shotLibP;
+}
+async function pdfDeliver(doc, name){
+  const blob = doc.output('blob'), file = typeof File === 'function' ? new File([blob], name, {type: 'application/pdf'}) : null, mobile = matchMedia('(pointer: coarse)').matches;
+  let cdl = null; try { cdl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; } catch(_){ cdl = null; }
+  if (cdl){ try { await cdl.save({filename: name, data: blob}); } catch (e){ if (!e || e.code !== 'declined') throw e; } return; }
+  if (mobile && file && navigator.canShare && navigator.canShare({files: [file]})){ try { await navigator.share({files: [file], title: name}); } catch (e){ if (e && e.name !== 'AbortError') doc.save(name); } }
+  else doc.save(name);
+}
+const pdfName = (k, st) => (k + ' - ' + st.name + ' - ' + isoToday().split('-').reverse().join('-')).replace(/[\\/:*?"<>|]+/g, '').trim() + '.pdf';
+// o fundo da apresentação (luz vermelha + granulado) vira uma imagem pronta antes da captura,
+// porque a biblioteca de captura não lê os desenhos em SVG usados no fundo
+async function shotBg(win, el, w, h, sc){
+  const cs = win.getComputedStyle(el), urls = String(cs.backgroundImage).split('url("').slice(1).map(s => s.slice(0, s.indexOf('")')));
+  const sizes = String(cs.backgroundSize).split(',').map(s => s.trim());
+  const dim = u => { try { const s = decodeURIComponent(u.slice(u.indexOf(',') + 1)), vb = s.match(/viewBox=['"]\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/);
+    if (vb) return [+vb[1], +vb[2]]; const W = s.match(/width=['"]([\d.]+)/), H = s.match(/height=['"]([\d.]+)/); if (W && H) return [+W[1], +H[1]]; } catch(e){} return [1600, 900]; };
+  const load = src => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
+  const c = document.createElement('canvas'); c.width = Math.round(w * sc); c.height = Math.round(h * sc);
+  const x = c.getContext('2d'); x.fillStyle = cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' ? cs.backgroundColor : '#0D0A0B'; x.fillRect(0, 0, c.width, c.height);
+  for (let k = urls.length - 1; k >= 0; k--){
+    const u = urls[k]; if (!u.startsWith('data:image/svg')) continue; const im = await load(u), sz = sizes[k] || sizes[0] || '', px = sz.match(/^([\d.]+)px/);
+    if (px){ const ts = Math.round(+px[1] * sc), t = document.createElement('canvas'); t.width = t.height = ts; t.getContext('2d').drawImage(im, 0, 0, ts, ts); x.fillStyle = x.createPattern(t, 'repeat'); x.fillRect(0, 0, c.width, c.height); }
+    else { const [iw, ih] = dim(u), s = Math.max(c.width / iw, c.height / ih); x.drawImage(im, (c.width - iw * s) / 2, 0, iw * s, ih * s); }
+  }
+  return c.toDataURL('image/jpeg', .92);
+}
+async function slidesPDF(slides, cls, name, btn){
+  const t0 = btn ? btn.textContent : '', say = s => { if (btn && btn.isConnected) btn.textContent = s; };
+  if (btn) btn.disabled = true; say('Preparando o PDF...');
+  const W = 1280, H = 720; let fr = null;
+  try {
+    const [shot, jsPDF] = await Promise.all([loadShotLib(), loadPdfLib()]);
+    fr = document.createElement('iframe'); fr.setAttribute('aria-hidden', 'true'); fr.tabIndex = -1;
+    fr.style.cssText = `position:fixed;left:-${W + 400}px;top:0;width:${W}px;height:${H}px;border:0;pointer-events:none`;
+    document.body.appendChild(fr);
+    const d = fr.contentDocument;
+    d.open(); d.write(`<!doctype html><html lang="pt-BR" data-theme="dark"><head><meta charset="utf-8"><link rel="stylesheet" href="${new URL('styles.css', location.href).href}"><style>html,body{margin:0;overflow:hidden;background:#130D0D}.pshow{position:relative;inset:auto;width:${W}px;height:${H}px;box-sizing:border-box}.pres-slide{overflow:hidden}.pres-top{min-height:34px}</style></head><body><div class="pshow ${cls}"><div class="pres-top"><span class="muted small" id="pg"></span></div><div class="pres-slide"><div class="ps-in" id="sl"></div></div><div></div></div></body></html>`); d.close();
+    await new Promise(r => { const l = d.querySelector('link'); if (l.sheet) return r(); l.onload = r; l.onerror = r; setTimeout(r, 5000); });
+    const root = d.querySelector('.pshow'), box = d.querySelector('.pres-slide'), sl = d.getElementById('sl'), pg = d.getElementById('pg');
+    let doc = null; const bgs = {};
+    const bgFor = async h => { if (!(h in bgs)){ try { bgs[h] = await shotBg(fr.contentWindow, root, W, h, 1.5); } catch(e){ bgs[h] = null; } } return bgs[h]; };
+    for (let k = 0; k < slides.length; k++){
+      say(`Gerando PDF... ${k + 1} de ${slides.length}`);
+      root.style.height = H + 'px'; fr.style.height = H + 'px';
+      sl.innerHTML = slides[k]; pg.textContent = `${k + 1} de ${slides.length}`;
+      sl.querySelectorAll('[data-chart]').forEach(drawChart);
+      await Promise.all([...sl.querySelectorAll('img')].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
+      try { await d.fonts.ready; } catch(e){}
+      // slide mais alto que a tela (ficha comprida, tabela grande): a página cresce em vez de cortar
+      let h = H; if (box.scrollHeight > box.clientHeight + 2){ h = H + box.scrollHeight - box.clientHeight + 16; root.style.height = h + 'px'; fr.style.height = h + 'px'; sl.querySelectorAll('[data-chart]').forEach(drawChart); }
+      root.style.removeProperty('background'); const bg = await bgFor(h);
+      if (bg) root.style.setProperty('background', `#0D0A0B url("${bg}") 0 0 / 100% 100% no-repeat`, 'important');
+      await new Promise(r => setTimeout(r, 80));
+      const url = await shot.domToJpeg(root, {width: W, height: h, scale: 1.5, quality: .84, backgroundColor: '#130D0D'});
+      if (!doc) doc = new jsPDF({orientation: 'landscape', unit: 'px', format: [W, h], hotfixes: ['px_scaling'], compress: true});
+      else doc.addPage([W, h], h > W ? 'portrait' : 'landscape');
+      doc.addImage(url, 'JPEG', 0, 0, W, h, undefined, 'FAST');
+    }
+    say('Salvando...'); await pdfDeliver(doc, name);
+    return true;
+  } catch (e){ console.error(e); return false; }
+  finally { if (fr) fr.remove(); if (btn && btn.isConnected){ btn.disabled = false; btn.textContent = t0; } }
+}
+async function presPDFGo(btn){
+  const st = state.pres && db.students.find(s => s.id === state.pres.sid); if (!st) return;
+  const ok = await slidesPDF(presSlides(st), '', pdfName('Protocolo', st), btn);
+  toast(ok ? 'PDF da apresentação pronto' : 'Não consegui gerar o PDF. Verifique a internet e tente de novo.');
+}
+async function epSlidesPDFGo(btn){
+  const c = state.evoPres, st = c && db.students.find(s => s.id === c.sid); if (!st) return;
+  const ok = await slidesPDF(epSlides(epModel(st)), 'epshow', pdfName('Evolução', st), btn);
+  if (ok) toast('PDF da evolução pronto'); else epPDFGo(btn);   // se a captura falhar neste aparelho, sai o PDF simples
+}
 let rzT; window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(drawCharts, 120); });
 
 function evolution(st){
@@ -5222,7 +5305,8 @@ document.addEventListener('click', e => {
   else if (act === 'ep-show'){ if (state.evoPres){ state.evoPres.step = 'show'; state.evoPres.i = 0; render(); } }
   else if (act === 'ep-back'){ if (state.evoPres){ state.evoPres.step = 'setup'; render(); } }
   else if (act === 'ep-go'){ if (state.evoPres){ state.evoPres.i = Math.max(0, +v); render(); } }
-  else if (act === 'ep-pdf'){ epPDFGo(b); }
+  else if (act === 'ep-pdf'){ epSlidesPDFGo(b); }
+  else if (act === 'pres-pdf'){ presPDFGo(b); }
   else if (act === 'pres-open'){ state.pres = {sid: stu().id, i: 0}; render(); }
   else if (act === 'pres-close'){ state.pres = null; render(); }
   else if (act === 'pres-go'){ if (state.pres){ state.pres.i = Math.max(0, +v); render(); } }
