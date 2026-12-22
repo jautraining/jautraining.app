@@ -2531,3 +2531,39 @@ h1,h2,.serif,.pcv-name,.bignum{font-weight:800!important}h3{font-weight:700!impo
 
 @font-face{font-family:'IBM Plex Mono';font-style:normal;font-weight:500;font-display:swap;src:url(fonts/ibm-plex-mono-latin-500-normal.woff2) format('woff2')}
 @font-face{font-family:'IBM Plex Mono';font-style:normal;font-weight:600;font-display:swap;src:url(fonts/ibm-plex-mono-latin-600-normal.woff2) format('woff2')}
+
+/* cardio: telas sem a barra de baixo, formulário mais curto */
+body.cdopen nav.tabs{display:none!important}
+body.cdopen .v-cardio{padding-bottom:28px}
+.cdf > span{display:block}
+.cdf > span small{font-weight:500;color:var(--muted)}
+.cdf.miss input{border-color:#FF6A55;box-shadow:0 0 0 3px color-mix(in srgb,#FF6A55 25%,transparent)}
+.cdfrow{align-items:start}
+.cdauto{margin:-4px 0 12px;font-size:.78rem;color:var(--muted);line-height:1.4}
+.cdseg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.cdseg button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--sunk);color:var(--ink);font:inherit;font-size:.88rem;font-weight:700;cursor:pointer}
+.cdseg button[aria-pressed="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.cdwhen input{margin-top:8px}
+.cdeff > div{display:grid!important;grid-template-columns:repeat(5,1fr);gap:6px}
+.cdeff button{flex-direction:column;justify-content:center;gap:3px!important;min-height:62px!important;padding:6px 2px!important;border-radius:14px!important}
+.cdeff button > span{font-size:1.25rem;line-height:1}
+.cdeff button small{font-size:.66rem;font-weight:700;color:var(--ink);line-height:1.15;text-align:center}
+.cdopt{align-items:center;padding:12px 14px}
+.cdopt.gps{align-items:start}
+.cdopt{grid-template-columns:auto 1fr auto}
+.cdopt.gps{grid-template-columns:auto 1fr}
+.cdopt .cdoi{width:36px;height:36px}
+.cdgo2{font-size:1.4rem;color:var(--muted);padding-left:6px}
+.cdopt.main{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));background:color-mix(in srgb,var(--accent) 10%,var(--sunk))}
+.cdmods{margin-top:8px}
+.cdmods .btn{min-height:38px;padding:6px 14px}
+.cdpresc .cdi{gap:4px}
+
+.cdmods{flex-wrap:nowrap;gap:6px}
+.cdmods .btn{padding:6px 12px;font-size:.84rem;white-space:nowrap}
+.cdopts{grid-template-columns:minmax(0,1fr)}
+.cdopt > div{min-width:0}
+.cdmods{overflow-x:auto;scrollbar-width:none}
+.cdmods .btn{padding:6px 11px;font-size:.8rem}
+.cdmods .btn{flex:1 1 0;min-width:0;padding:6px 4px;justify-content:center}
+.cdmods{overflow:visible}
