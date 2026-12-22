@@ -2301,7 +2301,7 @@ async function cdStkTicket(D){
     .concat(D.kmT.map((t, i, a) => ['  KM ' + (i + 1), cdClock(t - (i ? a[i - 1] : 0))]).slice(0, 10));
   const LH = lo ? Math.min(250, 340 * lo.height / lo.width) : 0, LWd = lo ? LH * lo.width / lo.height : 0, RH = 46;
   let y = 40 + 50; const yLogo = y; y += LH + 46; const yD1 = y; y += 60; const yHead = y; y += 34; const yIt = y + 36; y = yIt + itens.length * RH; const yD2 = y + 14;
-  const big = D.hasD ? D.km + ' km' : cdTmin(D.dur), bp = fitPx(ctx, big, IW, 170, 80, {sx: .86}), yTot = yD2 + 64, yBig = yTot + 30 + bp * .76, yIta = yBig + 92, yD3 = yIta + 56, yDt = yD3 + 58, yBar = yDt + 36, BH = 120, yFt = yBar + BH + 52, BOT = yFt + 40;
+  const big = D.hasD ? D.km + ' km' : cdTmin(D.dur), bp = fitPx(ctx, big, IW, 170, 80, {sx: .86}), yTot = yD2 + 64, yBig = yTot + 30 + bp * .76, yD3 = yBig + 58, yDt = yD3 + 58, yBar = yDt + 36, BH = 120, yFt = yBar + BH + 52, BOT = yFt + 40;
   c.width = W; c.height = BOT + Z + 40; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#fff'; stkShadow(ctx);
   // contorno do cupom com o rasgadinho embaixo
   ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(bx, BOT); ctx.lineTo(bx, 40); ctx.lineTo(bx + BW, 40); ctx.lineTo(bx + BW, BOT); const n = 16, zw = BW / n; for (let i = n - 1; i >= 0; i--){ ctx.lineTo(bx + i * zw + zw / 2, BOT + Z); ctx.lineTo(bx + i * zw, BOT); } ctx.stroke();
@@ -2315,7 +2315,6 @@ async function cdStkTicket(D){
   dash(yD2);
   row('TOTAL', 'PAGO', yTot);
   cT(ctx, big, IX, yBig, bp, {sx: .86});
-  cT(ctx, 'pagos com suor.', IX, yIta, fitPx(ctx, 'pagos com suor.', IW, 92, 50, {w: 'italic 700', fam: '"Playfair Display", Georgia, serif', sx: 1}), {w: 'italic 700', fam: '"Playfair Display", Georgia, serif', sx: 1});
   dash(yD3);
   row('DATA ' + dataTxt, 'HORA ' + hora, yDt);
   // código de barras (o desenho muda a cada treino)
