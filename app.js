@@ -1981,7 +1981,7 @@ const UPP = s => String(s || '').toLocaleUpperCase('pt-BR');
 const kgTxt = v => Math.round(v || 0).toLocaleString('pt-BR');
 const durU = s => { if (!s || s < 60) return '—'; const m = Math.round(s / 60); return m < 60 ? m + ' MIN' : Math.floor(m / 60) + 'H' + String(m % 60).padStart(2, '0'); };
 const imgOf = src => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
-async function stkFonts(){ try { await Promise.all(['900 100px Montserrat', '800 100px Montserrat', '700 40px Montserrat', '600 40px Montserrat'].map(f => document.fonts.load(f))); } catch(e){} }
+async function stkFonts(){ try { await Promise.all(['900 100px Montserrat', '800 100px Montserrat', '700 40px Montserrat', '600 40px Montserrat', '500 30px "IBM Plex Mono"', '600 30px "IBM Plex Mono"', 'italic 700 90px "Playfair Display"'].map(f => document.fonts.load(f))); } catch(e){} }
 function stkShadow(ctx){ ctx.shadowColor = 'rgba(0,0,0,0.42)'; ctx.shadowBlur = 20; ctx.shadowOffsetY = 3; }
 // texto "condensado": a mesma Inter Tight, estreitada na horizontal, para o visual de pôster esportivo
 function cW(ctx, t, px, o = {}){ let {w = 900, sx = .84, sp = 0, fam = STF} = o; sx = Math.min(1, sx + .12); ctx.save(); ctx.font = `${w} ${px}px ${fam}`; const tw = ctx.measureText(t).width + sp * Math.max(0, [...t].length - 1); ctx.restore(); return tw * sx; }
@@ -2142,7 +2142,7 @@ async function makeSticker2(kind, D){
 
 /* ---------- artes do cardio para o Instagram (PNG transparente, tudo branco, mesmo padrão dos adesivos do treino) ---------- */
 const CDSTK = {logId: null, items: {}, i: 0};
-const CDSTK_NAMES = {rota: 'Trajeto', lista: 'Lista', coluna: 'Coluna', parciais: 'Parciais', pilulas: 'Pílulas', ticket: 'Ticket', lateral: 'Lateral', manchete: 'Manchete', selo: 'Selo', destaque: 'Destaque'};
+const CDSTK_NAMES = {rota: 'Trajeto', lista: 'Lista', coluna: 'Coluna', parciais: 'Parciais', pilulas: 'Pílulas', ticket: 'Nota fiscal', lateral: 'Lateral', manchete: 'Manchete', selo: 'Selo', destaque: 'Destaque'};
 function cdStkData(l){
   const c = l.cardio || {}, pk = cdPaceOK(c.mod), hasD = c.dist >= 50, segs = cdSegs(l).filter(s => s.length > 1);
   const d = new Date(l.date);
@@ -2290,17 +2290,38 @@ async function cdStkPilulas(D){
       if (p.logo && ch){ const iw = w - 40, ih = iw * ch.height / ch.width; ctx.drawImage(ch, x + 20, y + (PH - ih) / 2, iw, ih); } else cT(ctx, p.t, x + w / 2, y + PH / 2 + 12, 32, Object.assign({al: 'center'}, PF)); x += w + gap; }); });
   return blobOf(c);
 }
+// nota fiscal do treino: logo, itens como numa compra, total grande, código de barras e o rasgadinho embaixo
 async function cdStkTicket(D){
-  const W = 1080, c = document.createElement('canvas'), ctx = c.getContext('2d'), dt = new Date(D.iso);
-  const wd = dt.toLocaleDateString('pt-BR', {weekday: 'long'}), dm = dt.toLocaleDateString('pt-BR', {day: 'numeric', month: 'short'}).replace('.', '') + '.';
-  const BW = 640, BH = 640, bx = (W - BW) / 2, by = 40, Z = 26;
-  c.width = W; c.height = by + BH + Z + 40; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; stkShadow(ctx);
-  ctx.beginPath(); ctx.moveTo(bx, by + BH); ctx.lineTo(bx, by); ctx.lineTo(bx + BW, by); ctx.lineTo(bx + BW, by + BH); const n = 14, zw = BW / n; for (let i = n - 1; i >= 0; i--){ ctx.lineTo(bx + i * zw + zw / 2, by + BH + Z); ctx.lineTo(bx + i * zw, by + BH); } ctx.stroke();
-  const lo = await imgOf(LOGO); if (lo){ const iw = 380, ih = iw * lo.height / lo.width; ctx.drawImage(lo, (W - iw) / 2, by + 50, iw, Math.min(ih, 320)); }
-  cT(ctx, wd, W / 2, by + 420, fitPx(ctx, wd, BW - 80, 84, 50, {w: 800, sx: .9}), {al: 'center', w: 800, sx: .9});
-  cT(ctx, dm, W / 2, by + 480, 34, Object.assign({al: 'center'}, cdL));
-  const ln = [D.mod, D.hasD ? D.km + ' km' : '', cdTmin(D.dur)].filter(Boolean).join(' · ');
-  cT(ctx, ln, W / 2, by + 560, fitPx(ctx, ln, BW - 80, 34, 22, cdV), Object.assign({al: 'center'}, cdV));
+  const W = 1080, c = document.createElement('canvas'), ctx = c.getContext('2d'), lo = await imgOf(LOGO), dt = new Date(D.iso);
+  const MO = {w: 500, fam: '"IBM Plex Mono", ui-monospace, Menlo, monospace', sx: 1}, MB = Object.assign({}, MO, {w: 600}), MP = 30;
+  const BW = 760, bx = (W - BW) / 2, IX = bx + 56, IX1 = bx + BW - 56, IW = IX1 - IX, Z = 26;
+  const p2 = n => String(n).padStart(2, '0'), dataTxt = p2(dt.getDate()) + '/' + p2(dt.getMonth() + 1) + '/' + dt.getFullYear(), hora = p2(dt.getHours()) + ':' + p2(dt.getMinutes());
+  const itens = [[UPP(D.mod), D.hasD ? D.km + ' KM' : cdClock(D.dur)]].concat(D.hasD ? [['TEMPO', cdClock(D.dur)]] : [])
+    .concat(D.rate ? [[D.pk ? 'RITMO MÉDIO' : 'VELOC. MÉDIA', D.rate + (D.pk ? '/KM' : ' KM/H')]] : D.vel ? [['VELOCIDADE', D.vel + ' KM/H']] : []).concat(D.inc ? [['INCLINAÇÃO', D.inc + '%']] : [])
+    .concat(D.kmT.map((t, i, a) => ['  KM ' + (i + 1), cdClock(t - (i ? a[i - 1] : 0))]).slice(0, 10));
+  const LH = lo ? Math.min(250, 340 * lo.height / lo.width) : 0, LWd = lo ? LH * lo.width / lo.height : 0, RH = 46;
+  let y = 40 + 50; const yLogo = y; y += LH + 46; const yD1 = y; y += 60; const yHead = y; y += 34; const yIt = y + 36; y = yIt + itens.length * RH; const yD2 = y + 14;
+  const big = D.hasD ? D.km + ' km' : cdTmin(D.dur), bp = fitPx(ctx, big, IW, 170, 80, {sx: .86}), yTot = yD2 + 64, yBig = yTot + 30 + bp * .76, yIta = yBig + 92, yD3 = yIta + 56, yDt = yD3 + 58, yBar = yDt + 36, BH = 120, yFt = yBar + BH + 52, BOT = yFt + 40;
+  c.width = W; c.height = BOT + Z + 40; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#fff'; stkShadow(ctx);
+  // contorno do cupom com o rasgadinho embaixo
+  ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(bx, BOT); ctx.lineTo(bx, 40); ctx.lineTo(bx + BW, 40); ctx.lineTo(bx + BW, BOT); const n = 16, zw = BW / n; for (let i = n - 1; i >= 0; i--){ ctx.lineTo(bx + i * zw + zw / 2, BOT + Z); ctx.lineTo(bx + i * zw, BOT); } ctx.stroke();
+  const dash = yy => { ctx.save(); ctx.lineWidth = 3; ctx.setLineDash([14, 10]); ctx.beginPath(); ctx.moveTo(IX, yy); ctx.lineTo(IX1, yy); ctx.stroke(); ctx.restore(); };
+  const row = (l, r, yy, o) => { cT(ctx, l, IX, yy, MP, o || MO); cT(ctx, r, IX1, yy, MP, Object.assign({al: 'right'}, o || MO)); };
+  if (lo) ctx.drawImage(lo, (W - LWd) / 2, yLogo, LWd, LH);
+  dash(yD1);
+  row('CUPOM Nº ' + dt.getFullYear() + '/' + p2(dt.getMonth() + 1) + p2(dt.getDate()), 'VALOR', yHead);
+  itens.forEach(([l, v], i) => { const yy = yIt + i * RH, lw = cW(ctx, l, MP, MO), vw = cW(ctx, v, MP, MB); cT(ctx, l, IX, yy, MP, MO); cT(ctx, v, IX1, yy, MP, Object.assign({al: 'right'}, MB));
+    ctx.save(); ctx.globalAlpha = .7; for (let x = IX + lw + 14; x < IX1 - vw - 12; x += 16) ctx.fillRect(x, yy - 6, 6, 3); ctx.restore(); });
+  dash(yD2);
+  row('TOTAL', 'PAGO', yTot);
+  cT(ctx, big, IX, yBig, bp, {sx: .86});
+  cT(ctx, 'pagos com suor.', IX, yIta, fitPx(ctx, 'pagos com suor.', IW, 92, 50, {w: 'italic 700', fam: '"Playfair Display", Georgia, serif', sx: 1}), {w: 'italic 700', fam: '"Playfair Display", Georgia, serif', sx: 1});
+  dash(yD3);
+  row('DATA ' + dataTxt, 'HORA ' + hora, yDt);
+  // código de barras (o desenho muda a cada treino)
+  ctx.save(); ctx.shadowColor = 'transparent'; let s = 0; for (const ch of String(D.iso) + D.dist + D.dur) s = (s * 31 + ch.charCodeAt(0)) >>> 0;
+  let x = IX; while (x < IX1 - 4){ s = (s * 1103515245 + 12345) >>> 0; const w = 3 + (s >>> 16) % 9; if (x + w > IX1) break; ctx.fillRect(x, yBar, w, BH); s = (s * 1103515245 + 12345) >>> 0; x += w + 4 + (s >>> 16) % 8; } ctx.restore();
+  row('JAU TRAINING', 'VOLTE SEMPRE', yFt);
   return blobOf(c);
 }
 async function cdStkLateral(D){
