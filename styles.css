@@ -2328,3 +2328,14 @@ h1,h2,.serif,.pcv-name,.bignum{font-weight:800!important}h3{font-weight:700!impo
 .progbox.mini .progopt{min-height:40px;padding:8px 14px;font-size:.82rem;gap:9px}
 .progbox.mini .progopt::before{width:8px;height:8px;box-shadow:0 0 0 3px color-mix(in srgb,var(--pc) 22%,transparent)}
 .ex:not(.exdone) .progbox{margin:14px 0 4px}
+
+/* nova anamnese e envio de fotos pelo perfil */
+.anamre{margin:0 0 16px}
+.anamre .pqacts .btn{grid-column:auto}
+@media (min-width:700px){.anamre{grid-template-columns:auto 1fr}}
+.phsend{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center}
+.phsend .btn{grid-column:1 / -1}
+.phsend h3{margin:2px 0 4px}
+.anrconf{margin-top:12px;padding:12px;border-radius:14px;border:1px solid var(--line);background:rgba(0,0,0,.12)}
+.anrconf p{margin:0 0 10px}
+.anreq .row{gap:10px;flex-wrap:wrap;margin-top:12px}

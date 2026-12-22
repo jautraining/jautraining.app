@@ -2720,6 +2720,9 @@ function asmMine(){
   asmSeed(); const st = stu(); return st ? (db.assessments || []).filter(a => a.student_id === st.id) : [];
 }
 function needAnam(st){ if (st && st.anam === 'ok') return false; if (asmCloud() && ASM.mine === null) return false; return !asmMine().some(a => a.kind === 'anamnese'); }
+// nova anamnese pedida pelo personal (ex.: virada do ano): vale até o aluno enviar uma anamnese depois do pedido
+function needAnamRe(st){ if (!st || !st.askAnam) return false; if (asmCloud() && ASM.mine === null) return false; return !asmMine().some(a => a.kind === 'anamnese' && a.created_at > st.askAnam); }
+const anamLaterKey = st => 'jau-anam-depois:' + st.askAnam + ':' + st.id;
 function needPhotos(st){ if (!st || !st.askPhotos) return false; if (asmCloud() && ASM.mine === null) return false; return !asmMine().some(a => a.kind === 'fotos' && a.created_at > st.askPhotos); }
 // busca as avaliações; se falhar (sem internet ou tabela ainda não criada), espera antes de tentar de novo
 async function asmLoad(){
@@ -2948,6 +2951,15 @@ function asmPrompt(st){
   if (needPhotos(st)) return `<section class="card asmcta"><span class="asmic">${ICON_CAM}</span><div><p class="eyebrow">Pedido do personal</p><h3>Envie novas fotos de avaliação</h3><p class="small muted">Frente, lado esquerdo, lado direito e costas, para comparar com as anteriores.</p></div><button class="btn" type="button" data-act="anf-open" data-v="fotos">Enviar fotos</button></section>`;
   return '';
 }
+function anamReCard(st){
+  if (ANF.open || isP() || !st || needAnam(st) || !needAnamRe(st) || pqLS(anamLaterKey(st)) === isoToday()) return '';
+  return `<section class="card asmcta anamre"><span class="asmic">${ICON_CLIP}</span><div><p class="eyebrow">Pedido do personal</p><h3>Atualize a sua anamnese</h3><p class="small muted">Conte como estão a sua rotina, os seus objetivos e as dores hoje, para o personal ajustar o seu treino. Leva uns 10 minutos, e as fotos são opcionais.</p></div><div class="pqacts"><button class="btn" type="button" data-act="anf-open" data-v="anamnese">Responder agora</button><button type="button" class="linkbtn" data-act="anam-later">Depois</button></div></section>`;
+}
+// perfil do aluno: enviar fotos de avaliação quando quiser (ou quando o personal pedir pelo WhatsApp)
+function photoSendHTML(){
+  const last = (ASM.mine || []).filter(a => a.kind === 'fotos').map(a => a.created_at).sort().pop();
+  return `<section class="card phsend"><span class="asmic">${ICON_CAM}</span><div><p class="eyebrow">Fotos de avaliação</p><h3>Enviar fotos</h3><p class="small muted">Frente, lados e costas, para o personal acompanhar a sua evolução.${last ? ' Últimas fotos enviadas em ' + esc(dateBR(last, {day: '2-digit', month: '2-digit', year: 'numeric'})) + '.' : ''}</p></div><button class="btn" type="button" data-act="anf-open" data-v="fotos">Enviar fotos</button></section>`;
+}
 function waitingAnam(){
   if (!asmCloud()) return '';
   if (ASM.mine === null) return '';
@@ -3041,7 +3053,9 @@ function asmView(s, compact){
   const list = asmFor(s), an = list.filter(a => a.kind === 'anamnese'), last = an[an.length - 1];
   if (!compact) asmSeen(list);
   const pend = s.askPhotos && !list.some(a => a.kind === 'fotos' && a.created_at > s.askPhotos);
-  const ask = `<div class="row asmacts">${pend ? `<span class="chip">Fotos pedidas em ${esc(dateBR(s.askPhotos))}</span><button type="button" class="linkbtn" data-act="ask-photos-off" data-v="${s.id}">Cancelar pedido</button>` : `<button type="button" class="btn sm ghost" data-act="ask-photos" data-v="${s.id}">${ICON_CAM}Pedir novas fotos</button>`}<button type="button" class="btn sm ghost" data-act="anf-fotos-p" data-v="${s.id}">${ICON_CAM}Adicionar fotos</button></div>`;
+  const pendA = s.askAnam && !list.some(a => a.kind === 'anamnese' && a.created_at > s.askAnam);
+  const askA = pendA ? `<span class="chip">Anamnese pedida em ${esc(dateBR(s.askAnam))}</span><button type="button" class="linkbtn" data-act="ask-anam-off" data-v="${s.id}">Cancelar pedido</button>` : `<button type="button" class="btn sm ghost" data-act="ask-anam" data-v="${s.id}">${ICON_CLIP}Pedir nova anamnese</button>`;
+  const ask = `<div class="row asmacts">${askA}${pend ? `<span class="chip">Fotos pedidas em ${esc(dateBR(s.askPhotos))}</span><button type="button" class="linkbtn" data-act="ask-photos-off" data-v="${s.id}">Cancelar pedido</button>` : `<button type="button" class="btn sm ghost" data-act="ask-photos" data-v="${s.id}">${ICON_CAM}Pedir novas fotos</button>`}<button type="button" class="btn sm ghost" data-act="anf-fotos-p" data-v="${s.id}">${ICON_CAM}Adicionar fotos</button></div>`;
   if (asmCloud() && !ASM.loaded) return `<div class="empty">Carregando a anamnese...</div>`;
   const head = last ? `<div class="asmhead"><div><p class="eyebrow">Anamnese de ${esc(dateBR(last.created_at))}</p><h3>${esc((last.data.answers || {}).nome || s.name)}</h3><div class="asmchips">${asmSummary(last).map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div>
       ${(last.data.answers || {}).obj ? `<p class="asmobj"><span class="eyebrow">Objetivo</span>${esc(last.data.answers.obj)}</p>` : ''}${last.data.manual ? '<p class="small muted">Preenchida por você.</p>' : ''}</div><button type="button" class="btn sm ghost" data-act="anf-edit" data-v="${last.id}" data-s="${s.id}">Editar respostas</button></div>` : `<div class="empty">${s.anam === 'ok' ? 'A anamnese deste aluno foi marcada como respondida fora do app (Google Forms).' : `${esc(s.name.split(' ')[0])} ainda não preencheu a anamnese. Ela aparece no app ${s.email ? 'dele(a)' : 'quando você cadastrar o e-mail de acesso'}.`}<button type="button" class="btn sm" data-act="anf-manual" data-v="${s.id}" style="margin-top:10px">Preencher anamnese manualmente</button></div>`;
@@ -4342,6 +4356,19 @@ function pqStats(list){
   const nps = list.map(r => +r.ans.nps).filter(n => !isNaN(n)), pro = nps.filter(n => n >= 9).length, det = nps.filter(n => n <= 6).length;
   return {n: list.length, atend: avg('atend'), result: avg('result'), app: avg('app'), nps: nps.length ? Math.round((pro - det) / nps.length * 100) : null};
 }
+const ANR = {ask: false};
+function anamReqHTML(){
+  const sts = db.students || []; if (!sts.length) return '';
+  if (asmCloud() && !ASM.loaded && !ASM.loading) asmLoad().then(ch => { if (ch) render(); });
+  const pend = sts.filter(s => s.askAnam), done = pend.filter(s => asmFor(s).some(a => a.kind === 'anamnese' && a.created_at > s.askAnam));
+  const since = pend.map(s => s.askAnam).sort()[0], rest = sts.length - pend.length;
+  const confirm = ANR.ask ? `<div class="anrconf"><p class="small"><b>Pedir para ${rest === sts.length ? 'todos os ' + sts.length + ' alunos' : 'os outros ' + rest + ' alunos'}?</b> O convite aparece no Início deles a partir de agora.</p><div class="row"><button type="button" class="btn sm" data-act="anam-all" data-v="1">Sim, pedir</button><button type="button" class="linkbtn" data-act="anam-all" data-v="0">Cancelar</button></div></div>` : '';
+  return `<section class="card pqadm anreq"><p class="eyebrow">Nova anamnese</p>
+    <p class="small">Pede para os alunos responderem a anamnese de novo, com fotos opcionais. As respostas antigas continuam guardadas. O convite aparece no Início de cada aluno até ele responder; quem toca em "Depois" vê de novo no dia seguinte.</p>
+    ${pend.length ? `<div class="pqstats"><div><b>${asmCloud() && !ASM.loaded ? '…' : done.length}</b><span>de ${pend.length} já ${done.length === 1 ? 'respondeu' : 'responderam'}</span></div></div><p class="small muted">Pedido feito em ${esc(dateBR(since, {day: '2-digit', month: '2-digit', year: 'numeric'}))}. As respostas aparecem na aba Anamnese de cada aluno.</p>` : ''}
+    ${confirm || `<div class="row">${rest ? `<button type="button" class="btn sm" data-act="anam-all">${pend.length ? 'Pedir também para os outros ' + rest : 'Pedir para todos os alunos (' + sts.length + ')'}</button>` : ''}${pend.length ? `<button type="button" class="btn sm ghost" data-act="anam-all-off">Encerrar pedido</button>` : ''}</div>`}
+  </section>`;
+}
 function pesqHTML(){
   pqLoadAll();
   const c = pqCfg(), list = pqResp(), s = pqStats(list), open = pqOpenNow(), dep = list.filter(r => pqTexts(r).length && /^Sim/.test(r.ans.pub || ''));
@@ -4567,12 +4594,12 @@ function studentView(){
   const first = st.name.split(' ')[0];
   const picker = isP() && db.students.length > 1 ? `<label class="viewas" for="viewas">Vendo como
       <select id="viewas" data-change="viewas">${db.students.map(s => `<option value="${s.id}" ${s.id === st.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>` : '';
-  const hello = preview + autoBanner(st) + asmPrompt(st) + newProtoMsg(st, isSeq(st) ? nextSlot(st) : DAYS[(new Date().getDay() + 6) % 7].k) + `<section class="hello"><p class="eyebrow">${esc(st.protocol || 'Sua ficha')}</p><h1>Olá, ${esc(first)}</h1>${st.focus ? `<p class="muted small">Foco: ${esc(st.focus)}</p>` : ''}${picker}</section>`;
+  const hello = preview + autoBanner(st) + asmPrompt(st) + anamReCard(st) + newProtoMsg(st, isSeq(st) ? nextSlot(st) : DAYS[(new Date().getDay() + 6) % 7].k) + `<section class="hello"><p class="eyebrow">${esc(st.protocol || 'Sua ficha')}</p><h1>Olá, ${esc(first)}</h1>${st.focus ? `<p class="muted small">Foco: ${esc(st.focus)}</p>` : ''}${picker}</section>`;
   const mini = preview + autoBanner(st) + planMsg(st);
   const minip = preview + autoBanner(st) + asmPrompt(st);
   if (state.stab === 'inicio') return `<main class="wrap">${hello}${planCard(st)}${pqCard(st)}${isNewSt(st) ? homeFirst(st) : homeView(st)}</main>${onboardHTML(st)}`;
   if (state.stab === 'evolucao') return `<main class="wrap">${mini}<div class="tabhead"><p class="eyebrow">Seu progresso</p><h2 class="serif">Evolução</h2></div>${isNewSt(st) ? evoEmpty(st) : progressAll(st)}</main>`;
-  if (state.stab === 'perfil') return `<main class="wrap">${minip}<div class="tabhead"><p class="eyebrow">Sua conta</p>${picker}</div>${pcover(st)}${profile(st)}${isP() ? '' : accountHTML()}</main>`;
+  if (state.stab === 'perfil') return `<main class="wrap">${minip}<div class="tabhead"><p class="eyebrow">Sua conta</p>${picker}</div>${pcover(st)}${isP() || !asmCloud() && !db.assessments ? '' : photoSendHTML()}${profile(st)}${isP() ? '' : accountHTML()}</main>`;
   const seq = isSeq(st), nxt = seq ? nextSlot(st) : null;
   if (seq && (!state.dayPicked || !seqSlots(st).includes(state.day))) state.day = nxt;
   const d = st.days[state.day] || {title:'', ex:[]};
@@ -4731,6 +4758,7 @@ function trainerView(){
   if (state.psec === 'ajustes') return `<main class="wrap v-narrow v-ajustes">
     <div class="sectionhead"><div><p class="eyebrow">Painel do personal</p><h2>Ajustes</h2></div></div>
     ${pesqHTML()}
+    ${anamReqHTML()}
     ${bkHTML()}
     ${faltaHTML()}
     ${notifHTML()}
@@ -5058,6 +5086,11 @@ document.addEventListener('click', e => {
   if (act === 'asm-toggle'){ state.asmOpen = state.asmOpen === v ? null : v; render(); return; }
   if (act === 'asm-create'){ const a = asmAll().find(x => x.id === v); if (!a) return; const x = a.data.answers || {}; state.newPre = {name: x.nome || '', email: a.email || '', focus: x.obj || '', asm: a.id}; state.newOpen = true; state.psec = 'alunos'; state.pview = 'list'; render(); window.scrollTo(0, 0); const f = document.getElementById('newst'); if (f) f.scrollIntoView({block: 'center', behavior: 'smooth'}); return; }
   if (act === 'ask-photos'){ const s = db.students.find(x => x.id === v); if (!s) return; s.askPhotos = new Date().toISOString(); save(); render(); toast('Pedido enviado. Aparece no app de ' + s.name.split(' ')[0] + '.'); return; }
+  if (act === 'ask-anam'){ const s = db.students.find(x => x.id === v); if (!s) return; s.askAnam = new Date().toISOString(); save(); render(); toast('Pedido enviado. Aparece no Início de ' + s.name.split(' ')[0] + '.'); return; }
+  if (act === 'ask-anam-off'){ const s = db.students.find(x => x.id === v); if (!s) return; delete s.askAnam; save(); render(); return; }
+  if (act === 'anam-all'){ if (!v){ ANR.ask = true; render(); return; } ANR.ask = false; if (v === '1'){ const now = new Date().toISOString(); let n = 0; db.students.forEach(s => { if (!s.askAnam){ s.askAnam = now; n++; } }); save(); toast('Pedido enviado para ' + n + (n === 1 ? ' aluno.' : ' alunos.')); } render(); return; }
+  if (act === 'anam-all-off'){ db.students.forEach(s => { delete s.askAnam; }); save(); render(); toast('Pedido encerrado. O convite sumiu do app dos alunos.'); return; }
+  if (act === 'anam-later'){ const s = stu(); if (s) pqLS(anamLaterKey(s), isoToday()); render(); toast('Tudo bem! Amanhã o convite aparece de novo.'); return; }
   if (act === 'ask-photos-off'){ const s = db.students.find(x => x.id === v); if (!s) return; delete s.askPhotos; save(); render(); return; }
   if (act === 'push-on'){ pushOn(); return; }
   if (act === 'push-off'){ pushOff(); return; }
