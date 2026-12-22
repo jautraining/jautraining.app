@@ -2246,10 +2246,11 @@ function cdStkRouteCol(ctx, segs, x, y, w, h, lw, col){
 const cdL = {w: 600, fam: STB, sx: 1}, cdV = {w: 700, fam: STB, sx: 1};
 async function cdStkLista(D){
   const W = 1080, X0 = 150, X1 = W - 150, c = document.createElement('canvas'), ctx = c.getContext('2d'), rows = cdRows(D), RP = 36, RH = 54, route = D.segs.length;
-  const yR = 40, RHt = route ? 760 : 0, yB = yR + RHt + (route ? 60 : 0), yRows = yB + 90;
+  const lo = await imgOf(LOGO), LW = 230, LH = lo ? LW * lo.height / lo.width : 0;
+  const yR = 40, RHt = route ? 760 : 0, yB = yR + RHt + (route ? 60 : 0), yRows = yB + LH + 40;
   c.width = W; c.height = yRows + rows.length * RH + 30; ctx.fillStyle = '#fff';
   if (route) cdRouteRed(ctx, D.segs, X0, yR, X1 - X0, RHt, 12);
-  ctx.save(); stkShadow(ctx); ctx.fillStyle = '#fff'; await cdBrand(ctx, X0, yB, 58, 'left');
+  ctx.save(); stkShadow(ctx); ctx.fillStyle = '#fff'; if (lo) ctx.drawImage(lo, X0, yB, LW, LH);
   rows.forEach(([l, v], i) => { const y = yRows + i * RH + RP * .75, lw = cT(ctx, l, X0, y, RP, cdL), vw = cW(ctx, v, RP, cdV); cT(ctx, v, X1, y, RP, Object.assign({al: 'right'}, cdV));
     ctx.save(); ctx.globalAlpha = .75; for (let x = X0 + lw + 16; x < X1 - vw - 14; x += 13){ ctx.beginPath(); ctx.arc(x, y - RP * .18, 2.6, 0, 7); ctx.fill(); } ctx.restore(); });
   ctx.restore(); return blobOf(c);
@@ -2290,13 +2291,12 @@ async function cdStkPilulas(D){
   return blobOf(c);
 }
 async function cdStkTicket(D){
-  const W = 1080, c = document.createElement('canvas'), ctx = c.getContext('2d'), ch = await imgOf(LOGO_CH), dt = new Date(D.iso);
+  const W = 1080, c = document.createElement('canvas'), ctx = c.getContext('2d'), dt = new Date(D.iso);
   const wd = dt.toLocaleDateString('pt-BR', {weekday: 'long'}), dm = dt.toLocaleDateString('pt-BR', {day: 'numeric', month: 'short'}).replace('.', '') + '.';
   const BW = 640, BH = 640, bx = (W - BW) / 2, by = 40, Z = 26;
   c.width = W; c.height = by + BH + Z + 40; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; stkShadow(ctx);
   ctx.beginPath(); ctx.moveTo(bx, by + BH); ctx.lineTo(bx, by); ctx.lineTo(bx + BW, by); ctx.lineTo(bx + BW, by + BH); const n = 14, zw = BW / n; for (let i = n - 1; i >= 0; i--){ ctx.lineTo(bx + i * zw + zw / 2, by + BH + Z); ctx.lineTo(bx + i * zw, by + BH); } ctx.stroke();
-  cT(ctx, 'JAU TRAINING', W / 2, by + 120, 56, {al: 'center', sx: .86});
-  if (ch){ const iw = 260, ih = iw * ch.height / ch.width, red = cdTint(ch, CDR); ctx.save(); ctx.shadowColor = 'transparent'; ctx.drawImage(red, (W - iw) / 2, by + 170, iw, ih); ctx.restore(); }
+  const lo = await imgOf(LOGO); if (lo){ const iw = 380, ih = iw * lo.height / lo.width; ctx.drawImage(lo, (W - iw) / 2, by + 50, iw, Math.min(ih, 320)); }
   cT(ctx, wd, W / 2, by + 420, fitPx(ctx, wd, BW - 80, 84, 50, {w: 800, sx: .9}), {al: 'center', w: 800, sx: .9});
   cT(ctx, dm, W / 2, by + 480, 34, Object.assign({al: 'center'}, cdL));
   const ln = [D.mod, D.hasD ? D.km + ' km' : '', cdTmin(D.dur)].filter(Boolean).join(' · ');
@@ -2306,8 +2306,8 @@ async function cdStkTicket(D){
 async function cdStkLateral(D){
   const W = 1080, H = 1500, c = document.createElement('canvas'), ctx = c.getContext('2d'), rows = cdRows(D).concat([['Data', D.date]]);
   c.width = W; c.height = H; ctx.fillStyle = '#fff';
-  ctx.save(); stkShadow(ctx); await cdBrand(ctx, 120, 90, 60, 'left'); ctx.restore();
-  cdRouteRed(ctx, D.segs, 120, 260, 640, 1000, 13);
+  const ci = await imgOf(LOGO_CI); ctx.save(); stkShadow(ctx); if (ci){ const lh = 190, lw = lh * ci.width / ci.height; ctx.drawImage(ci, 110, 40, lw, lh); } ctx.restore();
+  cdRouteRed(ctx, D.segs, 120, 280, 640, 980, 13);
   const groups = []; for (let i = 0; i < rows.length; i += 2) groups.push(rows.slice(i, i + 2));
   const gh = (H - 260 - 120) / Math.max(3, groups.length);
   ctx.save(); stkShadow(ctx);
