@@ -2142,17 +2142,17 @@ async function makeSticker2(kind, D){
 
 /* ---------- artes do cardio para o Instagram (PNG transparente, tudo branco, mesmo padrão dos adesivos do treino) ---------- */
 const CDSTK = {logId: null, items: {}, i: 0};
-const CDSTK_NAMES = {rota: 'Trajeto', manchete: 'Manchete', selo: 'Selo', destaque: 'Destaque'};
+const CDSTK_NAMES = {rota: 'Trajeto', lista: 'Lista', coluna: 'Coluna', parciais: 'Parciais', pilulas: 'Pílulas', ticket: 'Ticket', lateral: 'Lateral', manchete: 'Manchete', selo: 'Selo', destaque: 'Destaque'};
 function cdStkData(l){
   const c = l.cardio || {}, pk = cdPaceOK(c.mod), hasD = c.dist >= 50, segs = cdSegs(l).filter(s => s.length > 1);
   const d = new Date(l.date);
-  return {mod: c.mod || 'Cardio', dist: c.dist || 0, dur: c.dur || 0, hasD, pk, segs,
+  return {mod: c.mod || 'Cardio', dist: c.dist || 0, dur: c.dur || 0, hasD, pk, segs, iso: l.date, kmT: c.kmT || [],
     km: hasD ? cdKm(c.dist) : '', time: cdClock(c.dur || 0),
     rate: hasD && c.dur ? (pk ? cdPace(c.dur, c.dist) : cdVel(c.dur, c.dist)) : '', rateU: pk ? '/KM' : 'KM/H', rateL: pk ? 'PACE' : 'VELOCIDADE',
     date: String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0'),
     vel: c.vel ? String(c.vel).replace('.', ',') : '', inc: c.inc ? String(c.inc).replace('.', ',') : ''};
 }
-const cdStkKinds = l => { const D = cdStkData(l); return (D.segs.length ? ['rota'] : []).concat(['manchete', 'selo', 'destaque']); };
+const cdStkKinds = l => { const D = cdStkData(l), r = D.segs.length > 0; return [r && 'rota', 'lista', 'coluna', D.kmT.length && 'parciais', 'pilulas', 'ticket', r && 'lateral', 'manchete', 'selo', 'destaque'].filter(Boolean); };
 // traçado do percurso em branco, encaixado numa caixa
 function cdStkRoute(ctx, segs, x, y, w, h, lw){
   const all = segs.flat(), z = 18, P = s => s.map(p => cdMerc(p, z)), Q = segs.map(P), F = Q.flat();
@@ -2216,7 +2216,105 @@ async function cdStkDestaque(D){
   if (lo) ctx.drawImage(lo, (W - LWd) / 2, yLogo, LWd, LH);
   return blobOf(c);
 }
-async function cdStkMake(kind, D){ await stkFonts(); return kind === 'rota' ? cdStkRota(D) : kind === 'manchete' ? cdStkManchete(D) : kind === 'selo' ? cdStkSelo(D) : cdStkDestaque(D); }
+
+/* ---------- artes do cardio, modelos inspirados nos novos do Strava (vermelho da marca no lugar do laranja) ---------- */
+const CDR = '#FF3B30';
+const cdTmin = s => { s = Math.round(s || 0); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? h + ' h ' + String(m).padStart(2, '0') + ' min' : m + ' min ' + x + ' s'; };
+function cdRows(D){
+  const r = []; if (D.hasD) r.push(['Distância', D.km + ' km']);
+  if (D.rate) r.push(D.pk ? ['Ritmo', D.rate + ' /km'] : ['Velocidade', D.rate + ' km/h']);
+  r.push(['Tempo', cdTmin(D.dur)]);
+  if (D.vel && !D.rate) r.push(['Velocidade', D.vel + ' km/h']); if (D.inc) r.push(['Inclinação', D.inc + '%']);
+  return r;
+}
+function cdTint(img, col){ const c = document.createElement('canvas'); c.width = img.naturalWidth || img.width; c.height = img.naturalHeight || img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height); return c; }
+// assinatura pequena da marca: guepardo + JAU TRAINING
+async function cdBrand(ctx, x, y, h, al){
+  const ch = await imgOf(LOGO_CH), tp = Math.round(h * .62), tw = cW(ctx, 'JAU TRAINING', tp, {sx: .86}), iw = ch ? h * 1.9 : 0, gap = ch ? h * .3 : 0, tot = iw + gap + tw;
+  const x0 = al === 'center' ? x - tot / 2 : al === 'right' ? x - tot : x;
+  if (ch) ctx.drawImage(ch, x0, y - h * .12, iw, iw * ch.height / ch.width);
+  cT(ctx, 'JAU TRAINING', x0 + iw + gap, y + h * .78, tp, {sx: .86}); return tot;
+}
+function cdRouteRed(ctx, segs, x, y, w, h, lw){ ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 10; const r = cdStkRouteCol(ctx, segs, x, y, w, h, lw, CDR); ctx.restore(); return r; }
+function cdStkRouteCol(ctx, segs, x, y, w, h, lw, col){
+  const z = 18, Q = segs.map(s => s.map(p => cdMerc(p, z))), F = Q.flat(), xs = F.map(q => q[0]), ys = F.map(q => q[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), bw = Math.max(1, Math.max(...xs) - x0), bh = Math.max(1, Math.max(...ys) - y0);
+  const s = Math.min(w / bw, h / bh), ox = x + (w - bw * s) / 2, oy = y + (h - bh * s) / 2, T = q => [ox + (q[0] - x0) * s, oy + (q[1] - y0) * s];
+  ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  Q.forEach(seg => { ctx.beginPath(); seg.forEach((q, i) => { const [a, b] = T(q); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.stroke(); });
+  return {top: oy, bottom: oy + bh * s, left: ox, right: ox + bw * s};
+}
+const cdL = {w: 600, fam: STB, sx: 1}, cdV = {w: 700, fam: STB, sx: 1};
+async function cdStkLista(D){
+  const W = 1080, X0 = 150, X1 = W - 150, c = document.createElement('canvas'), ctx = c.getContext('2d'), rows = cdRows(D), RP = 36, RH = 54, route = D.segs.length;
+  const yR = 40, RHt = route ? 760 : 0, yB = yR + RHt + (route ? 60 : 0), yRows = yB + 90;
+  c.width = W; c.height = yRows + rows.length * RH + 30; ctx.fillStyle = '#fff';
+  if (route) cdRouteRed(ctx, D.segs, X0, yR, X1 - X0, RHt, 12);
+  ctx.save(); stkShadow(ctx); ctx.fillStyle = '#fff'; await cdBrand(ctx, X0, yB, 58, 'left');
+  rows.forEach(([l, v], i) => { const y = yRows + i * RH + RP * .75, lw = cT(ctx, l, X0, y, RP, cdL), vw = cW(ctx, v, RP, cdV); cT(ctx, v, X1, y, RP, Object.assign({al: 'right'}, cdV));
+    ctx.save(); ctx.globalAlpha = .75; for (let x = X0 + lw + 16; x < X1 - vw - 14; x += 13){ ctx.beginPath(); ctx.arc(x, y - RP * .18, 2.6, 0, 7); ctx.fill(); } ctx.restore(); });
+  ctx.restore(); return blobOf(c);
+}
+async function cdStkColuna(D){
+  const W = 1080, c = document.createElement('canvas'), ctx = c.getContext('2d'), rows = cdRows(D).slice(0, 4), lo = await imgOf(LOGO_CI), route = D.segs.length;
+  const LH = 150, yRows = 40 + LH + 50, PH = 200, yRt = yRows + rows.length * PH + 10, RHt = route ? 520 : 0;
+  c.width = W; c.height = yRt + RHt + 40; ctx.fillStyle = '#fff';
+  ctx.save(); stkShadow(ctx); if (lo){ const lw = LH * lo.width / lo.height; ctx.drawImage(lo, (W - lw) / 2, 40, lw, LH); }
+  rows.forEach(([l, v], i) => { const y = yRows + i * PH; cT(ctx, l, W / 2, y + 40, 40, Object.assign({al: 'center'}, cdV)); cT(ctx, v, W / 2, y + 40 + 112, fitPx(ctx, v, 900, 110, 60, {sx: .86}), {al: 'center', sx: .86}); });
+  ctx.restore(); if (route) cdRouteRed(ctx, D.segs, 240, yRt, W - 480, RHt, 13);
+  return blobOf(c);
+}
+async function cdStkParciais(D){
+  const W = 1080, c = document.createElement('canvas'), ctx = c.getContext('2d'), ch = await imgOf(LOGO_CH);
+  const sp = D.kmT.map((t, i, a) => [String(i + 1), t - (i ? a[i - 1] : 0), 1000]); const rest = D.dist - D.kmT.length * 1000;
+  if (rest > 80) sp.push([(rest / 1000).toLocaleString('pt-BR', {maximumFractionDigits: 1}), D.dur - (D.kmT.length ? D.kmT[D.kmT.length - 1] : 0), rest]);
+  const pace = sp.map(([, s, d]) => s / d * 1000), best = Math.min(...pace), worst = Math.max(...pace);
+  const X0 = 120, X1 = W - 120, BX = 260, BX1 = X1 - 150, yT = 90, yS = yT + 70, RH = 62, yL = yS + sp.length * RH + 50;
+  c.width = W; c.height = yL + 150; ctx.fillStyle = '#fff';
+  ctx.save(); stkShadow(ctx); cT(ctx, 'Parciais por km', X0, yT, 58, {w: 800, sx: .9}); ctx.restore();
+  sp.forEach(([k, s, d], i) => { const y = yS + i * RH, p = pace[i], f = worst > best ? .28 + .72 * (worst - p) / (worst - best) : 1, bl = (BX1 - BX) * f;
+    ctx.save(); stkShadow(ctx); cT(ctx, k, X0, y + 30, 32, cdV); cT(ctx, cdClock(p), X1, y + 30, 32, Object.assign({al: 'right'}, cdV)); ctx.restore();
+    ctx.save(); ctx.fillStyle = CDR; const r = 15; ctx.beginPath(); ctx.moveTo(BX + r, y + 4); ctx.arcTo(BX + bl, y + 4, BX + bl, y + 34, r); ctx.arcTo(BX + bl, y + 34, BX, y + 34, r); ctx.arcTo(BX, y + 34, BX, y + 4, r); ctx.arcTo(BX, y + 4, BX + bl, y + 4, r); ctx.fill(); ctx.restore(); });
+  ctx.save(); stkShadow(ctx); if (ch){ const lw = 230, lh = lw * ch.height / ch.width; ctx.drawImage(ch, (W - lw) / 2, yL, lw, lh); } ctx.restore();
+  return blobOf(c);
+}
+async function cdStkPilulas(D){
+  const W = 1080, c = document.createElement('canvas'), ctx = c.getContext('2d'), ch = await imgOf(LOGO_CH), PX = 30, PH = 82, PF = {w: 700, fam: STB, sx: .86, sp: 1};
+  const dt = new Date(D.iso), mes = dt.toLocaleDateString('pt-BR', {month: 'short'}).replace('.', '');
+  const rows = [[{logo: 1}, {t: UPP(dt.getDate() + ' ' + mes + ' ' + dt.getFullYear())}, {t: UPP(D.mod)}]];
+  const st = cdRows(D).map(([l, v]) => ({t: UPP(l + ' ' + v)})); for (let i = 0; i < st.length; i += 2) rows.push(st.slice(i, i + 2));
+  const pw = p => p.logo ? PH * 2.2 : cW(ctx, p.t, 32, PF) + PX * 2, gap = 12, y0 = 30;
+  c.width = W; c.height = y0 + rows.length * (PH + gap) + 20; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3.5; stkShadow(ctx);
+  rows.forEach((row, r) => { const tot = row.reduce((a, p) => a + pw(p), 0) + gap * (row.length - 1); let x = (W - tot) / 2; const y = y0 + r * (PH + gap);
+    row.forEach(p => { const w = pw(p), rr = PH / 2; ctx.beginPath(); ctx.moveTo(x + rr, y); ctx.arcTo(x + w, y, x + w, y + PH, rr); ctx.arcTo(x + w, y + PH, x, y + PH, rr); ctx.arcTo(x, y + PH, x, y, rr); ctx.arcTo(x, y, x + w, y, rr); ctx.closePath(); ctx.stroke();
+      if (p.logo && ch){ const iw = w - 40, ih = iw * ch.height / ch.width; ctx.drawImage(ch, x + 20, y + (PH - ih) / 2, iw, ih); } else cT(ctx, p.t, x + w / 2, y + PH / 2 + 12, 32, Object.assign({al: 'center'}, PF)); x += w + gap; }); });
+  return blobOf(c);
+}
+async function cdStkTicket(D){
+  const W = 1080, c = document.createElement('canvas'), ctx = c.getContext('2d'), ch = await imgOf(LOGO_CH), dt = new Date(D.iso);
+  const wd = dt.toLocaleDateString('pt-BR', {weekday: 'long'}), dm = dt.toLocaleDateString('pt-BR', {day: 'numeric', month: 'short'}).replace('.', '') + '.';
+  const BW = 640, BH = 640, bx = (W - BW) / 2, by = 40, Z = 26;
+  c.width = W; c.height = by + BH + Z + 40; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; stkShadow(ctx);
+  ctx.beginPath(); ctx.moveTo(bx, by + BH); ctx.lineTo(bx, by); ctx.lineTo(bx + BW, by); ctx.lineTo(bx + BW, by + BH); const n = 14, zw = BW / n; for (let i = n - 1; i >= 0; i--){ ctx.lineTo(bx + i * zw + zw / 2, by + BH + Z); ctx.lineTo(bx + i * zw, by + BH); } ctx.stroke();
+  cT(ctx, 'JAU TRAINING', W / 2, by + 120, 56, {al: 'center', sx: .86});
+  if (ch){ const iw = 260, ih = iw * ch.height / ch.width, red = cdTint(ch, CDR); ctx.save(); ctx.shadowColor = 'transparent'; ctx.drawImage(red, (W - iw) / 2, by + 170, iw, ih); ctx.restore(); }
+  cT(ctx, wd, W / 2, by + 420, fitPx(ctx, wd, BW - 80, 84, 50, {w: 800, sx: .9}), {al: 'center', w: 800, sx: .9});
+  cT(ctx, dm, W / 2, by + 480, 34, Object.assign({al: 'center'}, cdL));
+  const ln = [D.mod, D.hasD ? D.km + ' km' : '', cdTmin(D.dur)].filter(Boolean).join(' · ');
+  cT(ctx, ln, W / 2, by + 560, fitPx(ctx, ln, BW - 80, 34, 22, cdV), Object.assign({al: 'center'}, cdV));
+  return blobOf(c);
+}
+async function cdStkLateral(D){
+  const W = 1080, H = 1500, c = document.createElement('canvas'), ctx = c.getContext('2d'), rows = cdRows(D).concat([['Data', D.date]]);
+  c.width = W; c.height = H; ctx.fillStyle = '#fff';
+  ctx.save(); stkShadow(ctx); await cdBrand(ctx, 120, 90, 60, 'left'); ctx.restore();
+  cdRouteRed(ctx, D.segs, 120, 260, 640, 1000, 13);
+  const groups = []; for (let i = 0; i < rows.length; i += 2) groups.push(rows.slice(i, i + 2));
+  const gh = (H - 260 - 120) / Math.max(3, groups.length);
+  ctx.save(); stkShadow(ctx);
+  groups.forEach((g, i) => { const yb = H - 120 - i * gh; g.forEach(([l, v], j) => { ctx.save(); ctx.translate(900 + j * 58, yb); ctx.rotate(-Math.PI / 2); const lw = cT(ctx, l, 0, 0, 34, cdL); cT(ctx, v, lw + 22, 0, 34, cdV); ctx.restore(); }); });
+  ctx.restore(); return blobOf(c);
+}
+async function cdStkMake(kind, D){ await stkFonts(); const f = {rota: cdStkRota, lista: cdStkLista, coluna: cdStkColuna, parciais: cdStkParciais, pilulas: cdStkPilulas, ticket: cdStkTicket, lateral: cdStkLateral, manchete: cdStkManchete, selo: cdStkSelo}[kind] || cdStkDestaque; return f(D); }
 function cdStkHTML(l){
   const ks = cdStkKinds(l);
   return `<div class="cdstk"><p class="eyebrow">Para postar</p><div class="stk-car" id="cdstk-car" role="group" aria-label="Modelos da imagem. Arraste para o lado para trocar.">
