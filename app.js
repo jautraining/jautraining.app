@@ -4633,7 +4633,7 @@ function progBox(ex, dr, mini){
   if (!progEligible(ex, dr)) return '';
   const k = dr.prog, p = k && PROG[k];
   /* versão compacta: exercício concluído e recolhido */
-  if (mini && p) return `<div class="progbox mini ${k}"><span class="progic" aria-hidden="true">${p.ic}</span><b>${p.now}</b><button type="button" class="linkbtn" data-act="prog" data-ex="${ex.id}" data-v="">Mudar</button></div>`;
+  if (mini && p) return `<div class="progbox mini ${k}"><span class="progic" aria-hidden="true">${p.ic}</span><div class="progtx"><b>${p.now}</b>${k === 'up' ? '<small>1 kg a mais já conta</small>' : ''}</div><button type="button" class="linkbtn" data-act="prog" data-ex="${ex.id}" data-v="">Mudar</button></div>`;
   if (mini) return `<div class="progbox ask mini"><p><b>Bateu o topo em todas as séries.</b> Como foi a execução?</p>
     <div class="progopts" role="radiogroup" aria-label="Como foi a execução">${Object.keys(PROG).map(x => `<button type="button" class="progopt ${x}" role="radio" aria-checked="false" data-act="prog" data-ex="${ex.id}" data-v="${x}" aria-label="${PROG[x].lbl}">${PROG_CURTO[x]}</button>`).join('')}</div></div>`;
   if (p) return `<div class="progbox ${k}"><span class="progic" aria-hidden="true">${p.ic}</span><div class="progtx"><b>${p.now}</b><small>${k === 'up' ? progUpSub(ex) : p.sub}</small></div><button type="button" class="linkbtn" data-act="prog" data-ex="${ex.id}" data-v="">Mudar</button></div>`;
