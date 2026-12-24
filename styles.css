@@ -2567,3 +2567,8 @@ body.cdopen .v-cardio{padding-bottom:28px}
 .cdmods .btn{padding:6px 11px;font-size:.8rem}
 .cdmods .btn{flex:1 1 0;min-width:0;padding:6px 4px;justify-content:center}
 .cdmods{overflow:visible}
+/* formatos de cardio */
+.cdfrow.cd3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.cdfmt{background:color-mix(in srgb,var(--accent) 16%,transparent)!important;color:var(--ink)!important}
+.cdauto.cdtip{margin-top:-6px}
+#cdf-pace:not([hidden]){color:var(--ink);font-weight:600}
