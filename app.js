@@ -1643,8 +1643,8 @@ function tecSub(ex, si, s, np, conj){
 const trainOpen = () => { const m = (db.draftMeta || {})[draftKey()]; return !!m && Date.now() - m < 6 * 3600e3; };
 function startHTML(d){
   const ns = d.ex.reduce((a, ex) => a + targets(ex).length, 0), has = Object.keys(db.drafts[draftKey()] || {}).some(x => x !== '__cardio');
-  return `<button type="button" class="photobtn" data-act="sum-open">${ICON_CAM}<span><b>Ficha do dia numa tela só</b><small>Para mostrar ao professor da academia ou tirar foto</small></span></button>${cardioCard(d, 'start')}
-    <button type="button" class="btn block startbtn" data-act="train-start"><span class="st-ic">${ICON_PLAY}</span><span><b>${has ? 'Continuar de onde parei' : 'Começar treino'}</b><small>${[d.ex.length ? d.ex.length + (d.ex.length === 1 ? ' exercício' : ' exercícios') + ' · ' + ns + ' séries · cerca de ' + Math.max(15, Math.round(ns * 2.6 / 5) * 5) + ' min' : '', (d.mob || []).length ? d.mob.length + ' de mobilidade' : ''].filter(Boolean).join(' · ')}</small></span></button>`;
+  return `<button type="button" class="photobtn" data-act="sum-open">${ICON_CAM}<span><b>Ficha do dia numa tela só</b><small>Para mostrar ao professor da academia ou tirar foto</small></span></button>
+    <button type="button" class="btn block startbtn" data-act="train-start"><span class="st-ic">${ICON_PLAY}</span><span><b>${has ? 'Continuar de onde parei' : 'Começar treino'}</b><small>${[d.ex.length ? d.ex.length + (d.ex.length === 1 ? ' exercício' : ' exercícios') + ' · ' + ns + ' séries · cerca de ' + Math.max(15, Math.round(ns * 2.6 / 5) * 5) + ' min' : '', (d.mob || []).length ? d.mob.length + ' de mobilidade' : ''].filter(Boolean).join(' · ')}</small></span></button>${cardioCard(d, 'start')}`;
 }
 /* som no fim do descanso (o iPhone não deixa app web vibrar; o som toca com o app aberto) */
 let AC = null;
@@ -2219,7 +2219,7 @@ async function cdStkDestaque(D){
 
 /* ---------- artes do cardio, modelos inspirados nos novos do Strava (vermelho da marca no lugar do laranja) ---------- */
 const CDR = '#FF3B30';
-const cdTmin = s => { s = Math.round(s || 0); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? h + ' h ' + String(m).padStart(2, '0') + ' min' : m + ' min ' + x + ' s'; };
+const cdTmin = s => { s = Math.round(s || 0); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? h + ' h ' + String(m).padStart(2, '0') + ' min' : m + ' min' + (x ? ' ' + x + ' s' : ''); };
 function cdRows(D){
   const r = []; if (D.hasD) r.push(['Distância', D.km + ' km']);
   if (D.rate) r.push(D.pk ? ['Ritmo', D.rate + ' /km'] : ['Velocidade', D.rate + ' km/h']);
@@ -2753,8 +2753,8 @@ function cardioExtraHTML(){ return `<button type="button" class="cdextra" data-a
 // seção de cardio na Evolução
 function cardioEvo(st){
   const ls = (st.logs || []).filter(l => l.cardioOnly && l.cardio).sort((a, b) => a.date < b.date ? 1 : -1);
-  const head = `<div class="sechd"><p class="eyebrow">Cardio</p>${isP() ? '' : '<button type="button" class="linkbtn" data-act="cd-open" data-v="extra">+ Registrar</button>'}</div>`;
-  if (!ls.length) return `<section class="card cdevo">${head}<p class="small muted">Quando você registrar um cardio, os números aparecem aqui: sessões, minutos por semana e km.</p></section>`;
+  const head = `<div class="sechd"><p class="eyebrow">Cardio</p></div>`;
+  if (!ls.length) return '';
   const m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0); const mes = ls.filter(l => new Date(l.date) >= m0);
   const tot = a => ({n: a.length, min: Math.round(a.reduce((s, l) => s + (l.cardio.dur || 0), 0) / 60), km: a.reduce((s, l) => s + (l.cardio.dist || 0), 0)});
   const t = tot(mes), ws = weekStart(new Date()), wk = Array.from({length: 8}, (_, i) => { const a = new Date(+ws - (7 - i) * 7 * DAY_MS), b = new Date(+a + 7 * DAY_MS); return Math.round(ls.filter(l => { const d = new Date(l.date); return d >= a && d < b; }).reduce((s, l) => s + (l.cardio.dur || 0), 0) / 60); });
@@ -5193,8 +5193,8 @@ function studentView(){
     body = cardioList(d).length ? cardioCard(d, 'solo') : `<div class="restday"><h3>${esc(d.title || (noFicha(st) ? 'Sua ficha está sendo montada' : 'Sem treino neste dia'))}</h3>
       <p>${isCardio ? esc(st.cardio || 'Dia de cardio.') : (d.title ? 'Dia de recuperação. Sono, hidratação e alimentação também fazem parte do treino.' : noFicha(st) ? 'Assim que o personal terminar, seus treinos aparecem aqui, dia a dia.' : 'O personal ainda não montou o treino deste dia.')}</p></div>`;
   } else {
-    body = !trainOpen() ? planCard(st) + startHTML(d) : `<button type="button" class="photobtn" data-act="sum-open">${ICON_CAM}<span><b>Ficha do dia numa tela só</b><small>Para mostrar ao professor da academia ou tirar foto</small></span></button>${cardioCard(d, true)}${mobHTML(d)}<div class="list">${d.ex.map((ex, i) => exCard(st, ex, i)).join('')}</div>
-      ${muscleCard(d, 'O que foi treinado hoje', true)}
+    body = !trainOpen() ? planCard(st) + startHTML(d) : `<button type="button" class="photobtn" data-act="sum-open">${ICON_CAM}<span><b>Ficha do dia numa tela só</b><small>Para mostrar ao professor da academia ou tirar foto</small></span></button>${mobHTML(d)}<div class="list">${d.ex.map((ex, i) => exCard(st, ex, i)).join('')}</div>
+      ${cardioCard(d, true)}${muscleCard(d, 'O que foi treinado hoje', true)}
       <div id="finish-area"><button class="btn block" type="button" data-act="finish">Concluir e salvar treino</button></div>`;
   }
   return `<main class="wrap">${mini}
@@ -5209,7 +5209,7 @@ function studentView(){
       <div><p class="eyebrow">${df.f}${seq ? (state.day === nxt ? ' · próximo da sequência' : '') : (state.day === todayKey ? ' · hoje' : '')}</p><h2 class="serif">${esc(d.title || (noFicha(st) ? 'Em montagem' : '—'))}</h2></div>
       <div class="dhr">${trainOpen() ? wclockHTML() : ''}${d.ex.length ? `<span class="prog" id="prog">${progText(d)}</span>` : ''}</div>
     </header>
-    ${newProtoMsg(st, state.day)}${body}${cardioExtraHTML()}${guide()}
+    ${newProtoMsg(st, state.day)}${body}${guide()}
     <p class="foot">Protocolo de treino fiscalizado e supervisionado pelo profissional Marcelo Júnior, CREF RJ-056749</p>
   </main>${state.sumOpen && d.ex.length ? `<div class="sumov" role="dialog" aria-modal="true" aria-label="Resumo do treino"><div class="sumov-in"><div class="sumov-top"><span class="small muted">Mostre ao professor ou tire uma foto</span><button type="button" class="icon" data-act="sum-close">Fechar</button></div>${summaryCard(st, d, df)}</div></div>` : ''}${onboardHTML(st)}`;
 }
