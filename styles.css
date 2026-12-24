@@ -2339,3 +2339,7 @@ h1,h2,.serif,.pcv-name,.bignum{font-weight:800!important}h3{font-weight:700!impo
 .anrconf{margin-top:12px;padding:12px;border-radius:14px;border:1px solid var(--line);background:rgba(0,0,0,.12)}
 .anrconf p{margin:0 0 10px}
 .anreq .row{gap:10px;flex-wrap:wrap;margin-top:12px}
+/* parabéns quando o volume sobe em relação ao último treino igual */
+.volup{display:flex;align-items:flex-start;gap:10px;margin:10px 0 6px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,#2fbf71 14%,transparent);border:1px solid color-mix(in srgb,#2fbf71 38%,transparent);font-size:.9rem;line-height:1.4}
+.volup svg{width:20px;height:20px;flex:none;color:#2fbf71;margin-top:1px}
+.volup b{font-weight:800}

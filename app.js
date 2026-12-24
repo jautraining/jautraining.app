@@ -1943,11 +1943,25 @@ function attentionHTML(){
 }
 function nextProto(p){ p = String(p || 'Protocolo 0'); const m = p.match(/(\d+)\s*$/); return m ? p.replace(/(\d+)\s*$/, String(+m[1] + 1)) : p + ' 2'; }
 function touchStart(){ db.draftMeta = db.draftMeta || {}; const k = draftKey(); if (!db.draftMeta[k]) db.draftMeta[k] = Date.now(); db.draftEdit = db.draftEdit || {}; db.draftEdit[k] = Date.now(); }
+function sessVol(l){
+  let sets = 0, vol = 0;
+  (l.entries || []).forEach(e => (e.sets || []).forEach(x => { if (!x.done) return; sets++; if ((x.type || 'trab') !== 'trab') return; (x.parts || []).forEach((p, pi) => { if ((e.meas && e.meas[pi] === 'tempo') || plE(e, pi)) return; const kg = numKg(p.kg), r = parseInt(p.reps) || 0; vol += partVol(p, kg, r); }); }));
+  return {sets, vol: Math.round(vol)};
+}
 function doneData(st){
   const l = st.logs.find(x => x.id === state.done.logId); if (!l) return null;
-  let sets = 0, vol = 0;
-  l.entries.forEach(e => e.sets.forEach(x => { if (!x.done) return; sets++; if ((x.type || 'trab') !== 'trab') return; x.parts.forEach((p, pi) => { if ((e.meas && e.meas[pi] === 'tempo') || plE(e, pi)) return; const kg = numKg(p.kg), r = parseInt(p.reps) || 0; vol += partVol(p, kg, r); }); }));
-  return {l, sets, vol: Math.round(vol)};
+  const s = sessVol(l);
+  return {l, sets: s.sets, vol: s.vol, up: volUp(st, l, s.vol)};
+}
+/* quanto o volume load subiu em relação à última vez que o aluno fez ESTE treino (mesmo dia da ficha, mesmo protocolo).
+   Só devolve número quando subiu pelo menos 1%; se manteve ou caiu, devolve 0 e nada aparece. */
+function volUp(st, l, vol){
+  if (!vol) return 0;
+  const prev = (st.logs || []).filter(x => !x.cardioOnly && x.id !== l.id && x.date < l.date && (l.day ? x.day === l.day : !!l.title && x.title === l.title) && (!l.protocol || !x.protocol || x.protocol === l.protocol))
+    .sort((a, b) => a.date < b.date ? 1 : -1)[0];
+  // se da última vez o treino ficou pela metade (bem menos séries), a comparação não é justa: não mostra
+  if (!prev) return 0; const ps = sessVol(prev), pv = ps.vol, ns = sessVol(l).sets; if (!pv || ps.sets < ns * .8) return 0;
+  const pct = Math.round((vol - pv) / pv * 100); return pct >= 1 ? pct : 0;
 }
 function doneView(st){
   const dd = doneData(st); if (!dd){ state.done = null; return studentView(); }
@@ -1960,6 +1974,7 @@ function doneView(st){
   return `<main class="wrap">
     <section class="card stkcard">
       <div><p class="eyebrow">Treino concluído</p><h2 class="stk-h">Mandou bem, ${esc(st.name.split(' ')[0])}!</h2>
+        ${dd.up ? `<p class="volup">${ICON_TREND}<span><b>Parabéns! Você evoluiu ${dd.up}% em volume</b> em relação ao último treino ${esc(l.title || 'deste dia')}.</span></p>` : ''}
         <p class="small muted">${f.week}º treino da semana${f.streak ? ' · ' + f.streak + (f.streak === 1 ? ' semana' : ' semanas') + ' de sequência' : ''}${l.dur ? ' · ' + durTxt(l.dur) + ' de treino' : ''}</p></div>
       <div class="stk-car" id="stk-car" role="group" aria-label="Modelos da imagem. Arraste para o lado para trocar.">
         ${STK_STYLES.map(k => `<div class="stk-prev stk-slide"><img id="stk-img-${k}" alt="Imagem do treino, modelo ${STK_NAMES[k]}" hidden><p class="small stk-wait">Gerando imagem…</p><span class="stk-name">${STK_NAMES[k]}</span></div>`).join('')}
@@ -1973,6 +1988,7 @@ function doneView(st){
     <button class="btn block ghost" type="button" data-act="done-close">Voltar ao app</button>
   </main>`;
 }
+const ICON_TREND = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>';
 const LOGO_CH = 'img/logo-guepardo.webp';
 const LOGO_CI = 'img/logo-circulo.webp';
 /* ---------- novos modelos da imagem de fim de treino (adesivos brancos, fundo transparente) ---------- */
@@ -2026,7 +2042,7 @@ function stkData(st, dd){
   const prc = x => typeof prReal === 'function' ? (prReal(st).bySess[x.id] || 0) : new Set((prHistory(st).prs[x.id] || []).map(p => p.libId)).size;
   const ps = x => { const s = logStats(x); return {vol: s.vol, sets: s.sets, dur: x.dur || 0, prs: prc(x), date: new Date(x.date)}; };
   const f = freqStats(st);
-  return {title: l.title || 'Treino', date: new Date(l.date), n: idx + 1, now: Object.assign(ps(l), {vol: dd.vol, sets: dd.sets}), prev: prev ? ps(prev) : null,
+  return {up: dd.up || 0, title: l.title || 'Treino', date: new Date(l.date), n: idx + 1, now: Object.assign(ps(l), {vol: dd.vol, sets: dd.sets}), prev: prev ? ps(prev) : null,
     eff: l.effort ? effTxt(l.effort) : '', nEx: (l.entries || []).length, streak: f.streak, hist: logs.slice(Math.max(0, idx - 7), idx + 1).map(x => logStats(x).vol), pr: topPR(st, l)};
 }
 
@@ -2044,8 +2060,9 @@ async function stkManchete(D){
   const rw = (lab, p) => p * 1.15 + 12 + cW(ctx, lab, p, RL) + 22 + cW(ctx, rVal, p, RV);
   let rLab = 'RECORDE BATIDO', rp = 26;
   if (pr){ while (rp > 20 && rw(rLab, rp) > W - PAD * 2) rp--; if (rw(rLab, rp) > W - PAD * 2){ rLab = 'RECORDE'; rp = 26; while (rp > 14 && rw(rLab, rp) > W - PAD * 2) rp--; } }
-  const yRec = yVal + 70;
-  c.width = W; c.height = (pr ? yRec : yVal) + 40;
+  const upL = 'VS. ÚLTIMO TREINO', upV = D.up ? '+' + D.up + '% NO VOLUME' : '', yUp = yVal + 70;
+  const yRec = (D.up ? yUp : yVal) + 70;
+  c.width = W; c.height = (pr ? yRec : D.up ? yUp : yVal) + 40;
   ctx.fillStyle = '#fff'; stkShadow(ctx);
   cT(ctx, name, W / 2, yB, px, Object.assign({al: 'center'}, TO));
   ctx.save(); ctx.globalAlpha = .7; ctx.fillRect(PAD, yLine, W - PAD * 2, 3); ctx.restore();
@@ -2060,11 +2077,18 @@ async function stkManchete(D){
     ctx.save(); ctx.globalAlpha = .85; cT(ctx, l, xx, yCols, 22, Object.assign({al}, LB)); ctx.restore();
     cT(ctx, v, xx, yVal, vps[i], {sx: .82, al}); x += wt[i] * U; });
   if (ch) ctx.drawImage(ch, W - PAD - ww, yCols - 22 + (yVal - yCols + 22 - h2) / 2 + 4, ww, h2);
+  if (D.up){ const ic = upArrow(ctx, PAD - 2, yUp + 2, 26), xl = PAD + ic + 10;
+    ctx.save(); ctx.globalAlpha = .85; const lw = cT(ctx, upL, xl, yUp, 26, RL); ctx.restore();
+    cT(ctx, upV, xl + lw + 22, yUp, 26, RV); }
   if (pr){ const ic = trof(ctx, PAD - 2, yRec + 2, rp), xl = PAD + ic + 10;
     ctx.save(); ctx.globalAlpha = .85; const lw = cT(ctx, rLab, xl, yRec, rp, RL); ctx.restore();
     cT(ctx, rVal, xl + lw + 22, yRec, rp, RV); }
   return blobOf(c);
 }
+// seta de subida (mesmo tamanho do troféu), desenhada no canvas
+function upArrow(ctx, x, yBase, px){ const s = Math.round(px * 1.15), y = yBase - s * .86; ctx.save(); ctx.translate(x, y); ctx.scale(s / 24, s / 24);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.8; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.stroke(new Path2D('M3 17l6-6 4 4 8-8')); ctx.stroke(new Path2D('M15 7h6v6')); ctx.restore(); return s; }
 // 3. COMPARATIVO: último treino x hoje (ref. tabela do capacete)
 // 4. SELO: frase, logo circular e o número do treino (ref. "Your body will thank you")
 async function stkSelo(D){
@@ -2079,7 +2103,8 @@ async function stkSelo(D){
     if (ls.some(l => cW(ctx, l, p, TO) > LW)) return; const need = ls.length * p * CAP + (ls.length - 1) * p * .32;
     if (need > 190) return; if (!T || p > T.px + 4) T = {lines: ls, px: p}; });
   if (!T) T = {lines: [nm], px: fitPx(ctx, nm, LW, 80, 14, TO)};
-  const vol = kgTxt(D.now.vol) + ' KG', vp = fitPx(ctx, vol, LW, 64, 34, {sx: .8});
+  const vol = kgTxt(D.now.vol) + ' KG', upT = D.up ? '+' + D.up + '%' : '', upW = p => upT ? cW(ctx, upT, Math.round(p * .6), {sx: .8}) + Math.round(p * .6 * 1.15) + 22 : 0;
+  let vp = 64; while (vp > 34 && cW(ctx, vol, vp, {sx: .8}) + upW(vp) > LW) vp -= 2;
   const lg = T.px * .32, hTitle = T.lines.length * T.px * CAP + (T.lines.length - 1) * lg;
   const leftNeed = hTitle + 34 + vp * CAP + 14 + LP * CAP;
   const pr = D.now.prs && D.pr, EX = {w: 800, fam: STB, sx: 1, sp: 1};
@@ -2090,8 +2115,9 @@ async function stkSelo(D){
   c.width = W; c.height = H; ctx.fillStyle = '#fff'; stkShadow(ctx);
   // esquerda: nome no topo, volume na base
   T.lines.forEach((ln, i) => cT(ctx, ln, X0, y0 + T.px * CAP + i * (T.px * CAP + lg), T.px, TO));
-  ctx.save(); ctx.globalAlpha = .85; cT(ctx, 'VOLUME LOAD', X0, y0 + Hb, LP, LAB); ctx.restore();
-  cT(ctx, vol, X0, y0 + Hb - LP * CAP - 14, vp, {sx: .8});
+  ctx.save(); ctx.globalAlpha = .85; const vlw = cT(ctx, 'VOLUME LOAD', X0, y0 + Hb, LP, LAB); ctx.restore();
+  const vw2 = cT(ctx, vol, X0, y0 + Hb - LP * CAP - 14, vp, {sx: .8});
+  if (upT){ const up = Math.round(vp * .6), yb = y0 + Hb - LP * CAP - 14, ic = upArrow(ctx, X0 + vw2 + 14, yb + 2, up); cT(ctx, upT, X0 + vw2 + 14 + ic + 6, yb, up, {sx: .8}); }
   // meio: logo com a altura do bloco
   const L = Math.min(Hb, 300), lw = ci ? L * ci.width / ci.height : L, mid = ((X0 + LW) + (XR - RW)) / 2;
   if (ci) ctx.drawImage(ci, mid - lw / 2, y0 + (Hb - L) / 2, lw, L);
@@ -2122,7 +2148,8 @@ async function stkDestaque(D){
   let sub = hasPr ? `RECORDE BATIDO · ${prV}` : 'TREINO CONCLUÍDO', spx = fitPx(ctx, sub, bw - (hasPr ? 40 : 0), 28, 16, TP);
   if (hasPr && spx < 22){ sub = `RECORDE · ${prV}`; spx = fitPx(ctx, sub, bw - 40, 28, 16, TP); }
   const yTop = 40 + tpx * .72, yName = yTop + 40 + px * .74, ySub = yName + px * .22 + 22 + spx * .72;
-  const LWd = 190, LH = lo ? LWd * lo.height / lo.width : 0, yLogo = ySub + 40;
+  const upS = D.up ? `+${D.up}% DE VOLUME VS. ÚLTIMO TREINO` : '', upx = D.up ? Math.min(spx, fitPx(ctx, upS, bw - 40, 28, 16, TP)) : 0, yUp = ySub + 22 + upx * .72 + 8;
+  const LWd = 190, LH = lo ? LWd * lo.height / lo.width : 0, yLogo = (D.up ? yUp : ySub) + 40;
   c.width = W; c.height = yLogo + LH + 36;
   ctx.fillStyle = '#fff'; stkShadow(ctx);
   top.forEach((s, i) => { const al = top.length === 1 ? 'center' : i === 0 ? 'left' : i === top.length - 1 ? 'right' : 'center';
@@ -2131,6 +2158,7 @@ async function stkDestaque(D){
   if (hasPr){ const sw = cW(ctx, sub, spx, TP), ic = Math.round(spx * 1.15), x = W / 2 - (ic + 10 + sw) / 2;
     trof(ctx, x, ySub + 2, spx); cT(ctx, sub, x + ic + 10, ySub, spx, TP); }
   else cT(ctx, sub, W / 2, ySub, spx, Object.assign({al: 'center'}, TP));
+  if (D.up){ const sw = cW(ctx, upS, upx, TP), ic = Math.round(upx * 1.15), x = W / 2 - (ic + 10 + sw) / 2; upArrow(ctx, x, yUp + 2, upx); cT(ctx, upS, x + ic + 10, yUp, upx, TP); }
   if (lo) ctx.drawImage(lo, (W - LWd) / 2, yLogo, LWd, LH);
   return blobOf(c);
 }
@@ -2179,7 +2207,7 @@ function fitOneLine(ctx, text, max){
   let t = text; while (t.length > 1 && ctx.measureText(t + '…').width > max) t = t.slice(0, -1);
   return t.trimEnd() + '…';
 }
-async function makeSticker(title, vol, sets, pr, align){
+async function makeSticker(title, vol, sets, pr, align, up){
   const LEFT = align === 'left';
   const serif = '"Inter Tight", Inter, "Helvetica Neue", Arial, sans-serif', sans = 'Inter, "Helvetica Neue", Arial, sans-serif';
   try { await Promise.all(['800 120px "Inter Tight"', '800 100px Inter', '700 60px Inter', '500 40px Inter'].map(f => document.fonts.load(f))); } catch(e){}
@@ -2203,18 +2231,24 @@ async function makeSticker(title, vol, sets, pr, align){
   ctx.fillStyle = '#FFFFFF'; ctx.textBaseline = 'alphabetic';
   ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 22; ctx.shadowOffsetY = 3;
   ctx.drawImage(logo, LEFT ? PAD : (W - logoW) / 2, yLogo, logoW, logoH);
-  const volTxt = vol.toLocaleString('pt-BR'), setTxt = String(sets), setLbl = sets === 1 ? 'Série' : 'Séries';
-  ctx.font = `800 112px ${sans}`; const wNum = ctx.measureText(volTxt).width, wSet = ctx.measureText(setTxt).width;
-  ctx.font = `700 48px ${sans}`; const wUnit = ctx.measureText('kg').width;
-  ctx.font = `500 40px ${sans}`; const wLbl = ctx.measureText('Volume load').width, wSetLbl = ctx.measureText(setLbl).width;
+  const volTxt = vol.toLocaleString('pt-BR'), setTxt = String(sets), setLbl = sets === 1 ? 'Série' : 'Séries', upTxt = up ? '+' + up + '%' : '', upLbl = 'vs. último treino';
+  // com a 3ª coluna, os números diminuem até as três caberem na largura
+  let NP = 112, UP = 48, LP = 40, GAP = 110, wNum, wSet, wUnit, wLbl, wSetLbl, wUp = 0, wUpLbl = 0;
+  const meas = () => { ctx.font = `800 ${NP}px ${sans}`; wNum = ctx.measureText(volTxt).width; wSet = ctx.measureText(setTxt).width; wUp = upTxt ? ctx.measureText(upTxt).width : 0;
+    ctx.font = `700 ${UP}px ${sans}`; wUnit = ctx.measureText('kg').width; ctx.font = `500 ${LP}px ${sans}`; wLbl = ctx.measureText('Volume load').width; wSetLbl = ctx.measureText(setLbl).width; wUpLbl = upTxt ? ctx.measureText(upLbl).width : 0; };
+  meas();
+  const cW1 = () => Math.max(wNum + 12 + wUnit, wLbl), cW2 = () => Math.max(wSet, wSetLbl), cW3 = () => Math.max(wUp, wUpLbl);
+  if (upTxt){ GAP = 70; while (NP > 70 && cW1() + cW2() + cW3() + GAP * 2 > MAX){ NP -= 4; UP = Math.round(NP * .43); LP = Math.max(30, Math.round(NP * .36)); meas(); } }
   const wVol = wNum + 12 + wUnit;
-  let xVolLbl, xVol, xSetLbl, xSet;
-  if (LEFT){ const x2 = PAD + Math.max(wVol, wLbl) + 110; xVolLbl = PAD; xVol = PAD; xSetLbl = x2; xSet = x2; }
+  let xVolLbl, xVol, xSetLbl, xSet, xUpLbl = 0, xUp = 0;
+  if (LEFT){ const x2 = PAD + cW1() + GAP; xVolLbl = PAD; xVol = PAD; xSetLbl = x2; xSet = x2; if (upTxt){ const x3 = x2 + cW2() + GAP; xUpLbl = x3; xUp = x3; } }
+  else if (upTxt){ const free = MAX - cW1() - cW2() - cW3(), g = free / 2, c1 = PAD + cW1() / 2, c2 = PAD + cW1() + g + cW2() / 2, c3 = W - PAD - cW3() / 2;
+    xVolLbl = c1 - wLbl / 2; xVol = c1 - wVol / 2; xSetLbl = c2 - wSetLbl / 2; xSet = c2 - wSet / 2; xUpLbl = c3 - wUpLbl / 2; xUp = c3 - wUp / 2; }
   else { const cx1 = W * 0.31, cx2 = W * 0.69; xVolLbl = cx1 - wLbl / 2; xVol = cx1 - wVol / 2; xSetLbl = cx2 - wSetLbl / 2; xSet = cx2 - wSet / 2; }
   ctx.textAlign = 'left';
-  ctx.font = `500 40px ${sans}`; ctx.fillText('Volume load', xVolLbl, ySL); ctx.fillText(setLbl, xSetLbl, ySL);
-  ctx.font = `800 112px ${sans}`; ctx.fillText(volTxt, xVol, ySN); ctx.fillText(setTxt, xSet, ySN);
-  ctx.font = `700 48px ${sans}`; ctx.fillText('kg', xVol + wNum + 12, ySN);
+  ctx.font = `500 ${LP}px ${sans}`; ctx.fillText('Volume load', xVolLbl, ySL); ctx.fillText(setLbl, xSetLbl, ySL); if (upTxt) ctx.fillText(upLbl, xUpLbl, ySL);
+  ctx.font = `800 ${NP}px ${sans}`; ctx.fillText(volTxt, xVol, ySN); ctx.fillText(setTxt, xSet, ySN); if (upTxt) ctx.fillText(upTxt, xUp, ySN);
+  ctx.font = `700 ${UP}px ${sans}`; ctx.fillText('kg', xVol + wNum + 12, ySN);
   ctx.textAlign = LEFT ? 'left' : 'center'; const tx = LEFT ? PAD : W / 2;
   ctx.font = `500 40px ${sans}`; ctx.fillText('Treino concluído', tx, yTL);
   ctx.font = `800 ${fs}px ${serif}`; ctx.fillText(tTxt, tx, yT);
@@ -2240,7 +2274,7 @@ async function renderSticker(){
     for (const sty of STK_STYLES){
       const ck = dd.l.id + '|' + sty;
       if (!STKCACHE[ck]){
-        const blob = sty === 'center' || sty === 'left' ? await makeSticker(dd.l.title || 'Treino', dd.vol, dd.sets, topPR(st, dd.l), sty) : await makeSticker2(sty, stkData(st, dd));
+        const blob = sty === 'center' || sty === 'left' ? await makeSticker(dd.l.title || 'Treino', dd.vol, dd.sets, topPR(st, dd.l), sty, dd.up) : await makeSticker2(sty, stkData(st, dd));
         if (!blob) continue;
         STKCACHE[ck] = {logId: dd.l.id, key: ck, blob, url: URL.createObjectURL(blob), name: `treino-jau-training-${stamp}-${sty === 'left' ? 'esquerda' : sty === 'center' ? 'centro' : sty}.png`};
       }
