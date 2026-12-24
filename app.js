@@ -2700,6 +2700,7 @@ function cardioView(st){
       ${fromLive ? '' : presHTML}
       ${f.how === 'gps' && f.route ? cardioDetail({cardio: {mod: f.mod, how: 'gps', dur: f.dur, dist: f.dist, kmT: f.kmT, route: f.route}}) : ''}
       <label class="cdf">Modalidade<select data-cdf="mod">${mods.map(m => `<option ${m === f.mod ? 'selected' : ''}>${esc(m)}</option>`).join('')}${f.mod && !mods.includes(f.mod) ? `<option selected>${esc(f.mod)}</option>` : ''}</select></label>
+      ${f.mod === 'Outro' ? `<label class="cdf"><span>Qual?</span><input data-cdf="modx" value="${esc(f.modx || '')}" placeholder="Ex.: Transport, trilha, aula de bike"></label>` : ''}
       ${fromLive ? '' : `<fieldset class="cdf cdwhen"><legend>Formato</legend><div class="cdseg">${Object.keys(CD_FMT).map(k => `<button type="button" data-act="cdf-fmt" data-v="${k}" aria-pressed="${(f.fmt || 'cont') === k}">${k === 'hiit' ? 'Intervalado' : CD_FMT_CURTO[k]}</button>`).join('')}</div></fieldset>`}
       ${f.how === 'gps' ? '' : f.fmt === 'longo' ? `<div class="cdfrow"><label class="cdf ${CDV.err && CDV.errK === 'dist' ? 'miss' : ''}"><span>Distância (km)</span><input inputmode="decimal" data-cdf="distKm" value="${esc(f.distKm || '')}" placeholder="Ex.: 15"></label><label class="cdf ${CDV.err && CDV.errK === 'dur' ? 'miss' : ''}"><span>Tempo total</span><input inputmode="text" data-cdf="durM" value="${esc(f.durM || '')}" placeholder="Ex.: 2:45"></label></div>
         <p class="cdauto" id="cdf-pace" ${cdPaceHint(f) ? '' : 'hidden'}>${esc(cdPaceHint(f))}</p><p class="cdauto cdtip">Tempo em horas e minutos, como 2:45. Ou só os minutos, como 165.</p>`
@@ -2754,7 +2755,7 @@ function cdSave(st){
   const wk = f.how === 'manual' ? (f.when || 'hoje') : 'hoje', past = wk === 'ontem' || (wk === 'outro' && f.date && f.date !== isoToday());
   const when = wk === 'ontem' ? new Date(Date.now() - 864e5) : past ? new Date(f.date + 'T12:00:00') : new Date();
   const dayK = past ? ['dom','seg','ter','qua','qui','sex','sab'][when.getDay()] : (f.day || state.day);
-  const c = {mod: f.mod || 'Cardio', how: f.how || 'manual', dur, dist};
+  const c = {mod: (f.mod === 'Outro' ? (f.modx || '').trim().slice(0, 40) : f.mod) || 'Cardio', how: f.how || 'manual', dur, dist};
   if (f.kmT && f.kmT.length) c.kmT = f.kmT; if (f.route) c.route = f.route; if (f.pres && !CDV.extra) c.pres = f.pres; else c.extra = 1;
   if (fmt !== 'cont') c.fmt = fmt;
   if (fmt === 'cont' && cdIsEsteira(c.mod)){ if (num(f.vel)) c.vel = num(f.vel); if (num(f.inc)) c.inc = num(f.inc); }
@@ -2804,7 +2805,8 @@ function cdParseDur(v){
 }
 const cdHiitTxt = h => h && h.r ? h.r + ' × ' + [h.on ? h.on + 's forte' : '', h.off ? h.off + 's leve' : ''].filter(Boolean).join(' / ') : '';
 const WHEN = {antes: 'Antes do treino', depois: 'Depois do treino', separado: 'Em outro horário', livre: 'Quando preferir'};
-const CD_MODS = ['Esteira', 'Esteira inclinada', 'Caminhada', 'Corrida', 'Bicicleta', 'Bike de spinning', 'Elíptico', 'Escada', 'Remo', 'Natação', 'Pular corda', 'HIIT'];
+// modalidade = o aparelho/atividade; contínuo, HIIT ou longo é o Formato (combina com qualquer modalidade)
+const CD_MODS = ['Esteira', 'Esteira inclinada', 'Caminhada', 'Corrida', 'Bicicleta', 'Bike de spinning', 'Bike horizontal', 'Air bike', 'Elíptico', 'Escada', 'Remo', 'Natação', 'Pular corda'];
 const cardioList = d => ((d && d.cardio) || []).filter(c => c.mod || c.dur || c.obs || c.int);
 const cardioTxt = c => [c.mod || 'Cardio', c.dur, c.when && c.when !== 'livre' ? (WHEN[c.when] || '').toLowerCase() : ''].filter(Boolean).join(' · ');
 const cdFmtChip = c => cdFmtOf(c) !== 'cont' ? `<span class="cdw cdfmt">${CD_FMT_CURTO[cdFmtOf(c)]}</span>` : '';
