@@ -1788,68 +1788,41 @@ function draftPRs(st, ex, rec){
   });
   return out;
 }
-const ACH = [
-  // Frequência
-  {id:'t1', c:'freq', t:'b', ic:'1', n:'Primeiro treino', d:'O começo de tudo', k:'total', v:1},
-  {id:'t10', c:'freq', t:'b', ic:'10', n:'10 treinos', d:'Pegando o ritmo', k:'total', v:10},
-  {id:'t25', c:'freq', t:'s', ic:'25', n:'25 treinos', d:'Já é rotina', k:'total', v:25},
-  {id:'t50', c:'freq', t:'s', ic:'50', n:'50 treinos', d:'Meio caminho pro 100', k:'total', v:50},
-  {id:'t100', c:'freq', t:'g', ic:'100', n:'100 treinos', d:'Lenda da consultoria', k:'total', v:100},
-  {id:'t150', c:'freq', t:'g', ic:'150', n:'150 treinos', d:'Treinar virou hábito', k:'total', v:150},
-  {id:'t250', c:'freq', t:'l', ic:'250', n:'250 treinos', d:'Fora da curva', k:'total', v:250},
-  {id:'t300', c:'freq', t:'l', ic:'300', n:'300 treinos', d:'Lenda viva: 300 treinos no total', k:'total', v:300},
-  {id:'m12', c:'freq', t:'s', ic:'M12', n:'Mês forte', d:'12 treinos no mesmo mês', k:'maxMonth', v:12},
-  {id:'m16', c:'freq', t:'g', ic:'M16', n:'Mês de ferro', d:'16 treinos no mesmo mês', k:'maxMonth', v:16},
-  {id:'m20', c:'freq', t:'l', ic:'M20', n:'Mês lendário', d:'20 treinos no mesmo mês', k:'maxMonth', v:20},
-  // Constância
-  {id:'wk1', c:'seq', t:'b', ic:'✓', n:'Semana completa', d:'Todos os treinos planejados na semana', k:'fullWeeks', v:1},
-  {id:'wk5', c:'seq', t:'s', ic:'5✓', n:'5 semanas completas', d:'Plano cumprido 5 vezes', k:'fullWeeks', v:5},
-  {id:'wk10', c:'seq', t:'g', ic:'10✓', n:'10 semanas completas', d:'Plano cumprido 10 vezes', k:'fullWeeks', v:10},
-  {id:'wk25', c:'seq', t:'l', ic:'25✓', n:'25 semanas completas', d:'Plano cumprido 25 vezes', k:'fullWeeks', v:25},
-  {id:'s4', c:'seq', t:'b', ic:'4S', n:'Constância', d:'4 semanas seguidas com 3+ treinos', k:'bestStreak', v:4},
-  {id:'s8', c:'seq', t:'s', ic:'8S', n:'Disciplina', d:'8 semanas seguidas com 3+ treinos', k:'bestStreak', v:8},
-  {id:'s12', c:'seq', t:'g', ic:'12S', n:'Inabalável', d:'12 semanas seguidas com 3+ treinos', k:'bestStreak', v:12},
-  {id:'s16', c:'seq', t:'g', ic:'16S', n:'Quatro meses de foco', d:'16 semanas seguidas com 3+ treinos', k:'bestStreak', v:16},
-  {id:'s26', c:'seq', t:'l', ic:'26S', n:'Meio ano sem falhar', d:'26 semanas seguidas com 3+ treinos', k:'bestStreak', v:26},
-  {id:'s52', c:'seq', t:'l', ic:'52S', n:'Um ano inteiro', d:'52 semanas seguidas com 3+ treinos', k:'bestStreak', v:52},
-  {id:'d90', c:'seq', t:'s', ic:'3M', n:'3 meses de Jau', d:'Três meses desde o primeiro treino', k:'since', v:90, u:' dias'},
-  {id:'d180', c:'seq', t:'g', ic:'6M', n:'6 meses de Jau', d:'Seis meses desde o primeiro treino', k:'since', v:180, u:' dias'},
-  {id:'d365', c:'seq', t:'l', ic:'1A', n:'1 ano de Jau Training', d:'Um ano desde o primeiro treino', k:'since', v:365, u:' dias'},
-  // Recordes
-  {id:'pr1', c:'rec', t:'b', ic:'PR', n:'Primeiro recorde', d:'Superou a melhor marca', k:'prsX', v:1},
-  {id:'pr10', c:'rec', t:'s', ic:'10PR', n:'Quebrando marcas', d:'10 recordes pessoais', k:'prsX', v:10},
-  {id:'pr25', c:'rec', t:'s', ic:'25PR', n:'Em evolução', d:'25 recordes pessoais', k:'prsX', v:25},
-  {id:'pr50', c:'rec', t:'g', ic:'50PR', n:'Máquina de recordes', d:'50 recordes pessoais', k:'prsX', v:50},
-  {id:'pr100', c:'rec', t:'g', ic:'100', n:'Colecionador de recordes', d:'100 recordes pessoais', k:'prsX', v:100},
-  {id:'pr250', c:'rec', t:'l', ic:'250', n:'Imparável', d:'250 recordes pessoais', k:'prsX', v:250},
-  {id:'px3', c:'rec', t:'s', ic:'×3', n:'Dia inspirado', d:'3 recordes no mesmo treino', k:'prSess', v:3},
-  {id:'px5', c:'rec', t:'g', ic:'×5', n:'Dia histórico', d:'5 recordes no mesmo treino', k:'prSess', v:5},
-  // Carga movida
-  {id:'v10', c:'carga', t:'b', ic:'10t', n:'10 toneladas', d:'De carga total levantada', k:'tons', v:10, u:' t'},
-  {id:'v50', c:'carga', t:'s', ic:'50t', n:'50 toneladas', d:'De carga total levantada', k:'tons', v:50, u:' t'},
-  {id:'v100', c:'carga', t:'g', ic:'100t', n:'100 toneladas', d:'De carga total levantada', k:'tons', v:100, u:' t'},
-  {id:'v250', c:'carga', t:'g', ic:'250t', n:'250 toneladas', d:'De carga total levantada', k:'tons', v:250, u:' t'},
-  {id:'v500', c:'carga', t:'l', ic:'500t', n:'500 toneladas', d:'De carga total levantada', k:'tons', v:500, u:' t'},
-  {id:'v1000', c:'carga', t:'l', ic:'1kt', n:'Mil toneladas', d:'De carga total levantada', k:'tons', v:1000, u:' t'},
-  {id:'ss5', c:'carga', t:'s', ic:'5t', n:'Treino pesado', d:'5 toneladas num só treino', k:'sessT', v:5, u:' t'},
-  {id:'ss10', c:'carga', t:'g', ic:'10t', n:'Treino monstro', d:'10 toneladas num só treino', k:'sessT', v:10, u:' t'},
-  {id:'sw20', c:'carga', t:'s', ic:'20t', n:'Semana pesada', d:'20 toneladas numa semana', k:'weekT', v:20, u:' t'},
-  {id:'sw40', c:'carga', t:'g', ic:'40t', n:'Semana monstro', d:'40 toneladas numa semana', k:'weekT', v:40, u:' t'},
-  {id:'st500', c:'carga', t:'s', ic:'500', n:'500 séries', d:'Séries de trabalho concluídas', k:'sets', v:500},
-  {id:'st1k', c:'carga', t:'g', ic:'1000', n:'Mil séries', d:'Séries de trabalho concluídas', k:'sets', v:1000},
-  {id:'st2k', c:'carga', t:'l', ic:'2500', n:'2.500 séries', d:'Séries de trabalho concluídas', k:'sets', v:2500},
-  // Especiais
-  {id:'early1', c:'esp', t:'b', ic:'☀', n:'Madrugador', d:'Começou um treino antes das 7h', k:'early', v:1},
-  {id:'early10', c:'esp', t:'g', ic:'☀10', n:'Clube das 6', d:'10 treinos começados antes das 7h', k:'early', v:10},
-  {id:'night1', c:'esp', t:'b', ic:'☾', n:'Coruja', d:'Começou um treino depois das 21h', k:'night', v:1},
-  {id:'fds10', c:'esp', t:'s', ic:'FDS', n:'Fim de semana também', d:'10 treinos no sábado ou domingo', k:'wkend', v:10},
-  {id:'h50', c:'esp', t:'s', ic:'50h', n:'50 horas de treino', d:'Tempo total registrado', k:'hrs', v:50, u:' h'},
-  {id:'h100', c:'esp', t:'g', ic:'100h', n:'100 horas de treino', d:'Tempo total registrado', k:'hrs', v:100, u:' h'},
-  {id:'x25', c:'esp', t:'s', ic:'25ex', n:'Repertório', d:'25 exercícios diferentes', k:'exs', v:25},
-  {id:'x50', c:'esp', t:'g', ic:'50ex', n:'Arsenal completo', d:'50 exercícios diferentes', k:'exs', v:50}
+// Conquistas = trilhas (uma medalha que sobe de nível) + medalhas especiais avulsas.
+// Quem tem nível é a medalha, não o aluno. Níveis: Bronze, Prata, Ouro, Platina e Diamante (o mais difícil).
+const TK = ['b', 's', 'g', 'p', 'd'];
+const ACHT = {b: 'Bronze', s: 'Prata', g: 'Ouro', p: 'Platina', d: 'Diamante'};
+const ptBR = v => Number(v).toLocaleString('pt-BR');
+const jauTxt = d => d < 365 ? Math.floor(d / 30) + (Math.floor(d / 30) === 1 ? ' mês' : ' meses') : (d / 365 >= 2 ? Math.floor(d / 365) + ' anos' : '1 ano');
+const TRILHAS = [
+  {id: 'treinos', c: 'freq', n: 'Treinos', k: 'total', lv: [10, 50, 100, 250, 500], ic: v => v, l: v => v + ' treinos no total'},
+  {id: 'mes', c: 'freq', n: 'Mês forte', k: 'maxMonth', lv: [8, 12, 16, 20, 24], ic: v => 'M' + v, l: v => v + ' treinos no mesmo mês'},
+  {id: 'semc', c: 'seq', n: 'Semanas completas', k: 'fullWeeks', lv: [1, 5, 10, 25, 52], ic: v => v + '✓', l: v => v === 1 ? 'Uma semana com todos os treinos do plano' : v + ' semanas com todos os treinos do plano'},
+  {id: 'seq', c: 'seq', n: 'Sequência', k: 'bestStreak', lv: [4, 8, 16, 26, 52], ic: v => v + 'S', l: v => v + ' semanas seguidas com 3+ treinos'},
+  {id: 'jau', c: 'seq', n: 'Tempo de Jau', k: 'since', lv: [90, 180, 365, 730, 1095], ic: v => v < 365 ? Math.floor(v / 30) + 'M' : v / 365 + 'A', l: v => jauTxt(v) + ' de consultoria', p: jauTxt},
+  {id: 'pr', c: 'rec', n: 'Recordes pessoais', k: 'prsX', lv: [5, 25, 50, 100, 250], ic: v => v + 'PR', l: v => v + ' recordes pessoais'},
+  {id: 'tons', c: 'carga', n: 'Carga total', k: 'tons', lv: [10, 50, 250, 500, 1000], ic: v => v >= 1000 ? v / 1000 + 'kt' : v + 't', l: v => ptBR(v) + ' toneladas levantadas', u: ' t'},
+  {id: 'sess', c: 'carga', n: 'Treino pesado', k: 'sessT', lv: [3, 5, 7, 10, 15], ic: v => v + 't', l: v => v + ' toneladas num só treino', u: ' t'},
+  {id: 'week', c: 'carga', n: 'Semana pesada', k: 'weekT', lv: [10, 20, 30, 40, 60], ic: v => v + 't', l: v => v + ' toneladas numa semana', u: ' t'},
+  {id: 'sets', c: 'carga', n: 'Séries', k: 'sets', lv: [100, 500, 1000, 2500, 5000], ic: v => v >= 1000 ? v / 1000 + 'k' : v, l: v => ptBR(v) + ' séries de trabalho'},
+  {id: 'hrs', c: 'esp', n: 'Horas de treino', k: 'hrs', lv: [10, 50, 100, 250, 500], ic: v => v + 'h', l: v => v + ' horas de treino', u: ' h'},
+  {id: 'exs', c: 'esp', n: 'Repertório', k: 'exs', lv: [10, 25, 50, 75, 100], ic: v => v + 'ex', l: v => v + ' exercícios diferentes'}
 ];
+// medalhas especiais avulsas (a cor mostra o quanto é difícil)
+const AVULSAS = [
+  {id: 't1', c: 'esp', t: 'b', ic: '1', n: 'Primeiro treino', d: 'O começo de tudo', k: 'total', v: 1},
+  {id: 'pr1', c: 'esp', t: 'b', ic: 'PR', n: 'Primeiro recorde', d: 'Superou a melhor marca', k: 'prsX', v: 1},
+  {id: 'px3', c: 'esp', t: 's', ic: '×3', n: 'Dia inspirado', d: '3 recordes no mesmo treino', k: 'prSess', v: 3},
+  {id: 'px5', c: 'esp', t: 'g', ic: '×5', n: 'Dia histórico', d: '5 recordes no mesmo treino', k: 'prSess', v: 5},
+  {id: 'early1', c: 'esp', t: 'b', ic: '☀', n: 'Madrugador', d: 'Começou um treino antes das 7h', k: 'early', v: 1},
+  {id: 'early10', c: 'esp', t: 'g', ic: '☀10', n: 'Clube das 6', d: '10 treinos começados antes das 7h', k: 'early', v: 10},
+  {id: 'night1', c: 'esp', t: 'b', ic: '☾', n: 'Coruja', d: 'Começou um treino depois das 21h', k: 'night', v: 1},
+  {id: 'night10', c: 'esp', t: 's', ic: '☾10', n: 'Coruja de carteirinha', d: '10 treinos começados depois das 21h', k: 'night', v: 10},
+  {id: 'fds10', c: 'esp', t: 's', ic: 'FDS', n: 'Fim de semana também', d: '10 treinos no sábado ou domingo', k: 'wkend', v: 10}
+];
+// cada nível de cada trilha vira uma "unidade" para contar e para saber o que é novo no fim do treino
+const ACH = AVULSAS.concat(...TRILHAS.map(tr => tr.lv.map((v, i) => ({id: tr.id + '-' + i, tr: tr.id, lvl: i, c: tr.c, t: TK[i], ic: String(tr.ic(v)), n: tr.n, d: tr.l(v), k: tr.k, v}))));
 const ACHC = [['freq', 'Frequência'], ['seq', 'Constância'], ['rec', 'Recordes'], ['carga', 'Carga movida'], ['esp', 'Especiais']];
-const ACHT = {b: 'Bronze', s: 'Prata', g: 'Ouro', l: 'Lendária'};
 // recordes "de verdade": um por exercício em cada treino, e nunca no primeiro treino daquele exercício
 // (no primeiro treino, subir a carga de uma série para outra não é recorde: é o aluno achando a carga)
 function prReal(st){
@@ -1894,18 +1867,36 @@ function achStats(st){
 }
 function unlocked(st){ const s = achStats(st); return ACH.filter(a => (s[a.k] || 0) >= a.v); }
 const medal = (a, on) => `<span class="medal ${on ? 'on' : ''} t-${a.t || 'b'}" aria-hidden="true"><span>${a.ic}</span></span>`;
+// situação de uma trilha: nível atual (-1 = nenhum) e quanto falta para o próximo
+function trState(tr, s){
+  const x = s[tr.k] || 0; let i = -1; tr.lv.forEach((v, j) => { if (x >= v) i = j; });
+  const nx = i < tr.lv.length - 1 ? tr.lv[i + 1] : 0;
+  return {x, i, nx, pct: nx ? Math.min(1, x / nx) : 1};
+}
+const trProg = (tr, x) => tr.p ? tr.p(x) : fmtKg(Math.floor(x * 10) / 10) + (tr.u || '');
+function trRow(tr, s){
+  const r = trState(tr, s), cur = r.i >= 0 ? TK[r.i] : 'b', on = r.i >= 0;
+  const ic = String(tr.ic(on ? tr.lv[r.i] : tr.lv[0]));
+  const pips = tr.lv.map((v, j) => `<i class="t-${TK[j]} ${j <= r.i ? 'on' : ''}" title="${ACHT[TK[j]]}: ${esc(tr.l(v))}"></i>`).join('');
+  const sub = r.nx ? `${trProg(tr, Math.min(r.x, r.nx))} de ${trProg(tr, r.nx)} para ${ACHT[TK[r.i + 1]]}` : 'Nível máximo';
+  return `<div class="trk ${on ? 'on' : ''}">${medal({t: cur, ic}, on)}<div class="trb"><p class="trn"><b>${esc(tr.n)}</b>${on ? `<small class="achtier t-${cur}">${ACHT[cur]}</small>` : ''}</p>
+    <span class="trd">${esc(on ? tr.l(tr.lv[r.i]) : 'Bronze com ' + tr.l(tr.lv[0]).replace(/^Uma semana/, '1 semana').toLowerCase())}</span>
+    <span class="trpips" aria-hidden="true">${pips}</span>${r.nx ? `<i class="achbar" aria-hidden="true"><i style="width:${Math.round(r.pct * 100)}%"></i></i>` : ''}<span class="trs">${sub}</span></div></div>`;
+}
 function achSection(st){
-  const s = achStats(st), on = a => (s[a.k] || 0) >= a.v, un = ACH.filter(on), lk = ACH.filter(a => !on(a));
-  const pct = a => Math.min(1, (s[a.k] || 0) / a.v);
-  const prog = a => fmtKg(Math.min(a.v, Math.floor((s[a.k] || 0) * 10) / 10)) + ' de ' + a.v + (a.u || '');
-  const item = a => `<div class="ach ${on(a) ? 'on' : ''}">${medal(a, on(a))}<b>${a.n}</b><span>${on(a) ? a.d : prog(a)}</span>${on(a) ? `<small class="achtier t-${a.t}">${ACHT[a.t]}</small>` : `<i class="achbar" aria-hidden="true"><i style="width:${Math.round(pct(a) * 100)}%"></i></i>`}</div>`;
+  const s = achStats(st), on = a => (s[a.k] || 0) >= a.v, un = ACH.filter(on);
+  const av = a => `<div class="ach ${on(a) ? 'on' : ''}">${medal(a, on(a))}<b>${a.n}</b><span>${a.d}</span>${on(a) ? `<small class="achtier t-${a.t}">${ACHT[a.t]}</small>` : ''}</div>`;
   let body;
-  if (state.achAll) body = `<p class="achleg"><span class="t-b">Bronze</span><span class="t-s">Prata</span><span class="t-g">Ouro</span><span class="t-l">Lendária</span></p>` + ACHC.map(([c, l]) => { const xs = ACH.filter(a => a.c === c);
-    return `<div class="achcat"><p class="achct">${l}<span>${xs.filter(on).length} de ${xs.length}</span></p><div class="achgrid">${xs.map(item).join('')}</div></div>`; }).join('');
-  else { const recent = un.slice(-3), next = lk.slice().sort((x, y) => pct(y) - pct(x)).slice(0, recent.length ? 3 : 6);
-    body = (recent.length ? `<p class="achct">Conquistadas</p><div class="achgrid">${recent.map(item).join('')}</div>` : '') + (next.length ? `<p class="achct">Mais perto de conquistar</p><div class="achgrid">${next.map(item).join('')}</div>` : ''); }
+  if (state.achAll) body = `<p class="achleg">${TK.map(k => `<span class="t-${k}">${ACHT[k]}</span>`).join('')}</p>` + ACHC.map(([c, l]) => {
+      const trs = TRILHAS.filter(tr => tr.c === c), avs = c === 'esp' ? AVULSAS : [];
+      return `<div class="achcat"><p class="achct">${l}</p>${trs.map(tr => trRow(tr, s)).join('')}${avs.length ? `<p class="achct sm">Medalhas especiais<span>${avs.filter(on).length} de ${avs.length}</span></p><div class="achgrid">${avs.map(av).join('')}</div>` : ''}</div>`; }).join('');
+  else {
+    const near = TRILHAS.map(tr => ({tr, r: trState(tr, s)})).filter(o => o.r.nx).sort((x, y) => y.r.pct - x.r.pct).slice(0, 4);
+    const esp = AVULSAS.filter(on).slice(-4);
+    body = (near.length ? `<p class="achct">Mais perto do próximo nível</p>${near.map(o => trRow(o.tr, s)).join('')}` : '') + (esp.length ? `<p class="achct">Medalhas especiais</p><div class="achgrid">${esp.map(av).join('')}</div>` : '');
+  }
   return `<section class="card achsec"><div class="sechd"><p class="eyebrow">Conquistas</p><span class="muted small">${un.length} de ${ACH.length}</span></div>${body}
-    <button type="button" class="moreb" data-act="ach-all">${state.achAll ? 'Mostrar menos' : 'Ver todas as conquistas (' + ACH.length + ')'}</button></section>`;
+    <button type="button" class="moreb" data-act="ach-all">${state.achAll ? 'Mostrar menos' : 'Ver todas as medalhas'}</button></section>`;
 }
 function recordsSection(st){
   const h = prHistory(st);
@@ -1954,7 +1945,9 @@ function doneView(st){
   const l = dd.l;
   const byLib = {}; (prHistory(st).prs[l.id] || []).forEach(p => { if (beats(p, byLib[p.libId])) byLib[p.libId] = p; });
   const prs = Object.values(byLib);
-  const ach = (state.done.newAch || []).map(id => ACH.find(a => a.id === id)).filter(Boolean);
+  const ach0 = (state.done.newAch || []).map(id => ACH.find(a => a.id === id)).filter(Boolean), topTr = {};
+  ach0.forEach(a => { if (a.tr && (!topTr[a.tr] || a.lvl > topTr[a.tr].lvl)) topTr[a.tr] = a; });
+  const ach = ach0.filter(a => !a.tr || topTr[a.tr] === a);
   const f = freqStats(st);
   STK_STYLES = ['center', 'left', 'manchete', 'selo', 'destaque'];
   return `<main class="wrap">
@@ -1969,7 +1962,7 @@ function doneView(st){
       <button class="btn block" type="button" data-act="save-sticker" id="save-stk" disabled>Salvar imagem</button>
     </section>
     ${prs.length ? `<section class="card"><div class="sechd"><p class="eyebrow">${prs.length === 1 ? 'Recorde do dia' : prs.length + ' recordes do dia'}</p></div><div class="reclist">${prs.map(p => `<div class="rec">${ICON_TROPHY}<span class="nm">${esc(lib(p.libId).name)}</span><b>${esc(markTxt(p))}</b></div>`).join('')}</div></section>` : ''}
-    ${ach.length ? `<section class="card"><div class="sechd"><p class="eyebrow">${ach.length === 1 ? 'Conquista desbloqueada' : 'Conquistas desbloqueadas'}</p></div><div class="achgrid">${ach.map(a => `<div class="ach on">${medal(a, true)}<b>${esc(a.n)}</b><span>${esc(a.d)}</span></div>`).join('')}</div></section>` : ''}
+    ${ach.length ? `<section class="card"><div class="sechd"><p class="eyebrow">${ach.length === 1 ? 'Medalha nova' : 'Medalhas novas'}</p></div><div class="achgrid">${ach.map(a => `<div class="ach on">${medal(a, true)}<b>${esc(a.n)}</b><span>${esc(a.d)}</span><small class="achtier t-${a.t}">${a.tr && a.lvl ? 'Subiu para ' : ''}${ACHT[a.t]}</small></div>`).join('')}</div></section>` : ''}
     <button class="btn block ghost" type="button" data-act="done-close">Voltar ao app</button>
   </main>`;
 }

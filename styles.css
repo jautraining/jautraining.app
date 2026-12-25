@@ -2339,3 +2339,25 @@ h1,h2,.serif,.pcv-name,.bignum{font-weight:800!important}h3{font-weight:700!impo
 .anrconf{margin-top:12px;padding:12px;border-radius:14px;border:1px solid var(--line);background:rgba(0,0,0,.12)}
 .anrconf p{margin:0 0 10px}
 .anreq .row{gap:10px;flex-wrap:wrap;margin-top:12px}
+/* ===== Conquistas em trilhas: Bronze, Prata, Ouro, Platina e Diamante ===== */
+.medal.on.t-b{background:linear-gradient(145deg,#E7A974,#9A5A2C);color:#2B1406;border-color:#F0BE8F!important}
+.medal.on.t-s{background:linear-gradient(145deg,#F2F5F8,#8F99A6);color:#1E242C;border-color:#FFFFFF!important}
+.medal.on.t-g{background:linear-gradient(145deg,#FFE38A,#C48A0E);color:#2E1F00;border-color:#FFF0B8!important}
+.medal.on.t-p{background:linear-gradient(145deg,#FFFFFF 0%,#D9E7EF 45%,#93AFC2 100%);color:#16222B;border-color:#EAF6FF!important;box-shadow:0 0 0 3px rgba(190,225,245,.25),inset 0 0 0 2px rgba(255,255,255,.6)!important}
+.medal.on.t-d{background:linear-gradient(145deg,#C8F6FF 0%,#57C8FF 45%,#3B5BFF 100%);color:#04122E;border-color:#E6FCFF!important;box-shadow:0 0 0 3px rgba(87,200,255,.3),0 0 20px rgba(80,170,255,.55),inset 0 0 0 2px rgba(255,255,255,.55)!important}
+.achtier.t-p,.achleg .t-p{color:#BFD6E4}.achtier.t-d,.achleg .t-d{color:#6CD3FF}
+:root[data-theme="light"] .achtier.t-p,:root[data-theme="light"] .achleg .t-p{color:#4F6B7D}
+:root[data-theme="light"] .achtier.t-d,:root[data-theme="light"] .achleg .t-d{color:#1F5FD6}
+.trk{display:grid;grid-template-columns:54px minmax(0,1fr);gap:14px;align-items:center;padding:10px 0}
+.trk + .trk{border-top:1px solid var(--line)}
+.trb{min-width:0;display:flex;flex-direction:column;gap:3px}
+.trn{display:flex;align-items:baseline;gap:8px;margin:0;font-size:.9rem}
+.trn .achtier{margin:0}
+.trd{font-size:.74rem;color:var(--muted);line-height:1.3}
+.trk:not(.on) .trn b{color:var(--muted)}
+.trpips{display:flex;gap:5px;margin-top:3px}
+.trpips i{width:16px;height:5px;border-radius:3px;background:var(--line)}
+.trpips i.on.t-b{background:#C98A55}.trpips i.on.t-s{background:#C9CFD6}.trpips i.on.t-g{background:#F2C230}.trpips i.on.t-p{background:#D9E7EF}.trpips i.on.t-d{background:#57C8FF}
+.trb .achbar{width:100%;margin-top:4px}
+.trs{font-size:.7rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.achsec .achct.sm{margin-top:18px}
