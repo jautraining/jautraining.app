@@ -2609,3 +2609,18 @@ body.isdraft{padding-top:22px}
 /* rascunho: criar aluno de teste */
 .tststu{margin-top:12px;padding:12px 14px;border-radius:14px;border:1px dashed #F2C230;background:color-mix(in srgb,#F2C230 10%,transparent);display:flex;flex-direction:column;gap:10px;align-items:flex-start}
 .tststu p{margin:0}
+/* ===== contraste no modo claro =====
+   Desde a v33 todo .plancard usa o fundo de vidro (claro no modo claro); o "vencido" tinha texto branco pensado para o fundo vermelho antigo. */
+.plancard.vencido{color:var(--ink);box-shadow:var(--cardsh)!important;border:2px solid var(--accent)!important}
+.plancard.vencido b{color:var(--accent)}
+.plancard.vencido .plic{background:var(--accent);color:#fff}
+.plancard.vencido .plbtn{background:linear-gradient(135deg,#E0241F,#9A0A0A)!important;color:#fff!important}
+:root[data-theme="light"] .logsum .lspr{color:#8A6400}
+:root[data-theme="light"] .plchip.breve{color:#8A5A00}
+:root[data-theme="light"] .vleg .lo,:root[data-theme="light"] .vnum.lo b{color:#8F6200}
+:root[data-theme="light"] .vleg .ok,:root[data-theme="light"] .vnum.ok b{color:#16784F}
+:root[data-theme="light"] .vleg .hi,:root[data-theme="light"] .vnum.hi b{color:#B3121A}
+/* card vermelho do treino de hoje / descanso no modo escuro: rótulo e texto secundário claros sobre o vermelho */
+:root:not([data-theme="light"]) .htoday,:root:not([data-theme="light"]) .restday,:root:not([data-theme="light"]) .pqcard{--muted:rgba(255,255,255,.8)}
+:root:not([data-theme="light"]) .htoday .eyebrow,:root:not([data-theme="light"]) .restday .eyebrow,:root:not([data-theme="light"]) .pqcard .eyebrow{color:rgba(255,255,255,.88)!important}
+.plancard.hoje{border:2px solid var(--accent)!important}
