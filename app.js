@@ -6201,4 +6201,8 @@ document.addEventListener('submit', e => {
 });
 
 boot();
+
+// faixa de aviso: só aparece nos endereços de rascunho (rascunho-xxx.jautraining-app.pages.dev), nunca no app oficial
+(function(){ try { const h = location.hostname; if (!/\.jautraining-app\.pages\.dev$/.test(h)) return;
+  const d = document.createElement('div'); d.className = 'draftbar'; d.textContent = 'RASCUNHO · os dados são reais'; document.body.appendChild(d); document.body.classList.add('isdraft'); } catch(_){} })();
 })();

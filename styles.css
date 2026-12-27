@@ -2603,3 +2603,6 @@ body.cdopen .v-cardio{padding-bottom:28px}
 .anrmail span{width:22px;height:22px;border-radius:7px;border:2px solid var(--line);display:grid;place-items:center;font-size:.8rem;font-weight:800;flex:none}
 .anrmail[aria-pressed="true"] span{background:var(--accent);border-color:var(--accent);color:#fff}
 .anrrem{margin-top:8px}
+/* faixa dos rascunhos */
+.draftbar{position:fixed;top:0;left:0;right:0;z-index:9999;background:#F2C230;color:#1a1200;font:800 11px/1 Inter,system-ui,sans-serif;letter-spacing:.08em;text-align:center;padding:calc(5px + env(safe-area-inset-top,0px)) 8px 5px;pointer-events:none}
+body.isdraft{padding-top:22px}
