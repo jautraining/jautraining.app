@@ -3614,7 +3614,8 @@ function asmView(s, compact){
   if (!compact) asmSeen(list);
   const pend = s.askPhotos && !list.some(a => a.kind === 'fotos' && a.created_at > s.askPhotos);
   const pendA = s.askAnam && !list.some(a => a.kind === 'anamnese' && a.created_at > s.askAnam);
-  const askA = pendA ? `<span class="chip">Anamnese pedida em ${esc(dateBR(s.askAnam))}</span><button type="button" class="linkbtn" data-act="ask-anam-off" data-v="${s.id}">Cancelar pedido</button>` : `<button type="button" class="btn sm ghost" data-act="ask-anam" data-v="${s.id}">${ICON_CLIP}Pedir nova anamnese</button>`;
+  const mailA = pendA && s.anamMail && s.anamMail.at > s.askAnam ? `<span class="chip">E-mail em ${esc(dateBR(s.anamMail.at))}</span>` : '';
+  const askA = pendA ? `<span class="chip">Anamnese pedida em ${esc(dateBR(s.askAnam))}</span>${mailA}<button type="button" class="linkbtn" data-act="anam-remind-one" data-v="${s.id}">${mailA ? 'Reenviar e-mail' : 'Avisar por e-mail'}</button><button type="button" class="linkbtn" data-act="ask-anam-off" data-v="${s.id}">Cancelar pedido</button>` : `<button type="button" class="btn sm ghost" data-act="ask-anam" data-v="${s.id}">${ICON_CLIP}Pedir nova anamnese</button>`;
   const ask = `<div class="row asmacts">${askA}${pend ? `<span class="chip">Fotos pedidas em ${esc(dateBR(s.askPhotos))}</span><button type="button" class="linkbtn" data-act="ask-photos-off" data-v="${s.id}">Cancelar pedido</button>` : `<button type="button" class="btn sm ghost" data-act="ask-photos" data-v="${s.id}">${ICON_CAM}Pedir novas fotos</button>`}<button type="button" class="btn sm ghost" data-act="anf-fotos-p" data-v="${s.id}">${ICON_CAM}Adicionar fotos</button></div>`;
   if (asmCloud() && !ASM.loaded) return `<div class="empty">Carregando a anamnese...</div>`;
   const head = last ? `<div class="asmhead"><div><p class="eyebrow">Anamnese de ${esc(dateBR(last.created_at))}</p><h3>${esc((last.data.answers || {}).nome || s.name)}</h3><div class="asmchips">${asmSummary(last).map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div>
@@ -5001,16 +5002,38 @@ function pqStats(list){
   const nps = list.map(r => +r.ans.nps).filter(n => !isNaN(n)), pro = nps.filter(n => n >= 9).length, det = nps.filter(n => n <= 6).length;
   return {n: list.length, atend: avg('atend'), result: avg('result'), app: avg('app'), nps: nps.length ? Math.round((pro - det) / nps.length * 100) : null};
 }
-const ANR = {ask: false};
+const ANR = {ask: false, mail: true, busy: false};
+// e-mail da anamnese (Edge Function "aviso-anamnese", Gmail do personal). kind: 'novo' | 'lembrete'
+async function anamMail(ids, kind){
+  ids = (ids || []).filter(Boolean); if (!ids.length) return {sent: 0, semEmail: []};
+  let d = null;
+  if (!faltaCloud()){ await new Promise(r => setTimeout(r, 400)); const sts = ids.map(i => db.students.find(s => s.id === i)).filter(Boolean); d = {sim: true, ok: sts.filter(s => /@/.test(s.email || '')).map(s => s.id), semEmail: sts.filter(s => !/@/.test(s.email || '')).map(s => s.id)}; d.sent = d.ok.length; }
+  else try {
+    const cfg = window.JAU_CONFIG || {}, s = await sb.auth.getSession(), tok = s && s.data && s.data.session ? s.data.session.access_token : cfg.supabaseKey;
+    const r = await fetch(String(cfg.supabaseUrl || '').replace(/\/$/, '') + '/functions/v1/aviso-anamnese', {method: 'POST', headers: {'Content-Type': 'application/json', apikey: cfg.supabaseKey, Authorization: 'Bearer ' + tok}, body: JSON.stringify({ids, kind})});
+    try { d = await r.json(); } catch(_){}
+    if (r.status === 404) return {err: 'O e-mail ainda não está ligado: falta criar a função aviso-anamnese no Supabase.'};
+    if (!r.ok || !d) return {err: 'O e-mail não saiu: ' + ((d && d.error) || 'erro ' + r.status) + '.'};
+  } catch(e){ return {err: 'O e-mail não saiu. Confira a internet e tente de novo.'}; }
+  const at = new Date().toISOString();
+  (d.ok || []).forEach(i => { const s = db.students.find(x => x.id === i); if (s) s.anamMail = {at, kind}; });
+  if ((d.ok || []).length) save();
+  return d;
+}
+const anamMailTxt = d => d.err ? d.err : (d.sent ? 'E-mail enviado para ' + d.sent + (d.sent === 1 ? ' aluno' : ' alunos') : 'Nenhum e-mail enviado') + ((d.semEmail || []).length ? ' (' + d.semEmail.length + ' sem e-mail no cadastro)' : '') + '.';
 function anamReqHTML(){
   const sts = db.students || []; if (!sts.length) return '';
   if (asmCloud() && !ASM.loaded && !ASM.loading) asmLoad().then(ch => { if (ch) render(); });
   const pend = sts.filter(s => s.askAnam), done = pend.filter(s => asmFor(s).some(a => a.kind === 'anamnese' && a.created_at > s.askAnam));
   const since = pend.map(s => s.askAnam).sort()[0], rest = sts.length - pend.length;
-  const confirm = ANR.ask ? `<div class="anrconf"><p class="small"><b>Pedir para ${rest === sts.length ? 'todos os ' + sts.length + ' alunos' : 'os outros ' + rest + ' alunos'}?</b> O convite aparece no Início deles a partir de agora.</p><div class="row"><button type="button" class="btn sm" data-act="anam-all" data-v="1">Sim, pedir</button><button type="button" class="linkbtn" data-act="anam-all" data-v="0">Cancelar</button></div></div>` : '';
+  const doneIds = new Set(done.map(s => s.id)), wait = pend.filter(s => !doneIds.has(s.id));
+  const lastMail = pend.map(s => s.anamMail && s.anamMail.at > s.askAnam ? s.anamMail.at : '').filter(Boolean).sort().pop();
+  const confirm = ANR.ask ? `<div class="anrconf"><p class="small"><b>Pedir para ${rest === sts.length ? 'todos os ' + sts.length + ' alunos' : 'os outros ' + rest + ' alunos'}?</b> O convite aparece no Início deles a partir de agora.</p>
+    <button type="button" class="anrmail" data-act="anr-mail" aria-pressed="${ANR.mail}"><span aria-hidden="true">${ANR.mail ? '✓' : ''}</span>Avisar também por e-mail</button><div class="row"><button type="button" class="btn sm" data-act="anam-all" data-v="1">Sim, pedir</button><button type="button" class="linkbtn" data-act="anam-all" data-v="0">Cancelar</button></div></div>` : '';
   return `<section class="card pqadm anreq"><p class="eyebrow">Nova anamnese</p>
     <p class="small">Pede para os alunos responderem a anamnese de novo, com fotos opcionais. As respostas antigas continuam guardadas. O convite aparece no Início de cada aluno até ele responder; quem toca em "Depois" vê de novo no dia seguinte.</p>
-    ${pend.length ? `<div class="pqstats"><div><b>${asmCloud() && !ASM.loaded ? '…' : done.length}</b><span>de ${pend.length} já ${done.length === 1 ? 'respondeu' : 'responderam'}</span></div></div><p class="small muted">Pedido feito em ${esc(dateBR(since, {day: '2-digit', month: '2-digit', year: 'numeric'}))}. As respostas aparecem na aba Anamnese de cada aluno.</p>` : ''}
+    ${pend.length ? `<div class="pqstats"><div><b>${asmCloud() && !ASM.loaded ? '…' : done.length}</b><span>de ${pend.length} já ${done.length === 1 ? 'respondeu' : 'responderam'}</span></div></div><p class="small muted">Pedido feito em ${esc(dateBR(since, {day: '2-digit', month: '2-digit', year: 'numeric'}))}.${lastMail ? ' Último e-mail em ' + esc(dateBR(lastMail, {day: '2-digit', month: '2-digit'})) + '.' : ''} As respostas aparecem na aba Anamnese de cada aluno.</p>
+    ${wait.length && !ANR.ask && !(asmCloud() && !ASM.loaded) ? `<button type="button" class="btn sm ghost anrrem" data-act="anam-remind" ${ANR.busy ? 'disabled' : ''}>${ANR.busy ? 'Enviando…' : 'Lembrar por e-mail quem não respondeu (' + wait.length + ')'}</button>` : ''}` : ''}
     ${confirm || `<div class="row">${rest ? `<button type="button" class="btn sm" data-act="anam-all">${pend.length ? 'Pedir também para os outros ' + rest : 'Pedir para todos os alunos (' + sts.length + ')'}</button>` : ''}${pend.length ? `<button type="button" class="btn sm ghost" data-act="anam-all-off">Encerrar pedido</button>` : ''}</div>`}
   </section>`;
 }
@@ -5760,9 +5783,16 @@ document.addEventListener('click', e => {
   if (act === 'asm-toggle'){ state.asmOpen = state.asmOpen === v ? null : v; render(); return; }
   if (act === 'asm-create'){ const a = asmAll().find(x => x.id === v); if (!a) return; const x = a.data.answers || {}; state.newPre = {name: x.nome || '', email: a.email || '', focus: x.obj || '', asm: a.id}; state.newOpen = true; state.psec = 'alunos'; state.pview = 'list'; render(); window.scrollTo(0, 0); const f = document.getElementById('newst'); if (f) f.scrollIntoView({block: 'center', behavior: 'smooth'}); return; }
   if (act === 'ask-photos'){ const s = db.students.find(x => x.id === v); if (!s) return; s.askPhotos = new Date().toISOString(); save(); render(); toast('Pedido enviado. Aparece no app de ' + s.name.split(' ')[0] + '.'); return; }
-  if (act === 'ask-anam'){ const s = db.students.find(x => x.id === v); if (!s) return; s.askAnam = new Date().toISOString(); save(); render(); toast('Pedido enviado. Aparece no Início de ' + s.name.split(' ')[0] + '.'); return; }
+  if (act === 'ask-anam'){ const s = db.students.find(x => x.id === v); if (!s) return; s.askAnam = new Date().toISOString(); save(); render(); const f = s.name.split(' ')[0];
+    anamMail([s.id], 'novo').then(d => { render(); toast('Pedido enviado. Aparece no Início de ' + f + (d.err ? '. ' + d.err : d.sent ? ' e foi por e-mail.' : ', mas ' + f + ' não tem e-mail no cadastro.')); }); return; }
+  if (act === 'anam-remind-one'){ const s = db.students.find(x => x.id === v); if (!s) return; anamMail([s.id], 'lembrete').then(d => { render(); toast(d.err || (d.sent ? 'Lembrete enviado por e-mail para ' + s.name.split(' ')[0] + '.' : s.name.split(' ')[0] + ' não tem e-mail no cadastro.')); }); return; }
+  if (act === 'anr-mail'){ ANR.mail = !ANR.mail; render(); return; }
+  if (act === 'anam-remind'){ if (ANR.busy) return; const sts = db.students.filter(s => s.askAnam && !asmFor(s).some(a => a.kind === 'anamnese' && a.created_at > s.askAnam));
+    ANR.busy = true; render(); anamMail(sts.map(s => s.id), 'lembrete').then(d => { ANR.busy = false; render(); toast(d.err || 'Lembrete: ' + anamMailTxt(d).replace(/^E/, 'e')); }); return; }
   if (act === 'ask-anam-off'){ const s = db.students.find(x => x.id === v); if (!s) return; delete s.askAnam; save(); render(); return; }
-  if (act === 'anam-all'){ if (!v){ ANR.ask = true; render(); return; } ANR.ask = false; if (v === '1'){ const now = new Date().toISOString(); let n = 0; db.students.forEach(s => { if (!s.askAnam){ s.askAnam = now; n++; } }); save(); toast('Pedido enviado para ' + n + (n === 1 ? ' aluno.' : ' alunos.')); } render(); return; }
+  if (act === 'anam-all'){ if (!v){ ANR.ask = true; render(); return; } ANR.ask = false; if (v === '1'){ const now = new Date().toISOString(), ids = []; db.students.forEach(s => { if (!s.askAnam){ s.askAnam = now; ids.push(s.id); } }); save(); const n = ids.length, msg = 'Pedido enviado para ' + n + (n === 1 ? ' aluno' : ' alunos');
+    if (ANR.mail){ ANR.busy = true; toast(msg + '. Enviando os e-mails…'); render(); anamMail(ids, 'novo').then(d => { ANR.busy = false; render(); toast(msg + '. ' + anamMailTxt(d)); }); return; }
+    toast(msg + '.'); } render(); return; }
   if (act === 'anam-all-off'){ db.students.forEach(s => { delete s.askAnam; }); save(); render(); toast('Pedido encerrado. O convite sumiu do app dos alunos.'); return; }
   if (act === 'anam-later'){ const s = stu(); if (s) pqLS(anamLaterKey(s), isoToday()); render(); toast('Tudo bem! Amanhã o convite aparece de novo.'); return; }
   if (act === 'ask-photos-off'){ const s = db.students.find(x => x.id === v); if (!s) return; delete s.askPhotos; save(); render(); return; }

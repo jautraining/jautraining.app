@@ -2598,3 +2598,8 @@ body.cdopen .v-cardio{padding-bottom:28px}
 .trb .achbar{width:100%;margin-top:4px}
 .trs{font-size:.7rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .achsec .achct.sm{margin-top:18px}
+/* aviso da anamnese por e-mail */
+.anrmail{display:flex;align-items:center;gap:10px;background:none;border:0;padding:4px 0 10px;color:var(--ink);font:inherit;font-size:.88rem;cursor:pointer;text-align:left}
+.anrmail span{width:22px;height:22px;border-radius:7px;border:2px solid var(--line);display:grid;place-items:center;font-size:.8rem;font-weight:800;flex:none}
+.anrmail[aria-pressed="true"] span{background:var(--accent);border-color:var(--accent);color:#fff}
+.anrrem{margin-top:8px}
