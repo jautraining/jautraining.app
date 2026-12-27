@@ -1166,6 +1166,18 @@ function bkHTML(){
     <span class="small muted">${cloud ? 'Baixa as tabelas do banco em CSV, num arquivo só (.zip).' : 'Baixa uma cópia dos dados deste rascunho.'} Faça uma vez por mês e guarde no computador.</span></div>
     <button type="button" class="btn sm" data-act="bk-go">Baixar backup</button></section>`;
 }
+// rascunho: exporta a biblioteca com o uso de cada exercício (sem dados de aluno) para a revisão
+async function libExport(){
+  const use = {}; const u = id => use[id] = use[id] || {fichas: 0, historico: 0, alunos: new Set()};
+  db.students.forEach(s => { Object.values(s.days || {}).forEach(d => { (d.ex || []).forEach(e => (e.items || []).concat(e.alt || []).forEach(id => { u(id).fichas++; u(id).alunos.add(s.id); })); (d.mob || []).forEach(m => { if (m && m.lib){ u(m.lib).fichas++; u(m.lib).alunos.add(s.id); } }); });
+    (s.logs || []).forEach(l => (l.entries || []).forEach(e => (e.items || []).forEach(id => { u(id).historico++; u(id).alunos.add(s.id); }))); });
+  const lib = db.library.map((l, i) => { const x = use[l.id] || {fichas: 0, historico: 0, alunos: new Set()}; return {ordem: i + 1, id: l.id, nome: l.name, categoria: l.cat || 'musc', principais: l.primary || [], secundarios: l.secondary || [], medida: l.defMeas || 'reps', criadoPorVoce: !!l.custom, temVideo: !!l.video, orientacao: l.instructions || '', usoFichas: x.fichas, usoHistorico: x.historico, alunosQueUsam: x.alunos.size}; });
+  const out = {gerado: new Date().toISOString(), totalExercicios: lib.length, totalAlunos: db.students.length, musculos: MUSCLES, biblioteca: lib};
+  const name = 'jau-biblioteca-revisao-' + isoToday() + '.json', blob = new Blob([JSON.stringify(out, null, 1)], {type: 'application/json'});
+  try { const f = new File([blob], name, {type: 'application/json'}); if (navigator.canShare && navigator.canShare({files: [f]})){ await navigator.share({files: [f], title: 'Biblioteca Jau Training'}); return; } } catch(e){ if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  toast('Arquivo baixado: ' + name);
+}
 async function doBackup(b){
   const name = 'jau-backup-' + isoToday(), t0 = b.textContent;
   b.disabled = true; b.textContent = 'Preparando…';
@@ -5637,7 +5649,7 @@ function libraryView(){
     <div class="filters"><input id="lib-q" class="search" placeholder="Buscar exercício" value="${esc(state.libQ)}" autocomplete="off">
       <select id="lib-m" class="selbox" data-change="libm" aria-label="Filtrar por músculo"><option value="">Todos os músculos</option>${MUSCLES.map(([k, l]) => `<option value="${k}" ${state.libM === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     ${libCats()}
-    ${libDupHTML()}
+    ${libDupHTML()}${isDraft() ? `<div class="tststu"><p class="small"><b>Revisão da biblioteca</b> · Baixa um arquivo só com os exercícios e quantas fichas e treinos usam cada um, sem nome de aluno. Mande esse arquivo para o Claude.</p><button type="button" class="btn sm" data-act="lib-export">Exportar biblioteca para revisão</button></div>` : ''}
     <button class="btn block ghost" type="button" data-act="lib-new">+ Criar exercício${state.libC === 'mob' ? ' de mobilidade' : ''}</button>
     <div class="list libcols" id="lib-list">${libList()}</div>
   </main>`;
@@ -5909,6 +5921,7 @@ document.addEventListener('click', e => {
     state.done.step = null; render(); top();
   }
   else if (act === 'bk-go'){ doBackup(b); }
+  else if (act === 'lib-export'){ libExport(); }
   else if (act === 'fb-open'){ state.fbOpen = v; render(); const t = document.getElementById('fb-note'); if (t) t.focus(); }
   else if (act === 'fb-hist'){ state.sid = v; state.psec = 'alunos'; state.pview = 'track'; state.ptab = 'fb'; state.fbOpen = null; state.fbEdit = null; render(); top(); }
   else if (act === 'fb-edit'){ state.fbEdit = +v; state.fbDel = null; render(); const t = document.getElementById('fb-edit'); if (t) t.focus(); }
