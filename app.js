@@ -1370,7 +1370,7 @@ function hDelta(a, b){ if (!b) return '<small class="hdl">—</small>'; const p 
 function hMuscles(d){ const c = {}; d.ex.forEach(ex => ex.items.forEach(id => lib(id).primary.forEach(m => c[m] = (c[m] || 0) + 1))); return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k]) => MNAME[k]); }
 function homeToday(st){
   const seq = isSeq(st), k = seq ? nextSlot(st) : todayKey, d = st.days[k] || {title: '', ex: []};
-  const today = st.logs.filter(l => dayKeyOf(l.date) === dayKeyOf(new Date()) && (!l.cardioOnly || l.day === k));
+  const today = st.logs.filter(l => dayKeyOf(l.date) === dayKeyOf(new Date()) && (!l.cardioOnly || (l.day === k && !d.ex.length && !(d.mob || []).length)));
   if (today.length && !seq){ const l = today[today.length - 1], s = logStats(l);
     return `<section class="card htoday done"><p class="eyebrow">Treino de hoje</p><div class="htop"><span class="hok">${ICON_CHECK}</span><div><h2 class="serif">${esc(l.title || 'Treino')}</h2><p class="muted small">${l.cardioOnly ? 'Cardio concluído' : `Concluído${l.dur ? ' em ' + hDur(l.dur) : ''} · ${s.sets} séries · ${hVol(s.vol)}${l.effort ? ' · ' + effTxt(l.effort).toLowerCase() : ''}`}</p></div></div>
       <p class="small">Mandou bem! Descanse, coma bem e durma bem: é aí que o músculo cresce.</p></section>`; }
@@ -1384,7 +1384,7 @@ function homeToday(st){
   return `<section class="card htoday"><p class="eyebrow">${seq ? 'Próximo treino da sequência' : 'Treino de hoje · ' + esc(DAYS.find(x => x.k === todayKey).l)}</p><h2 class="serif">${esc(d.title || 'Treino')}</h2>
     <p class="muted small">${[d.ex.length ? d.ex.length + (d.ex.length === 1 ? ' exercício' : ' exercícios') : '', ns ? ns + ' séries' : '', (d.mob || []).length ? d.mob.length + ' de mobilidade' : '', cardioList(d).length ? 'cardio' : ''].filter(Boolean).join(' · ')}</p>
     ${mu.length ? `<div class="hchips">${mu.map(m => `<span>${esc(m)}</span>`).join('')}</div>` : ''}
-    <button type="button" class="btn block startbtn" data-act="home-go" data-v="${k}"><span class="st-ic">${ICON_PLAY}</span><span><b>${!d.ex.length ? 'Ver treino do dia' : has ? 'Continuar de onde parei' : 'Começar treino'}</b><small>${d.ex.length ? 'Cerca de ' + Math.max(15, Math.round(ns * 2.6 / 5) * 5) + ' min · abre a ficha do dia' : 'Abre na aba Treino'}</small></span></button></section>`;
+    <button type="button" class="btn block startbtn" data-act="home-go" data-v="${k}"><span class="st-ic">${ICON_PLAY}</span><span><b>${!d.ex.length ? 'Ver treino do dia' : has ? 'Continuar de onde parei' : 'Começar treino'}</b><small>${d.ex.length ? 'Cerca de ' + Math.max(15, Math.round(ns * 2.6 / 5) * 5) + ' min · abre a ficha do dia' : 'Abre na aba Treino'}</small></span></button>${cardioList(d).length ? (() => { const dn = cdTodayLogs(st).filter(l => l.day === k && !l.cardio.extra); return `<button type="button" class="btn block ghost cdhome" data-act="cd-home" data-v="${k}">${ICON_HEART}<span>${dn.length ? 'Cardio feito · ' + esc(cdLine(dn[dn.length - 1].cardio).split(' · ').slice(1, 3).join(' · ')) : 'Registrar cardio · ' + esc(cardioList(d).map(c => [c.mod, c.dur].filter(Boolean).join(' ')).join(' + '))}</span></button>`; })() : ''}</section>`;
 }
 function homeWeek(st){
   const f = freqStats(st), m = freqMsg(f), cur = hTot(hWeek(st, 0)), prev = hTot(hWeek(st, 1, true));
@@ -1643,8 +1643,8 @@ function tecSub(ex, si, s, np, conj){
 const trainOpen = () => { const m = (db.draftMeta || {})[draftKey()]; return !!m && Date.now() - m < 6 * 3600e3; };
 function startHTML(d){
   const ns = d.ex.reduce((a, ex) => a + targets(ex).length, 0), has = Object.keys(db.drafts[draftKey()] || {}).some(x => x !== '__cardio');
-  return `<button type="button" class="photobtn" data-act="sum-open">${ICON_CAM}<span><b>Ficha do dia numa tela só</b><small>Para mostrar ao professor da academia ou tirar foto</small></span></button>${cardioCard(d, 'start')}
-    <button type="button" class="btn block startbtn" data-act="train-start"><span class="st-ic">${ICON_PLAY}</span><span><b>${has ? 'Continuar de onde parei' : 'Começar treino'}</b><small>${[d.ex.length ? d.ex.length + (d.ex.length === 1 ? ' exercício' : ' exercícios') + ' · ' + ns + ' séries · cerca de ' + Math.max(15, Math.round(ns * 2.6 / 5) * 5) + ' min' : '', (d.mob || []).length ? d.mob.length + ' de mobilidade' : ''].filter(Boolean).join(' · ')}</small></span></button>`;
+  return `<button type="button" class="photobtn" data-act="sum-open">${ICON_CAM}<span><b>Ficha do dia numa tela só</b><small>Para mostrar ao professor da academia ou tirar foto</small></span></button>
+    <button type="button" class="btn block startbtn" data-act="train-start"><span class="st-ic">${ICON_PLAY}</span><span><b>${has ? 'Continuar de onde parei' : 'Começar treino'}</b><small>${[d.ex.length ? d.ex.length + (d.ex.length === 1 ? ' exercício' : ' exercícios') + ' · ' + ns + ' séries · cerca de ' + Math.max(15, Math.round(ns * 2.6 / 5) * 5) + ' min' : '', (d.mob || []).length ? d.mob.length + ' de mobilidade' : ''].filter(Boolean).join(' · ')}</small></span></button>${cardioCard(d, 'start')}`;
 }
 /* som no fim do descanso (o iPhone não deixa app web vibrar; o som toca com o app aberto) */
 let AC = null;
@@ -1981,7 +1981,7 @@ const UPP = s => String(s || '').toLocaleUpperCase('pt-BR');
 const kgTxt = v => Math.round(v || 0).toLocaleString('pt-BR');
 const durU = s => { if (!s || s < 60) return '—'; const m = Math.round(s / 60); return m < 60 ? m + ' MIN' : Math.floor(m / 60) + 'H' + String(m % 60).padStart(2, '0'); };
 const imgOf = src => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
-async function stkFonts(){ try { await Promise.all(['900 100px Montserrat', '800 100px Montserrat', '700 40px Montserrat', '600 40px Montserrat'].map(f => document.fonts.load(f))); } catch(e){} }
+async function stkFonts(){ try { await Promise.all(['900 100px Montserrat', '800 100px Montserrat', '700 40px Montserrat', '600 40px Montserrat', '500 30px "IBM Plex Mono"', '600 30px "IBM Plex Mono"', 'italic 700 90px "Playfair Display"'].map(f => document.fonts.load(f))); } catch(e){} }
 function stkShadow(ctx){ ctx.shadowColor = 'rgba(0,0,0,0.42)'; ctx.shadowBlur = 20; ctx.shadowOffsetY = 3; }
 // texto "condensado": a mesma Inter Tight, estreitada na horizontal, para o visual de pôster esportivo
 function cW(ctx, t, px, o = {}){ let {w = 900, sx = .84, sp = 0, fam = STF} = o; sx = Math.min(1, sx + .12); ctx.save(); ctx.font = `${w} ${px}px ${fam}`; const tw = ctx.measureText(t).width + sp * Math.max(0, [...t].length - 1); ctx.restore(); return tw * sx; }
@@ -2140,6 +2140,235 @@ async function makeSticker2(kind, D){
   return kind === 'manchete' ? stkManchete(D) : kind === 'selo' ? stkSelo(D) : stkDestaque(D);
 }
 
+/* ---------- artes do cardio para o Instagram (PNG transparente, tudo branco, mesmo padrão dos adesivos do treino) ---------- */
+const CDSTK = {logId: null, items: {}, i: 0};
+const CDSTK_NAMES = {rota: 'Trajeto', lista: 'Lista', coluna: 'Coluna', parciais: 'Parciais', pilulas: 'Pílulas', ticket: 'Nota fiscal', lateral: 'Lateral', manchete: 'Manchete', selo: 'Selo', destaque: 'Destaque'};
+function cdStkData(l){
+  const c = l.cardio || {}, pk = cdPaceOK(c.mod) || c.fmt === 'longo' && !cdIsBike(c.mod), hasD = c.dist >= 50, segs = cdSegs(l).filter(s => s.length > 1);
+  const d = new Date(l.date);
+  return {hiit: cdHiitTxt(c.hiit), mod: c.mod || 'Cardio', dist: c.dist || 0, dur: c.dur || 0, hasD, pk, segs, iso: l.date, kmT: c.kmT || [],
+    km: hasD ? cdKm(c.dist) : '', time: cdClock(c.dur || 0),
+    rate: c.vel && !pk ? String(c.vel).replace('.', ',') : hasD && c.dur ? (pk ? cdPace(c.dur, c.dist) : cdVel(c.dur, c.dist)) : '', rateU: pk ? '/KM' : 'KM/H', rateL: pk ? 'PACE' : 'VELOCIDADE',
+    date: String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0'),
+    vel: c.vel ? String(c.vel).replace('.', ',') : '', inc: c.inc ? String(c.inc).replace('.', ',') : ''};
+}
+const cdStkKinds = l => { const D = cdStkData(l), r = D.segs.length > 0; return [r && 'rota', 'lista', 'coluna', D.kmT.length && 'parciais', 'pilulas', 'ticket', r && 'lateral', 'manchete', 'selo', 'destaque'].filter(Boolean); };
+// traçado do percurso em branco, encaixado numa caixa
+function cdStkRoute(ctx, segs, x, y, w, h, lw){
+  const all = segs.flat(), z = 18, P = s => s.map(p => cdMerc(p, z)), Q = segs.map(P), F = Q.flat();
+  const xs = F.map(q => q[0]), ys = F.map(q => q[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), bw = Math.max(1, Math.max(...xs) - x0), bh = Math.max(1, Math.max(...ys) - y0);
+  const s = Math.min(w / bw, h / bh), ox = x + (w - bw * s) / 2, oy = y + (h - bh * s) / 2, T = q => [ox + (q[0] - x0) * s, oy + (q[1] - y0) * s];
+  ctx.save(); ctx.strokeStyle = '#fff'; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  Q.forEach(seg => { ctx.beginPath(); seg.forEach((q, i) => { const [a, b] = T(q); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.stroke(); });
+  const a = T(Q[0][0]), b = T(Q[Q.length - 1][Q[Q.length - 1].length - 1]);
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(b[0], b[1], lw * 1.25, 0, 7); ctx.fill();
+  ctx.lineWidth = lw * .55; ctx.beginPath(); ctx.arc(a[0], a[1], lw * 1.05, 0, 7); ctx.stroke();
+  ctx.restore(); return {top: oy, bottom: oy + bh * s};
+}
+const cdLab = {w: 700, fam: STB, sx: 1, sp: 4}, cdVal = {sx: .82};
+async function cdStkRota(D){
+  const W = 1080, c = document.createElement('canvas'), ctx = c.getContext('2d'), ci = await imgOf(LOGO_CI);
+  const RH = 560, yR = 40, yKm = yR + RH + 60 + 190, yCol = yKm + 90, yVal = yCol + 80, yLogo = yVal + 60, LH = 150;
+  c.width = W; c.height = yLogo + LH + 30; ctx.fillStyle = '#fff'; stkShadow(ctx);
+  cdStkRoute(ctx, D.segs, 160, yR, W - 320, RH, 12);
+  const big = D.hasD ? D.km : D.time, bp = fitPx(ctx, big, 760, 220, 120, cdVal), bw = cW(ctx, big, bp, cdVal), up = Math.round(bp * .32), uw = D.hasD ? cW(ctx, 'KM', up, {w: 800, sx: .9}) + 18 : 0, x0 = (W - bw - uw) / 2;
+  cT(ctx, big, x0, yKm, bp, cdVal); if (D.hasD) cT(ctx, 'KM', x0 + bw + 18, yKm, up, {w: 800, sx: .9});
+  const cols = [['TEMPO', D.time]].concat(D.rate ? [[D.rateL, D.rate + (D.pk ? '' : '')]] : []).concat([['DATA', D.date]]), cw = 260, sx0 = W / 2 - cw * cols.length / 2;
+  cols.forEach(([l, v], i) => { const x = sx0 + cw * i + cw / 2; ctx.save(); ctx.globalAlpha = .85; cT(ctx, l, x, yCol, 22, Object.assign({al: 'center'}, cdLab)); ctx.restore(); cT(ctx, v + (l === D.rateL && D.pk ? '' : ''), x, yVal, fitPx(ctx, v, cw - 30, 64, 36, cdVal), Object.assign({al: 'center'}, cdVal)); });
+  if (ci){ const lw = LH * ci.width / ci.height; ctx.drawImage(ci, (W - lw) / 2, yLogo, lw, LH); }
+  return blobOf(c);
+}
+async function cdStkManchete(D){
+  const W = 1080, PAD = 64, c = document.createElement('canvas'), ctx = c.getContext('2d'), ch = await imgOf(LOGO_CH), TO = {sx: .82}, name = UPP(D.mod);
+  const px = fitPx(ctx, name, W - PAD * 2, 170, 30, TO), yB = 34 + px * .96, yLine = yB + 34, yCols = yLine + 72, yVal = yCols + 88;
+  c.width = W; c.height = yVal + 40; ctx.fillStyle = '#fff'; stkShadow(ctx);
+  cT(ctx, name, W / 2, yB, px, Object.assign({al: 'center'}, TO));
+  ctx.save(); ctx.globalAlpha = .7; ctx.fillRect(PAD, yLine, W - PAD * 2, 3); ctx.restore();
+  const cols = (D.hasD ? [['DISTÂNCIA', D.km + ' km']] : []).concat([['TEMPO', D.time]]).concat(D.rate ? [[D.rateL, D.rate + (D.pk ? '/km' : ' km/h')]] : D.vel ? [['VELOCIDADE', D.vel + ' km/h']] : []);
+  const U = (W - PAD * 2) / (cols.length + 1); let ww = 0, h2 = 0; if (ch){ ww = Math.min(U * .92, 104 * ch.width / ch.height); h2 = ww * ch.height / ch.width; }
+  cols.forEach(([l, v], i) => { const x = PAD + i * U; ctx.save(); ctx.globalAlpha = .85; cT(ctx, l, x, yCols, 22, cdLab); ctx.restore(); cT(ctx, v, x, yVal, fitPx(ctx, v, U - 24, 76, 36, cdVal), cdVal); });
+  if (ch) ctx.drawImage(ch, W - PAD - ww, yCols - 22 + (yVal - yCols + 22 - h2) / 2 + 4, ww, h2);
+  return blobOf(c);
+}
+async function cdStkSelo(D){
+  const W = 1080, X0 = 56, XR = W - 56, LW = 330, RW = 290, M = 50, c = document.createElement('canvas'), ctx = c.getContext('2d'), ci = await imgOf(LOGO_CI), CAP = .72, LP = 20;
+  const big = D.hasD ? D.km : D.time, bp = fitPx(ctx, big, LW, 150, 70, cdVal), Hb = 250, H = Hb + M * 2, y0 = M;
+  c.width = W; c.height = H; ctx.fillStyle = '#fff'; stkShadow(ctx);
+  ctx.save(); ctx.globalAlpha = .85; cT(ctx, UPP(D.mod), X0, y0 + LP * CAP, LP, cdLab); ctx.restore();
+  cT(ctx, big, X0, y0 + LP * CAP + 18 + bp * CAP, bp, cdVal);
+  ctx.save(); ctx.globalAlpha = .85; cT(ctx, D.hasD ? 'QUILÔMETROS' : 'TEMPO', X0, y0 + Hb, LP, cdLab); ctx.restore();
+  const L = Hb, lw = ci ? L * ci.width / ci.height : L, mid = ((X0 + LW) + (XR - RW)) / 2; if (ci) ctx.drawImage(ci, mid - lw / 2, y0, lw, L);
+  const rows = (D.hasD ? [['TEMPO', D.time]] : []).concat(D.rate ? [[D.rateL, D.rate + (D.pk ? ' /km' : ' km/h')]] : D.vel ? [['VELOCIDADE', D.vel + ' km/h']] : []).concat(D.inc ? [['INCLINAÇÃO', D.inc + '%']] : []).slice(0, 2);
+  const slot = Hb / Math.max(rows.length, 1);
+  rows.forEach(([l, v], i) => { const yy = y0 + slot * i + (slot - (LP * CAP + 14 + 64 * CAP)) / 2; ctx.save(); ctx.globalAlpha = .85; cT(ctx, l, XR, yy + LP * CAP, LP, Object.assign({al: 'right'}, cdLab)); ctx.restore(); cT(ctx, v, XR, yy + LP * CAP + 14 + 64 * CAP, fitPx(ctx, v, RW, 64, 36, cdVal), Object.assign({al: 'right'}, cdVal)); });
+  return blobOf(c);
+}
+async function cdStkDestaque(D){
+  const W = 1080, c = document.createElement('canvas'), ctx = c.getContext('2d'), lo = await imgOf(LOGO_CI), TO = {sx: .86}, TP = {w: 700, fam: STB, sx: 1, sp: 2};
+  const big = D.hasD ? D.km + ' km' : D.time, px = fitPx(ctx, big, 940, 220, 60, TO), nw = cW(ctx, big, px, TO), bw = Math.max(nw, 660), x0 = (W - bw) / 2, x1 = x0 + bw;
+  const top = [D.date].concat(D.hasD ? [D.time] : []).concat(D.rate ? [D.rate + (D.pk ? ' /KM' : ' KM/H')] : []);
+  const tpx = Math.min(...top.map(s => fitPx(ctx, s, bw / top.length - 20, 30, 18, TP))), sub = UPP(D.mod) + (D.inc ? ' · ' + D.inc + '% DE INCLINAÇÃO' : ''), spx = fitPx(ctx, sub, bw, 28, 16, TP);
+  const yTop = 40 + tpx * .72, yName = yTop + 40 + px * .74, ySub = yName + px * .12 + 26 + spx * .72, LWd = 190, LH = lo ? LWd * lo.height / lo.width : 0, yLogo = ySub + 40;
+  c.width = W; c.height = yLogo + LH + 36; ctx.fillStyle = '#fff'; stkShadow(ctx);
+  top.forEach((s, i) => { const al = top.length === 1 ? 'center' : i === 0 ? 'left' : i === top.length - 1 ? 'right' : 'center'; cT(ctx, s, al === 'left' ? x0 : al === 'right' ? x1 : W / 2, yTop, tpx, Object.assign({al}, TP)); });
+  cT(ctx, big, W / 2, yName, px, Object.assign({al: 'center'}, TO));
+  cT(ctx, sub, W / 2, ySub, spx, Object.assign({al: 'center'}, TP));
+  if (lo) ctx.drawImage(lo, (W - LWd) / 2, yLogo, LWd, LH);
+  return blobOf(c);
+}
+
+/* ---------- artes do cardio, modelos inspirados nos novos do Strava (vermelho da marca no lugar do laranja) ---------- */
+const CDR = '#FF3B30';
+const cdTmin = s => { s = Math.round(s || 0); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? h + ' h ' + String(m).padStart(2, '0') + ' min' : m + ' min' + (x ? ' ' + x + ' s' : ''); };
+function cdRows(D){
+  const r = []; if (D.hasD) r.push(['Distância', D.km + ' km']);
+  if (D.rate) r.push(D.pk ? ['Ritmo', D.rate + ' /km'] : ['Velocidade', D.rate + ' km/h']);
+  r.push(['Tempo', cdTmin(D.dur)]); if (D.hiit) r.push(['Tiros', D.hiit]);
+  if (D.vel && !D.rate) r.push(['Velocidade', D.vel + ' km/h']); if (D.inc) r.push(['Inclinação', D.inc + '%']);
+  return r;
+}
+function cdTint(img, col){ const c = document.createElement('canvas'); c.width = img.naturalWidth || img.width; c.height = img.naturalHeight || img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height); return c; }
+// assinatura pequena da marca: guepardo + JAU TRAINING
+async function cdBrand(ctx, x, y, h, al){
+  const ch = await imgOf(LOGO_CH), tp = Math.round(h * .62), tw = cW(ctx, 'JAU TRAINING', tp, {sx: .86}), iw = ch ? h * 1.9 : 0, gap = ch ? h * .3 : 0, tot = iw + gap + tw;
+  const x0 = al === 'center' ? x - tot / 2 : al === 'right' ? x - tot : x;
+  if (ch) ctx.drawImage(ch, x0, y - h * .12, iw, iw * ch.height / ch.width);
+  cT(ctx, 'JAU TRAINING', x0 + iw + gap, y + h * .78, tp, {sx: .86}); return tot;
+}
+function cdRouteRed(ctx, segs, x, y, w, h, lw){ ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 10; const r = cdStkRouteCol(ctx, segs, x, y, w, h, lw, CDR); ctx.restore(); return r; }
+function cdStkRouteCol(ctx, segs, x, y, w, h, lw, col){
+  const z = 18, Q = segs.map(s => s.map(p => cdMerc(p, z))), F = Q.flat(), xs = F.map(q => q[0]), ys = F.map(q => q[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), bw = Math.max(1, Math.max(...xs) - x0), bh = Math.max(1, Math.max(...ys) - y0);
+  const s = Math.min(w / bw, h / bh), ox = x + (w - bw * s) / 2, oy = y + (h - bh * s) / 2, T = q => [ox + (q[0] - x0) * s, oy + (q[1] - y0) * s];
+  ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  Q.forEach(seg => { ctx.beginPath(); seg.forEach((q, i) => { const [a, b] = T(q); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.stroke(); });
+  return {top: oy, bottom: oy + bh * s, left: ox, right: ox + bw * s};
+}
+const cdL = {w: 600, fam: STB, sx: 1}, cdV = {w: 700, fam: STB, sx: 1};
+async function cdStkLista(D){
+  const W = 1080, X0 = 150, X1 = W - 150, c = document.createElement('canvas'), ctx = c.getContext('2d'), rows = cdRows(D), RP = 36, RH = 54, route = D.segs.length;
+  const lo = await imgOf(LOGO), LW = 230, LH = lo ? LW * lo.height / lo.width : 0;
+  const yR = 40, RHt = route ? 760 : 0, yB = yR + RHt + (route ? 60 : 0), yRows = yB + LH + 40;
+  c.width = W; c.height = yRows + rows.length * RH + 30; ctx.fillStyle = '#fff';
+  if (route) cdRouteRed(ctx, D.segs, X0, yR, X1 - X0, RHt, 12);
+  ctx.save(); stkShadow(ctx); ctx.fillStyle = '#fff'; if (lo) ctx.drawImage(lo, X0, yB, LW, LH);
+  rows.forEach(([l, v], i) => { const y = yRows + i * RH + RP * .75, lw = cT(ctx, l, X0, y, RP, cdL), vw = cW(ctx, v, RP, cdV); cT(ctx, v, X1, y, RP, Object.assign({al: 'right'}, cdV));
+    ctx.save(); ctx.globalAlpha = .75; for (let x = X0 + lw + 16; x < X1 - vw - 14; x += 13){ ctx.beginPath(); ctx.arc(x, y - RP * .18, 2.6, 0, 7); ctx.fill(); } ctx.restore(); });
+  ctx.restore(); return blobOf(c);
+}
+async function cdStkColuna(D){
+  const W = 1080, c = document.createElement('canvas'), ctx = c.getContext('2d'), rows = cdRows(D).slice(0, 4), lo = await imgOf(LOGO_CI), route = D.segs.length;
+  const LH = 150, yRows = 40 + LH + 50, PH = 200, yRt = yRows + rows.length * PH + 10, RHt = route ? 520 : 0;
+  c.width = W; c.height = yRt + RHt + 40; ctx.fillStyle = '#fff';
+  ctx.save(); stkShadow(ctx); if (lo){ const lw = LH * lo.width / lo.height; ctx.drawImage(lo, (W - lw) / 2, 40, lw, LH); }
+  rows.forEach(([l, v], i) => { const y = yRows + i * PH; cT(ctx, l, W / 2, y + 40, 40, Object.assign({al: 'center'}, cdV)); cT(ctx, v, W / 2, y + 40 + 112, fitPx(ctx, v, 900, 110, 60, {sx: .86}), {al: 'center', sx: .86}); });
+  ctx.restore(); if (route) cdRouteRed(ctx, D.segs, 240, yRt, W - 480, RHt, 13);
+  return blobOf(c);
+}
+async function cdStkParciais(D){
+  const W = 1080, c = document.createElement('canvas'), ctx = c.getContext('2d'), ch = await imgOf(LOGO_CH);
+  const sp = D.kmT.map((t, i, a) => [String(i + 1), t - (i ? a[i - 1] : 0), 1000]); const rest = D.dist - D.kmT.length * 1000;
+  if (rest > 80) sp.push([(rest / 1000).toLocaleString('pt-BR', {maximumFractionDigits: 1}), D.dur - (D.kmT.length ? D.kmT[D.kmT.length - 1] : 0), rest]);
+  const pace = sp.map(([, s, d]) => s / d * 1000), best = Math.min(...pace), worst = Math.max(...pace);
+  const X0 = 120, X1 = W - 120, BX = 260, BX1 = X1 - 150, yT = 90, yS = yT + 70, RH = 62, yL = yS + sp.length * RH + 50;
+  c.width = W; c.height = yL + 150; ctx.fillStyle = '#fff';
+  ctx.save(); stkShadow(ctx); cT(ctx, 'Parciais por km', X0, yT, 58, {w: 800, sx: .9}); ctx.restore();
+  sp.forEach(([k, s, d], i) => { const y = yS + i * RH, p = pace[i], f = worst > best ? .28 + .72 * (worst - p) / (worst - best) : 1, bl = (BX1 - BX) * f;
+    ctx.save(); stkShadow(ctx); cT(ctx, k, X0, y + 30, 32, cdV); cT(ctx, cdClock(p), X1, y + 30, 32, Object.assign({al: 'right'}, cdV)); ctx.restore();
+    ctx.save(); ctx.fillStyle = CDR; const r = 15; ctx.beginPath(); ctx.moveTo(BX + r, y + 4); ctx.arcTo(BX + bl, y + 4, BX + bl, y + 34, r); ctx.arcTo(BX + bl, y + 34, BX, y + 34, r); ctx.arcTo(BX, y + 34, BX, y + 4, r); ctx.arcTo(BX, y + 4, BX + bl, y + 4, r); ctx.fill(); ctx.restore(); });
+  ctx.save(); stkShadow(ctx); if (ch){ const lw = 230, lh = lw * ch.height / ch.width; ctx.drawImage(ch, (W - lw) / 2, yL, lw, lh); } ctx.restore();
+  return blobOf(c);
+}
+async function cdStkPilulas(D){
+  const W = 1080, c = document.createElement('canvas'), ctx = c.getContext('2d'), ch = await imgOf(LOGO_CH), PX = 30, PH = 82, PF = {w: 700, fam: STB, sx: .86, sp: 1};
+  const dt = new Date(D.iso), mes = dt.toLocaleDateString('pt-BR', {month: 'short'}).replace('.', '');
+  const rows = [[{logo: 1}, {t: UPP(dt.getDate() + ' ' + mes + ' ' + dt.getFullYear())}, {t: UPP(D.mod)}]];
+  const st = cdRows(D).map(([l, v]) => ({t: UPP(l + ' ' + v)})); for (let i = 0; i < st.length; i += 2) rows.push(st.slice(i, i + 2));
+  const pw = p => p.logo ? PH * 2.2 : cW(ctx, p.t, 32, PF) + PX * 2, gap = 12, y0 = 30;
+  c.width = W; c.height = y0 + rows.length * (PH + gap) + 20; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3.5; stkShadow(ctx);
+  rows.forEach((row, r) => { const tot = row.reduce((a, p) => a + pw(p), 0) + gap * (row.length - 1); let x = (W - tot) / 2; const y = y0 + r * (PH + gap);
+    row.forEach(p => { const w = pw(p), rr = PH / 2; ctx.beginPath(); ctx.moveTo(x + rr, y); ctx.arcTo(x + w, y, x + w, y + PH, rr); ctx.arcTo(x + w, y + PH, x, y + PH, rr); ctx.arcTo(x, y + PH, x, y, rr); ctx.arcTo(x, y, x + w, y, rr); ctx.closePath(); ctx.stroke();
+      if (p.logo && ch){ const iw = w - 40, ih = iw * ch.height / ch.width; ctx.drawImage(ch, x + 20, y + (PH - ih) / 2, iw, ih); } else cT(ctx, p.t, x + w / 2, y + PH / 2 + 12, 32, Object.assign({al: 'center'}, PF)); x += w + gap; }); });
+  return blobOf(c);
+}
+// nota fiscal do treino: logo, itens como numa compra, total grande, código de barras e o rasgadinho embaixo
+async function cdStkTicket(D){
+  const W = 1080, c = document.createElement('canvas'), ctx = c.getContext('2d'), lo = await imgOf(LOGO), dt = new Date(D.iso);
+  const MO = {w: 500, fam: '"IBM Plex Mono", ui-monospace, Menlo, monospace', sx: 1}, MB = Object.assign({}, MO, {w: 600}), MP = 30;
+  const BW = 760, bx = (W - BW) / 2, IX = bx + 56, IX1 = bx + BW - 56, IW = IX1 - IX, Z = 26;
+  const p2 = n => String(n).padStart(2, '0'), dataTxt = p2(dt.getDate()) + '/' + p2(dt.getMonth() + 1) + '/' + dt.getFullYear(), hora = p2(dt.getHours()) + ':' + p2(dt.getMinutes());
+  const itens = [[UPP(D.mod), D.hasD ? D.km + ' KM' : cdClock(D.dur)]].concat(D.hasD ? [['TEMPO', cdClock(D.dur)]] : [])
+    .concat(D.rate ? [[D.pk ? 'RITMO MÉDIO' : 'VELOC. MÉDIA', D.rate + (D.pk ? '/KM' : ' KM/H')]] : D.vel ? [['VELOCIDADE', D.vel + ' KM/H']] : []).concat(D.inc ? [['INCLINAÇÃO', D.inc + '%']] : [])
+    .concat(D.kmT.map((t, i, a) => ['  KM ' + (i + 1), cdClock(t - (i ? a[i - 1] : 0))]).slice(0, 10));
+  const LH = lo ? Math.min(250, 340 * lo.height / lo.width) : 0, LWd = lo ? LH * lo.width / lo.height : 0, RH = 46;
+  let y = 40 + 50; const yLogo = y; y += LH + 46; const yD1 = y; y += 60; const yHead = y; y += 34; const yIt = y + 36; y = yIt + itens.length * RH; const yD2 = y + 14;
+  const big = D.hasD ? D.km + ' km' : cdTmin(D.dur), bp = fitPx(ctx, big, IW, 170, 80, {sx: .86}), yTot = yD2 + 64, yBig = yTot + 30 + bp * .76, yD3 = yBig + 58, yDt = yD3 + 58, yBar = yDt + 36, BH = 120, yFt = yBar + BH + 52, BOT = yFt + 40;
+  c.width = W; c.height = BOT + Z + 40; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#fff'; stkShadow(ctx);
+  // contorno do cupom com o rasgadinho embaixo
+  ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(bx, BOT); ctx.lineTo(bx, 40); ctx.lineTo(bx + BW, 40); ctx.lineTo(bx + BW, BOT); const n = 16, zw = BW / n; for (let i = n - 1; i >= 0; i--){ ctx.lineTo(bx + i * zw + zw / 2, BOT + Z); ctx.lineTo(bx + i * zw, BOT); } ctx.stroke();
+  const dash = yy => { ctx.save(); ctx.lineWidth = 3; ctx.setLineDash([14, 10]); ctx.beginPath(); ctx.moveTo(IX, yy); ctx.lineTo(IX1, yy); ctx.stroke(); ctx.restore(); };
+  const row = (l, r, yy, o) => { cT(ctx, l, IX, yy, MP, o || MO); cT(ctx, r, IX1, yy, MP, Object.assign({al: 'right'}, o || MO)); };
+  if (lo) ctx.drawImage(lo, (W - LWd) / 2, yLogo, LWd, LH);
+  dash(yD1);
+  row('CUPOM Nº ' + dt.getFullYear() + '/' + p2(dt.getMonth() + 1) + p2(dt.getDate()), 'VALOR', yHead);
+  itens.forEach(([l, v], i) => { const yy = yIt + i * RH, lw = cW(ctx, l, MP, MO), vw = cW(ctx, v, MP, MB); cT(ctx, l, IX, yy, MP, MO); cT(ctx, v, IX1, yy, MP, Object.assign({al: 'right'}, MB));
+    ctx.save(); ctx.globalAlpha = .7; for (let x = IX + lw + 14; x < IX1 - vw - 12; x += 16) ctx.fillRect(x, yy - 6, 6, 3); ctx.restore(); });
+  dash(yD2);
+  row('TOTAL', 'PAGO', yTot);
+  cT(ctx, big, IX, yBig, bp, {sx: .86});
+  dash(yD3);
+  row('DATA ' + dataTxt, 'HORA ' + hora, yDt);
+  // código de barras (o desenho muda a cada treino)
+  ctx.save(); ctx.shadowColor = 'transparent'; let s = 0; for (const ch of String(D.iso) + D.dist + D.dur) s = (s * 31 + ch.charCodeAt(0)) >>> 0;
+  let x = IX; while (x < IX1 - 4){ s = (s * 1103515245 + 12345) >>> 0; const w = 3 + (s >>> 16) % 9; if (x + w > IX1) break; ctx.fillRect(x, yBar, w, BH); s = (s * 1103515245 + 12345) >>> 0; x += w + 4 + (s >>> 16) % 8; } ctx.restore();
+  row('JAU TRAINING', 'VOLTE SEMPRE', yFt);
+  return blobOf(c);
+}
+async function cdStkLateral(D){
+  const W = 1080, H = 1500, c = document.createElement('canvas'), ctx = c.getContext('2d'), rows = cdRows(D).concat([['Data', D.date]]);
+  c.width = W; c.height = H; ctx.fillStyle = '#fff';
+  const ci = await imgOf(LOGO_CI); ctx.save(); stkShadow(ctx); if (ci){ const lh = 190, lw = lh * ci.width / ci.height; ctx.drawImage(ci, 110, 40, lw, lh); } ctx.restore();
+  cdRouteRed(ctx, D.segs, 120, 280, 640, 980, 13);
+  const groups = []; for (let i = 0; i < rows.length; i += 2) groups.push(rows.slice(i, i + 2));
+  const gh = (H - 260 - 120) / Math.max(3, groups.length);
+  ctx.save(); stkShadow(ctx);
+  groups.forEach((g, i) => { const yb = H - 120 - i * gh; g.forEach(([l, v], j) => { ctx.save(); ctx.translate(900 + j * 58, yb); ctx.rotate(-Math.PI / 2); const lw = cT(ctx, l, 0, 0, 34, cdL); cT(ctx, v, lw + 22, 0, 34, cdV); ctx.restore(); }); });
+  ctx.restore(); return blobOf(c);
+}
+async function cdStkMake(kind, D){ await stkFonts(); const f = {rota: cdStkRota, lista: cdStkLista, coluna: cdStkColuna, parciais: cdStkParciais, pilulas: cdStkPilulas, ticket: cdStkTicket, lateral: cdStkLateral, manchete: cdStkManchete, selo: cdStkSelo}[kind] || cdStkDestaque; return f(D); }
+function cdStkHTML(l){
+  const ks = cdStkKinds(l);
+  return `<div class="cdstk"><p class="eyebrow">Para postar</p><div class="stk-car" id="cdstk-car" role="group" aria-label="Modelos da imagem. Arraste para o lado para trocar.">
+      ${ks.map(k => `<div class="stk-prev stk-slide"><img id="cdstk-img-${k}" alt="Imagem do cardio, modelo ${CDSTK_NAMES[k]}" hidden><p class="small stk-wait">Gerando imagem…</p><span class="stk-name">${CDSTK_NAMES[k]}</span></div>`).join('')}</div>
+    <div class="stk-dots" id="cdstk-dots">${ks.map((k, i) => `<button type="button" data-act="cdstk-go" data-v="${i}" aria-label="Modelo ${CDSTK_NAMES[k]}" aria-pressed="${i === 0}"></button>`).join('')}</div>
+    <p class="small muted">PNG com fundo transparente: no Instagram, coloque por cima da sua foto (figurinha de galeria no story).</p>
+    <button class="btn block" type="button" data-act="cdstk-save" id="cdstk-save" disabled>Salvar imagem</button></div>`;
+}
+async function cdStkRender(){
+  const st = stu(), l = st && CDV.saved && st.logs.find(x => x.id === CDV.saved); if (!l || !document.getElementById('cdstk-car')) return;
+  if (CDSTK.logId !== l.id){ CDSTK.logId = l.id; CDSTK.items = {}; CDSTK.i = 0; }
+  const D = cdStkData(l), ks = cdStkKinds(l), d = new Date(l.date), stamp = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  try {
+    for (const k of ks){
+      if (!CDSTK.items[k]){ const blob = await cdStkMake(k, D); if (!blob) continue; CDSTK.items[k] = {blob, url: URL.createObjectURL(blob), name: `cardio-jau-training-${stamp}-${k}.png`}; }
+      const im = document.getElementById('cdstk-img-' + k); if (!im) return; im.src = CDSTK.items[k].url; im.hidden = false; const w = im.nextElementSibling; if (w) w.hidden = true;
+    }
+    cdStkPick();
+  } catch(e){ document.querySelectorAll('#cdstk-car .stk-wait').forEach(w => w.textContent = 'Não consegui gerar a imagem neste aparelho.'); }
+}
+function cdStkPick(){
+  const car = document.getElementById('cdstk-car'), st = stu(), l = st && CDV.saved && st.logs.find(x => x.id === CDV.saved); if (!car || !l) return;
+  const ks = cdStkKinds(l), i = Math.max(0, Math.min(ks.length - 1, Math.round(car.scrollLeft / Math.max(1, car.clientWidth)))); CDSTK.i = i;
+  document.querySelectorAll('#cdstk-dots button').forEach((el, k) => el.setAttribute('aria-pressed', String(k === i)));
+  const b = document.getElementById('cdstk-save'); if (b) b.disabled = !CDSTK.items[ks[i]];
+}
+document.addEventListener('scroll', e => { if (e.target && e.target.id === 'cdstk-car') cdStkPick(); }, true);
+async function cdStkSave(){
+  const st = stu(), l = st && st.logs.find(x => x.id === CDV.saved); if (!l) return; const it = CDSTK.items[cdStkKinds(l)[CDSTK.i]]; if (!it) return;
+  try { const file = new File([it.blob], it.name, {type: 'image/png'});
+    if (navigator.canShare && navigator.canShare({files: [file]}) && matchMedia('(pointer:coarse)').matches){ await navigator.share({files: [file]}); return; } } catch(e){ if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = it.url; a.download = it.name; document.body.appendChild(a); a.click(); a.remove(); toast('Imagem salva.');
+}
+
 /* imagem PNG transparente para compartilhar */
 let STICKER = null, STKCACHE = null;
 function wrapLines(ctx, text, max){
@@ -2271,23 +2500,325 @@ async function saveSticker(){
   toast('Imagem salva.');
 }
 
+/* ---------- cardio: registro manual, cronômetro e gravação ao vivo (GPS) ----------
+   Cada cardio vira um registro próprio no histórico (cardioOnly + cardio{}), separado da musculação:
+   não entra na frequência, na sequência nem nas conquistas, e tem números próprios.
+   A gravação ao vivo usa o GPS do celular com o app aberto (a tela fica ligada sozinha);
+   tudo fica salvo no aparelho a cada ponto, então funciona sem internet e volta se o app recarregar. */
+// gravação ao vivo (GPS) e cronômetro ficam desligados por enquanto: o aluno só registra o cardio depois de fazer
+const CD_LIVE = false;
+const CDV = {open: false, step: 'pick', extra: false, f: {}, err: '', saved: null, dim: false};
+const CD_GPS_MODS = ['Corrida', 'Caminhada', 'Bicicleta'];
+const CD_MAXV = {Corrida: 9, Caminhada: 4.5, Bicicleta: 22};          // m/s: acima disso o ponto é erro de GPS
+const CDL_KEY = 'jau-cardio-live-v1';
+let CDL = null, cdlTimer = null, cdlWake = null;
+const cdIsEsteira = m => /esteira/i.test(m || '');
+const cdIsBike = m => /bike|bicicleta|spinning/i.test(m || '');
+const cdPaceOK = m => !cdIsBike(m) && !cdIsEsteira(m) && !/remo|escada|el[ií]ptico|corda|hiit|nata/i.test(m || '');
+const cdClock = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+const cdPace = (sec, m) => m > 30 ? cdClock(sec / (m / 1000)) : '–:––';          // min/km
+const cdKm = m => (m / 1000).toLocaleString('pt-BR', {minimumFractionDigits: Math.round(m) % 1000 ? 2 : 0, maximumFractionDigits: 2});
+const cdVel = (sec, m) => sec > 0 && m > 0 ? (m / sec * 3.6).toLocaleString('pt-BR', {maximumFractionDigits: 1}) : '0';
+function cdHav(a, b){ const R = 6371000, r = Math.PI / 180, dl = (b[0] - a[0]) * r, dg = (b[1] - a[1]) * r, s = Math.sin(dl / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dg / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(s)); }
+// trajeto compacto: simplifica (Douglas-Peucker ~4 m) e codifica no formato polyline
+function cdSimplify(p, tol){
+  if (p.length < 3) return p.slice(); const keep = new Uint8Array(p.length); keep[0] = keep[p.length - 1] = 1; const st = [[0, p.length - 1]];
+  const xy = q => [q[1] * 111320 * Math.cos(p[0][0] * Math.PI / 180), q[0] * 110540];
+  while (st.length){ const [a, b] = st.pop(), A = xy(p[a]), B = xy(p[b]); let mx = 0, ix = -1;
+    for (let i = a + 1; i < b; i++){ const P = xy(p[i]), dx = B[0] - A[0], dy = B[1] - A[1], L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((P[0] - A[0]) * dx + (P[1] - A[1]) * dy) / L)) : 0, d = Math.hypot(P[0] - A[0] - t * dx, P[1] - A[1] - t * dy); if (d > mx){ mx = d; ix = i; } }
+    if (mx > tol && ix > 0){ keep[ix] = 1; st.push([a, ix], [ix, b]); } }
+  return p.filter((_, i) => keep[i]);
+}
+function cdEnc(pts){ let s = '', la = 0, lo = 0; const e = v => { v = v < 0 ? ~(v << 1) : v << 1; let o = ''; while (v >= 0x20){ o += String.fromCharCode((0x20 | (v & 0x1f)) + 63); v >>= 5; } return o + String.fromCharCode(v + 63); };
+  pts.forEach(p => { const a = Math.round(p[0] * 1e5), b = Math.round(p[1] * 1e5); s += e(a - la) + e(b - lo); la = a; lo = b; }); return s; }
+function cdDec(s){ const out = []; let i = 0, la = 0, lo = 0; const d = () => { let r = 0, sh = 0, b; do { b = s.charCodeAt(i++) - 63; r |= (b & 0x1f) << sh; sh += 5; } while (b >= 0x20 && i < s.length + 1); return r & 1 ? ~(r >> 1) : r >> 1; };
+  while (i < (s || '').length){ la += d(); lo += d(); out.push([la / 1e5, lo / 1e5]); } return out; }
+// mapa estático: azulejos do OpenStreetMap (com internet) + o trajeto desenhado por cima (sempre)
+function cdMerc(p, z){ const n = 256 * 2 ** z, s = Math.sin(p[0] * Math.PI / 180); return [(p[1] + 180) / 360 * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n]; }
+function cdMap(segs, w, h, opt){
+  const all = segs.flat(), live = !!(opt && opt.live); if (all.length < (live ? 1 : 2)) return `<div class="cdmap empty" style="aspect-ratio:${w}/${h}"><span>${live ? 'Procurando o sinal do GPS…' : 'Sem trajeto registrado'}</span></div>`;
+  const pad = 22, pt = (opt && opt.pt) || 0, pb = (opt && opt.pb) || 0, vh = h - pt - pb; let z = 17, A, B;
+  for (; z >= 3; z--){ const P = all.map(p => cdMerc(p, z)), xs = P.map(q => q[0]), ys = P.map(q => q[1]); A = [Math.min(...xs), Math.min(...ys)]; B = [Math.max(...xs), Math.max(...ys)]; if (B[0] - A[0] <= w - 2 * pad && B[1] - A[1] <= vh - 2 * pad) break; }
+  let cx = (A[0] + B[0]) / 2, cy = (A[1] + B[1]) / 2;
+  if (opt && opt.follow && z < 15){ z = 15; const q = cdMerc(all[all.length - 1], z); cx = q[0]; cy = q[1]; }   // percurso longo: o mapa acompanha a posição atual
+  const ox = cx - w / 2, oy = cy - (pt + vh / 2);
+  const path = segs.filter(s => s.length > 1).map(s => 'M' + s.map(p => { const q = cdMerc(p, z); return (q[0] - ox).toFixed(1) + ' ' + (q[1] - oy).toFixed(1); }).join('L')).join('');
+  const f = cdMerc(all[0], z), l = cdMerc(all[all.length - 1], z);
+  let tiles = '';
+  if (navigator.onLine !== false && !(opt && opt.noTiles)){ const n = 2 ** z;
+    for (let tx = Math.floor(ox / 256); tx <= Math.floor((ox + w) / 256); tx++) for (let ty = Math.floor(oy / 256); ty <= Math.floor((oy + h) / 256); ty++){
+      if (ty < 0 || ty >= n) continue; const x = ((tx % n) + n) % n;
+      tiles += `<image href="https://tile.openstreetmap.org/${z}/${x}/${ty}.png" x="${(tx * 256 - ox).toFixed(0)}" y="${(ty * 256 - oy).toFixed(0)}" width="256" height="256"/>`; } }
+  const dark = document.documentElement.dataset.theme !== 'light', fid = 'cdk' + Math.random().toString(36).slice(2, 7);
+  return `<div class="cdmap ${tiles ? 'tiles' : ''} ${opt && opt.full ? 'full' : ''}" style="aspect-ratio:${w}/${h}"><svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    ${tiles ? `${dark ? `<filter id="${fid}"><feColorMatrix type="saturate" values=".25"/><feColorMatrix values="-.82 0 0 0 .9 0 -.82 0 0 .86 0 0 -.82 0 .86 0 0 0 1 0"/></filter>` : ''}<g ${dark ? `filter="url(#${fid})"` : ''} opacity="${dark ? '.9' : '1'}">${tiles}</g>` : ''}
+    <path d="${path}" class="cdrt-s"/><path d="${path}" class="cdrt"/><circle cx="${(f[0] - ox).toFixed(1)}" cy="${(f[1] - oy).toFixed(1)}" r="6" class="cdp0"/><circle cx="${(l[0] - ox).toFixed(1)}" cy="${(l[1] - oy).toFixed(1)}" r="${opt && opt.live ? 8 : 6}" class="cdp1 ${opt && opt.live ? 'live' : ''}"/></svg>
+    ${tiles ? '<span class="cdattr">© OpenStreetMap</span>' : ''}</div>`;
+}
+// azulejo do mapa que não carregou (sem internet): some, e fica só o trajeto
+document.addEventListener('error', e => { const x = e.target; if (x && x.tagName && x.tagName.toLowerCase() === 'image' && x.closest && x.closest('.cdmap')) x.remove(); }, true);
+const cdSegs = l => (l.cardio && l.cardio.route ? String(l.cardio.route).split(' ').map(cdDec) : []);
+// texto curto de um cardio registrado
+function cdLine(c){
+  if (!c) return 'Cardio';
+  const bits = [c.dist ? cdKm(c.dist) + ' km' : '', c.dur ? cdClock(c.dur) : ''];
+  if (c.dist && c.dur && !c.vel) bits.push(cdPaceOK(c.mod) ? 'pace ' + cdPace(c.dur, c.dist) + '/km' : cdVel(c.dur, c.dist) + ' km/h');
+  if (c.vel) bits.push(String(c.vel).replace('.', ',') + ' km/h'); if (c.inc) bits.push('inclinação ' + String(c.inc).replace('.', ',') + '%');
+  if (c.hiit) bits.push(cdHiitTxt(c.hiit)); else if (c.fmt === 'hiit') bits.push('intervalado'); if (c.fmt === 'longo') bits.unshift('longo');
+  return [c.mod || 'Cardio'].concat(bits.filter(Boolean)).join(' · ');
+}
+const cdHow = {gps: 'Gravado com GPS', timer: 'Cronômetro do app', manual: 'Registrado manualmente'};
+function cdPresTxt(c){ return [c.mod || 'Cardio', c.dur, c.int ? 'intensidade ' + c.int.toLowerCase() : '', WHEN[c.when] && c.when !== 'livre' ? WHEN[c.when].toLowerCase() : ''].filter(Boolean).join(' · '); }
+function cardioDetail(l, big){
+  const c = l.cardio || {}, segs = cdSegs(l);
+  const st = [['Tempo', c.dur ? cdClock(c.dur) : '—']]; if (c.dist || c.fmt !== 'hiit') st.push(['Distância', c.dist ? cdKm(c.dist) + ' km' : '—']);
+  if (c.hiit) st.push(['Tiros', cdHiitTxt(c.hiit)]); else if (c.fmt === 'hiit') st.push(['Formato', 'Intervalado']);
+  if (c.dist && c.dur && !c.vel) st.push(cdPaceOK(c.mod) || c.fmt === 'longo' && !cdIsBike(c.mod) ? ['Pace médio', cdPace(c.dur, c.dist) + '/km'] : ['Velocidade média', cdVel(c.dur, c.dist) + ' km/h']);
+  if (c.vel) st.push(['Velocidade', String(c.vel).replace('.', ',') + ' km/h']); if (c.inc) st.push(['Inclinação', String(c.inc).replace('.', ',') + '%']);
+  const kms = (c.kmT || []).map((t, i, a) => [i + 1, t - (i ? a[i - 1] : 0)]);
+  return `<div class="cddet">${segs.length ? cdMap(segs, big ? 640 : 520, big ? 420 : 300) : ''}
+    <p class="cdhow">${ICON_HEART}<b>${esc(c.mod || 'Cardio')}</b><span>${esc(cdHow[c.how] || '')}</span></p>
+    <div class="cdstats">${st.map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>
+    ${kms.length ? `<div class="cdkms"><p class="eyebrow">Tempo a cada km</p><ol>${kms.map(([n, t]) => `<li><span>Km ${n}</span><b>${cdClock(t)}</b></li>`).join('')}</ol></div>` : ''}
+    ${c.pres ? `<p class="cdpres"><span>Prescrito</span>${esc(c.pres)}</p>` : c.extra ? '<p class="cdpres"><span>Cardio extra</span>Feito por conta própria, fora da ficha.</p>' : ''}</div>`;
+}
+// ----- sessão ao vivo (GPS ou cronômetro) -----
+function cdlSave(){ try { if (CDL) localStorage.setItem(CDL_KEY, JSON.stringify(Object.assign({}, CDL, {watch: null}))); else localStorage.removeItem(CDL_KEY); } catch(e){} }
+function cdlLoad(){ if (CDL) return CDL; try { const o = JSON.parse(localStorage.getItem(CDL_KEY) || 'null'); if (o && o.t0 && Date.now() - o.t0 < 12 * 3600e3){ CDL = o; return CDL; } } catch(e){} return null; }
+const cdlEl = () => { const c = CDL; if (!c) return 0; return Math.max(0, (Date.now() - c.t0 - c.pz - (c.pauseAt ? Date.now() - c.pauseAt : 0)) / 1000); };
+function cdlKmPace(){ const c = CDL; if (!c) return null; const n = c.kmT.length, d = c.dist - n * 1000, s = cdlEl() - (n ? c.kmT[n - 1] : 0); return d > 40 && s > 0 ? s / d * 1000 : null; }
+function cdlNowPace(){ const c = CDL, s = c && c.segs[c.segs.length - 1]; if (!s || s.length < 2 || c.pauseAt) return null;
+  const t1 = s[s.length - 1][2]; let d = 0, i = s.length - 1; while (i > 0 && t1 - s[i - 1][2] <= 30000){ d += cdHav(s[i - 1], s[i]); i--; }
+  const dt = (t1 - s[i][2]) / 1000; return dt >= 8 && d > 15 ? dt / d * 1000 : null; }
+async function cdlWakeOn(){ try { if ('wakeLock' in navigator && !cdlWake) { cdlWake = await navigator.wakeLock.request('screen'); cdlWake.addEventListener('release', () => { cdlWake = null; }); } } catch(e){ cdlWake = null; } }
+function cdlWakeOff(){ try { if (cdlWake) cdlWake.release(); } catch(e){} cdlWake = null; }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && CDL && !CDL.pauseAt) { cdlWakeOn(); cdlUI(); } });
+function cdlGpsOn(){
+  if (!CDL || CDL.mode !== 'gps' || CDL.watch != null) return;
+  if (!navigator.geolocation){ CDL.gerr = 'Este aparelho não liberou o GPS para o app.'; cdlUI(); return; }
+  CDL.watch = navigator.geolocation.watchPosition(cdlPos, e => { if (!CDL) return; CDL.gerr = e && e.code === 1 ? 'O GPS está bloqueado para o app. Libere a localização nos ajustes do celular e toque em Retomar.' : 'Procurando o sinal do GPS…'; cdlUI(); }, {enableHighAccuracy: true, maximumAge: 0, timeout: 20000});
+}
+function cdlGpsOff(){ try { if (CDL && CDL.watch != null) navigator.geolocation.clearWatch(CDL.watch); } catch(e){} if (CDL) CDL.watch = null; }
+function cdlPos(p){
+  const c = CDL; if (!c) return; const k = p.coords; c.acc = Math.round(k.accuracy); c.fix = Date.now(); c.gerr = '';
+  if (c.pauseAt || k.accuracy > 40){ cdlUI(); return; }
+  const pt = [+k.latitude.toFixed(6), +k.longitude.toFixed(6), Date.now()];
+  let s = c.segs[c.segs.length - 1]; if (!s || c.brk){ s = []; c.segs.push(s); c.brk = false; }
+  const L = s[s.length - 1];
+  if (L){ const d = cdHav(L, pt), dt = (pt[2] - L[2]) / 1000; if (d < 4 || (dt > 0 && dt < 60 && d / dt > (CD_MAXV[c.mod] || 9))){ cdlUI(); return; }
+    c.dist += d; while (c.dist >= (c.kmT.length + 1) * 1000){ c.kmT.push(Math.round(cdlEl())); c.kmNew = Date.now(); restBeep(); } }
+  s.push(pt); cdlSave(); cdlUI();
+}
+function cdlStart(mode, mod){
+  audioUnlock();
+  CDL = {mode, mod, sid: state.sid, day: state.day, extra: CDV.extra, pres: CDV.f.pres || '', t0: Date.now(), pz: 0, pauseAt: 0, segs: [], dist: 0, kmT: [], brk: false, watch: null};
+  cdlSave(); cdlWakeOn(); cdlGpsOn(); CDV.step = 'live'; CDV.dim = false; render(); cdlLoop();
+}
+function cdlLoop(){ clearInterval(cdlTimer); cdlTimer = setInterval(() => { if (!CDL){ clearInterval(cdlTimer); return; } cdlUI(); }, 1000); }
+function cdlPause(){ if (!CDL || CDL.pauseAt) return; CDL.pauseAt = Date.now(); CDL.brk = true; cdlSave(); cdlWakeOff(); render(); }
+function cdlResume(){ if (!CDL || !CDL.pauseAt) return; CDL.pz += Date.now() - CDL.pauseAt; CDL.pauseAt = 0; CDL.brk = true; cdlSave(); cdlWakeOn(); if (CDL.mode === 'gps'){ cdlGpsOff(); cdlGpsOn(); } render(); }
+function cdlFinish(){
+  if (!CDL) return; const c = CDL, dur = Math.round(cdlEl()); cdlGpsOff(); cdlWakeOff(); clearInterval(cdlTimer);
+  const segs = c.segs.filter(s => s.length > 1).map(s => cdSimplify(s, 4)), tot = segs.reduce((a, s) => a + s.length, 0);
+  const keep = tot > 900 ? segs.map(s => cdSimplify(s, 4 * tot / 900)) : segs;
+  CDV.step = 'form'; CDV.dim = false; CDV.extra = c.extra;
+  CDV.f = {how: c.mode, mod: c.mod, durM: String(Math.max(1, Math.round(dur / 60))), dur, dist: c.mode === 'gps' ? Math.round(c.dist) : 0, distKm: c.mode === 'gps' && c.dist > 50 ? (c.dist / 1000).toFixed(2).replace('.', ',') : '',
+    kmT: c.mode === 'gps' ? c.kmT.slice() : [], route: keep.length ? keep.map(cdEnc).join(' ') : '', pres: c.pres, day: c.day, eff: 0, msg: '', vel: '', inc: '', date: isoToday()};
+  CDL = null; cdlSave(); render(); window.scrollTo(0, 0);
+}
+function cdlDiscard(){ cdlGpsOff(); cdlWakeOff(); clearInterval(cdlTimer); CDL = null; cdlSave(); CDV.open = false; CDV.step = 'pick'; render(); }
+// atualiza só os números da tela ao vivo (sem redesenhar a página toda)
+function cdlUI(){
+  const c = CDL; if (!c || !CDV.open || CDV.step !== 'live') return; const q = id => document.getElementById(id); if (!q('cdl-t')) return;
+  const el = cdlEl(), kp = cdlKmPace() || cdlNowPace(), pk = cdPaceOK(c.mod); q('cdl-t').textContent = cdClock(el);
+  if (q('cdl-d')) q('cdl-d').textContent = cdKm(c.dist);
+  if (q('cdl-p')) q('cdl-p').textContent = c.pauseAt ? '–:––' : pk ? (kp ? cdClock(kp) : '–:––') : (kp ? (3600 / kp).toLocaleString('pt-BR', {maximumFractionDigits: 1}) : '0');
+  if (q('cdl-a')) q('cdl-a').textContent = pk ? cdPace(el, c.dist) : cdVel(el, c.dist);
+  if (q('cdl-s')){ const ok = c.fix && Date.now() - c.fix < 15000; q('cdl-s').className = 'cdsig ' + (c.gerr && !ok ? 'bad' : ok ? (c.acc <= 15 ? 'good' : 'mid') : 'wait'); q('cdl-s').textContent = c.gerr && !ok ? c.gerr : ok ? (c.acc <= 15 ? 'GPS' : 'GPS fraco') : 'Procurando GPS…'; }
+  const kl = q('cdl-k'); if (kl && (Date.now() - (+kl.dataset.at || 0) > 2500 || +kl.dataset.n !== c.kmT.length)){ kl.dataset.n = c.kmT.length; kl.dataset.at = Date.now(); kl.innerHTML = cdlSplits(c); }
+  const kb = q('cdl-kb'), n = c.kmT.length; if (kb){ const fresh = c.kmNew && Date.now() - c.kmNew < 8000; kb.hidden = !fresh; if (fresh && n) kb.innerHTML = '<span>Km ' + n + '</span><b>' + cdClock(c.kmT[n - 1] - (n > 1 ? c.kmT[n - 2] : 0)) + '</b>'; }
+  const mp = q('cdl-m'); if (mp && c.mode === 'gps' && (!mp.dataset.at || Date.now() - +mp.dataset.at > 4000)){ mp.dataset.at = Date.now(); mp.innerHTML = cdlMapHTML(c); }
+}
+const cdlKms = c => c.kmT.length ? `<ol>${c.kmT.map((t, i, a) => `<li><span>Km ${i + 1}</span><b>${cdClock(t - (i ? a[i - 1] : 0))}</b></li>`).reverse().join('')}</ol>` : '<p class="small muted">Cada km fechado aparece aqui.</p>';
+// ----- telas -----
+const CDI = {
+  min: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
+  exp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>',
+  map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>',
+  moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1.2"/><rect x="14" y="4.5" width="4" height="15" rx="1.2"/></svg>',
+  play: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.8v14.4a1 1 0 0 0 1.5.86l11.6-7.2a1 1 0 0 0 0-1.72L8.5 3.94A1 1 0 0 0 7 4.8z"/></svg>',
+  stop: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5.5" y="5.5" width="13" height="13" rx="2.2"/></svg>'
+};
+const cdlMapHTML = c => cdMap(c.segs.map(s => s.map(p => [p[0], p[1]])), Math.round(innerWidth), Math.round(innerHeight), {live: true, full: true, follow: true, pt: 70, pb: Math.round(innerHeight * .44)});
+function cdlSplits(c){
+  const rows = c.kmT.map((t, i, a) => [i + 1, t - (i ? a[i - 1] : 0), false]);
+  const n = c.kmT.length, part = c.dist - n * 1000; if (part > 30) rows.push([n + 1, cdlEl() - (n ? c.kmT[n - 1] : 0), true, part]);
+  if (!rows.length) return '<p class="cdf-none">As parciais aparecem a cada km fechado.</p>';
+  const best = Math.min(...rows.filter(r => !r[2]).map(r => r[1]));
+  return `<ol>${rows.slice().reverse().map(([k, s, cur, d]) => `<li class="${cur ? 'cur' : s === best && n > 1 ? 'best' : ''}"><span>Km ${k}${cur ? ' <i>em andamento · ' + cdKm(d).replace(/^0,/, '0,') + '</i>' : ''}</span><b>${cdClock(s)}</b></li>`).join('')}</ol>`;
+}
+function cdLiveView(c){
+  const gps = c.mode === 'gps', pz = !!c.pauseAt, pk = cdPaceOK(c.mod), el = cdlEl(), view = gps ? (CDV.view || 'stats') : 'stats';
+  if (CDV.dim) return `<div class="cddim" data-act="cdl-undim" role="button" aria-label="Toque para voltar à tela normal"><div class="cddim-in"><span class="cddl">${pz ? 'Pausado' : esc(c.mod)}</span><b id="cdl-t" class="cddt">${cdClock(el)}</b>
+      ${gps ? `<div class="cddg"><div><b id="cdl-d">${cdKm(c.dist)}</b><span>km</span></div><div><b id="cdl-p">–:––</b><span>${pk ? 'ritmo do km' : 'km/h'}</span></div></div>` : ''}<p class="cddk" id="cdl-kb" hidden></p><p class="cddh">Modo corrida · toque para voltar</p></div></div>`;
+  const pLbl = pk ? 'Ritmo do km (/km)' : 'Velocidade (km/h)';
+  const bar = `<div class="cdf-bar">${pz ? `<button type="button" class="cdf-b go" data-act="cdl-resume">${CDI.play}<span>Retomar</span></button><button type="button" class="cdf-b end" data-act="cdl-finish">${CDI.stop}<span>Finalizar</span></button>`
+      : `<button type="button" class="cdf-b go" data-act="cdl-pause">${CDI.pause}<span>Pausar</span></button>${gps ? `<button type="button" class="cdf-b alt" data-act="cdl-view" data-v="${view === 'map' ? 'stats' : 'map'}">${view === 'map' ? CDI.exp : CDI.map}<span>${view === 'map' ? 'Números' : 'Mapa'}</span></button>` : `<button type="button" class="cdf-b alt" data-act="cdl-dim">${CDI.moon}<span>Tela escura</span></button>`}`}</div>
+      ${pz ? '<button type="button" class="cdf-disc" data-act="cdl-discard">Descartar gravação</button>' : ''}`;
+  const gpsPill = gps ? `<span id="cdl-s" class="cdsig wait">GPS</span>` : '';
+  const head = `<div class="cdf-top"><button type="button" class="cdf-ic" data-act="cdv-close" aria-label="Minimizar (a gravação continua)">${CDI.min}</button>${gpsPill}<button type="button" class="cdf-ic" data-act="cdl-dim" aria-label="Modo corrida: tela escura">${CDI.moon}</button></div>`;
+  const toast = '<div class="cdf-toast" id="cdl-kb" hidden></div>';
+  if (view === 'map') return `<div class="cdfull mapv ${pz ? 'paused' : ''}"><div class="cdf-map" id="cdl-m">${cdlMapHTML(c)}</div>${head}${toast}
+    <div class="cdf-panel"><div class="cdf-ph"><b>${pz ? 'Pausado' : esc(c.mod)}</b><button type="button" class="cdf-ic sm" data-act="cdl-view" data-v="stats" aria-label="Ver números grandes">${CDI.exp}</button></div>
+      <div class="cdf-3"><div><b id="cdl-t">${cdClock(el)}</b><span>Tempo</span></div><div><b id="cdl-p">–:––</b><span>${pLbl}</span></div><div><b id="cdl-d">${cdKm(c.dist)}</b><span>Distância (km)</span></div></div></div>
+    ${bar}</div>`;
+  return `<div class="cdfull statv ${pz ? 'paused' : ''} ${gps ? '' : 'timer'}">${head}${toast}
+    <div class="cdf-main"><p class="cdf-mod">${pz ? 'Pausado' : esc(c.mod)}</p><b class="cdf-time" id="cdl-t">${cdClock(el)}</b>
+      ${gps ? `<div class="cdf-big"><b id="cdl-p">–:––</b><span>${pLbl}</span></div><div class="cdf-big"><b id="cdl-d">${cdKm(c.dist)}</b><span>Distância (km)</span></div>
+      <div class="cdf-avg"><span>${pk ? 'Ritmo médio' : 'Velocidade média'}</span><b><i id="cdl-a">${pk ? cdPace(el, c.dist) : cdVel(el, c.dist)}</i>${pk ? ' /km' : ' km/h'}</b></div>
+      <div class="cdf-spl"><p>Parciais</p><div id="cdl-k" data-n="-1">${cdlSplits(c)}</div></div>` : '<p class="cdf-tip">Cronômetro rodando. No fim, toque em Finalizar e coloque a distância, se souber.</p>'}</div>
+    ${bar}</div>`;
+}
+function cdOpen(extra){
+  const st = stu(), d = st && st.days[state.day], cs = extra ? [] : cardioList(d || {});
+  if (CD_LIVE) cdlLoad(); CDV.open = true; CDV.err = ''; CDV.errK = ''; CDV.saved = null; CDV.extra = !!extra || !cs.length; CDV.dim = false;
+  CDV.step = CD_LIVE && CDL ? 'live' : CD_LIVE ? 'pick' : 'form'; CDV.f = {pres: cs.length ? cs.map(cdPresTxt).join(' + ') : '', mod: cs[0] && cs[0].mod ? cs[0].mod : '', presDur: cs[0] && /\d/.test(cs[0].dur || '') ? (String(cs[0].dur).match(/\d+/) || [''])[0] : ''};
+  if (!CD_LIVE) Object.assign(CDV.f, {fmt: cdFmtOf(cs[0] || {}), hr: '', hon: '', hoff: '', how: 'manual', mod: CDV.f.mod || 'Esteira', durM: '', distKm: '', vel: '', inc: '', eff: 0, msg: '', when: 'hoje', date: isoToday(), day: state.day});
+  if (CD_LIVE && CDL){ if (CDL.mode === 'gps' && !CDL.pauseAt) cdlGpsOn(); if (!CDL.pauseAt) cdlWakeOn(); cdlLoop(); }
+  render(); window.scrollTo(0, 0);
+}
+function cardioView(st){
+  const d = st.days[state.day] || {}, cs = CDV.extra ? [] : cardioList(d);
+  const top = (t, back) => `<div class="cdtop"><button type="button" class="linkbtn" data-act="${back || 'cdv-close'}">← ${back ? 'Voltar' : 'Sair'}</button><span class="muted small">${t}</span></div>`;
+  const presHTML = cs.length ? `<section class="cardio cdpresc"><div class="cdh">${ICON_HEART}<b>Prescrito pelo personal</b></div>${cs.map(c => `<div class="cdi"><p class="cdm"><b>${esc(c.mod || 'Cardio')}</b>${c.dur ? `<span class="cdd">${esc(c.dur)}</span>` : ''}${cdFmtChip(c)}${WHEN[c.when] ? `<span class="cdw">${WHEN[c.when]}</span>` : ''}</p>${c.int ? `<p class="cdx"><span>Intensidade:</span> ${esc(c.int)}</p>` : ''}${c.obs ? `<p class="cdx">${esc(c.obs)}</p>` : ''}</div>`).join('')}</section>` : '';
+  if (CDV.step === 'live' && CDL) return cdLiveView(CDL);
+  if (CDV.step === 'form'){
+    const f = CDV.f, mods = CD_MODS.concat(CD_GPS_MODS.filter(m => !CD_MODS.includes(m)), ['Outro']), fromLive = f.how === 'gps' || f.how === 'timer';
+    return `<section class="card cdform">${top(fromLive ? 'Quase lá' : CDV.extra ? 'Cardio extra' : 'Cardio do dia', fromLive || !CD_LIVE ? '' : 'cdv-pick')}
+      <p class="eyebrow">${fromLive ? 'Cardio finalizado' : CDV.extra ? 'Registrar cardio' : esc(d.title || 'Cardio do dia')}</p><h2 class="serif">${fromLive ? 'Como foi?' : 'Como foi o seu cardio?'}</h2>
+      ${fromLive ? '' : presHTML}
+      ${f.how === 'gps' && f.route ? cardioDetail({cardio: {mod: f.mod, how: 'gps', dur: f.dur, dist: f.dist, kmT: f.kmT, route: f.route}}) : ''}
+      <label class="cdf">Modalidade<select data-cdf="mod">${mods.map(m => `<option ${m === f.mod ? 'selected' : ''}>${esc(m)}</option>`).join('')}${f.mod && !mods.includes(f.mod) ? `<option selected>${esc(f.mod)}</option>` : ''}</select></label>
+      ${f.mod === 'Outro' ? `<label class="cdf"><span>Qual?</span><input data-cdf="modx" value="${esc(f.modx || '')}" placeholder="Ex.: Transport, trilha, aula de bike"></label>` : ''}
+      ${fromLive ? '' : `<fieldset class="cdf cdwhen"><legend>Formato</legend><div class="cdseg">${Object.keys(CD_FMT).map(k => `<button type="button" data-act="cdf-fmt" data-v="${k}" aria-pressed="${(f.fmt || 'cont') === k}">${k === 'hiit' ? 'Intervalado' : CD_FMT_CURTO[k]}</button>`).join('')}</div></fieldset>`}
+      ${f.how === 'gps' ? '' : f.fmt === 'longo' ? `<div class="cdfrow"><label class="cdf ${CDV.err && CDV.errK === 'dist' ? 'miss' : ''}"><span>Distância (km)</span><input inputmode="decimal" data-cdf="distKm" value="${esc(f.distKm || '')}" placeholder="Ex.: 15"></label><label class="cdf ${CDV.err && CDV.errK === 'dur' ? 'miss' : ''}"><span>Tempo total</span><input inputmode="text" data-cdf="durM" value="${esc(f.durM || '')}" placeholder="Ex.: 2:45"></label></div>
+        <p class="cdauto" id="cdf-pace" ${cdPaceHint(f) ? '' : 'hidden'}>${esc(cdPaceHint(f))}</p><p class="cdauto cdtip">Tempo em horas e minutos, como 2:45. Ou só os minutos, como 165.</p>`
+      : f.fmt === 'hiit' ? `<div class="cdfrow cd3"><label class="cdf"><span>Tiros</span><input inputmode="numeric" data-cdf="hr" value="${esc(f.hr || '')}" placeholder="Ex.: 10"></label><label class="cdf"><span>Forte (seg)</span><input inputmode="numeric" data-cdf="hon" value="${esc(f.hon || '')}" placeholder="Ex.: 30"></label><label class="cdf"><span>Leve (seg)</span><input inputmode="numeric" data-cdf="hoff" value="${esc(f.hoff || '')}" placeholder="Ex.: 90"></label></div>
+        <label class="cdf ${CDV.err && CDV.errK === 'dur' ? 'miss' : ''}"><span>Duração total (min)</span><input inputmode="numeric" data-cdf="durM" value="${esc(f.durM || '')}" placeholder="${esc(cdHiitMin(f) || (f.presDur ? f.presDur + ' (prescrito)' : 'Ex.: 20'))}"></label>
+        <p class="cdauto" id="cdf-hiit" ${cdHiitMin(f) && !f.durM ? '' : 'hidden'}>${cdHiitMin(f) ? '≈ ' + cdHiitMin(f) + ' min pelos tiros. Se deixar em branco, o app usa essa conta (some o aquecimento, se fez).' : ''}</p>`
+      : `<div class="cdfrow"><label class="cdf ${CDV.err && CDV.errK === 'dur' ? 'miss' : ''}"><span>Duração (min)</span><input inputmode="numeric" data-cdf="durM" value="${esc(f.durM || '')}" placeholder="${f.presDur ? esc(f.presDur) + ' (prescrito)' : 'Ex.: 30'}"></label><label class="cdf"><span>Distância (km) <small>· opcional</small></span><input inputmode="decimal" data-cdf="distKm" value="${esc(f.distKm || '')}" placeholder="${esc(cdAutoKm(f) || 'Ex.: 3,5')}"></label></div>
+        ${cdIsEsteira(f.mod) ? '' : `<p class="cdauto" id="cdf-pace" ${cdPaceHint(f) ? '' : 'hidden'}>${esc(cdPaceHint(f))}</p>`}`}
+      ${cdIsEsteira(f.mod) && (f.fmt || 'cont') === 'cont' ? `<div class="cdfrow"><label class="cdf"><span>Velocidade (km/h)</span><input inputmode="decimal" data-cdf="vel" value="${esc(f.vel || '')}" placeholder="Ex.: 6,5"></label><label class="cdf"><span>Inclinação (%)</span><input inputmode="decimal" data-cdf="inc" value="${esc(f.inc || '')}" placeholder="Ex.: 8"></label></div>
+        <p class="cdauto" id="cdf-auto" ${cdAutoKm(f) && !f.distKm ? '' : 'hidden'}>${cdAutoKm(f) ? '≈ ' + esc(cdAutoKm(f)) + ' km pela velocidade e o tempo. Se deixar a distância em branco, o app usa essa conta.' : ''}</p>` : ''}
+      ${fromLive ? '' : `<fieldset class="cdf cdwhen"><legend>Quando</legend><div class="cdseg">${[['hoje', 'Hoje'], ['ontem', 'Ontem'], ['outro', 'Outro dia']].map(([k, l]) => `<button type="button" data-act="cdf-when" data-v="${k}" aria-pressed="${(f.when || 'hoje') === k}">${l}</button>`).join('')}</div>${f.when === 'outro' ? `<input type="date" data-cdf="date" value="${esc(f.date || isoToday())}" max="${isoToday()}" aria-label="Data do cardio">` : ''}</fieldset>`}
+      <fieldset class="cdf cdeff"><legend>Esforço</legend><div>${EFF.map(([n, tx, s, e, c]) => `<button type="button" data-act="cdf-eff" data-v="${n}" aria-pressed="${+f.eff === n}" style="--ec:${c}"><span aria-hidden="true">${e}</span><small>${tx}</small></button>`).join('')}</div></fieldset>
+      <label class="cdf"><span>Recado para o personal <small>· opcional</small></span><textarea rows="2" data-cdf="msg" placeholder="Como se sentiu, se mudou o tempo, o aparelho ou a intensidade...">${esc(f.msg || '')}</textarea></label>
+      ${CDV.err ? `<p class="pqerr">${esc(CDV.err)}</p>` : ''}
+      <button type="button" class="btn block" data-act="cdf-save">Salvar cardio</button>${fromLive ? '<button type="button" class="linkbtn cddisc" data-act="cdf-discard">Descartar</button>' : ''}</section>`;
+  }
+  if (CDV.step === 'done' && CDV.saved){
+    const l = st.logs.find(x => x.id === CDV.saved);
+    return `<section class="card cddone">${top('Cardio salvo')}<span class="anok">${ICON_CHECK}</span><p class="eyebrow">Cardio registrado</p><h2 class="serif">Mandou bem!</h2>
+      ${l ? cardioDetail(l) : ''}<p class="small muted">Fica no seu histórico e chega para o personal${navigator.onLine === false ? ' assim que a internet voltar' : ''}.</p>${l ? cdStkHTML(l) : ''}<button type="button" class="btn block ghost" data-act="cdv-close">Fechar</button></section>`;
+  }
+  const gpsOk = !!navigator.geolocation, pm = (cs[0] && cs[0].mod) || '', indoor = !!cs.length && !/corrida|caminhada|bicicleta|pedal|rua|trilha/i.test(pm) || /esteira|bike|spinning|escada|el[ií]ptico|remo/i.test(pm);
+  const oGps = `<div class="cdopt gps"><span class="cdoi">${ICON_PLAY}</span><div><b>Gravar ao vivo com GPS</b><small>Na rua: distância, pace e trajeto.</small>
+        <div class="cdmods">${CD_GPS_MODS.map(m => `<button type="button" class="btn sm ${m === 'Corrida' ? '' : 'ghost'}" data-act="cdl-gps" data-v="${m}" ${gpsOk ? '' : 'disabled'}>${m}</button>`).join('')}</div></div></div>`;
+  const oTim = `<button type="button" class="cdopt" data-act="cdl-timer"><span class="cdoi">⏱</span><div><b>Cronômetro</b><small>Conta o tempo enquanto você faz.</small></div><span class="cdgo2">›</span></button>`;
+  const oMan = `<button type="button" class="cdopt ${indoor ? 'main' : ''}" data-act="cdv-manual"><span class="cdoi">✎</span><div><b>Registrar manualmente</b><small>Já fez? Anote tempo, distância e intensidade.</small></div><span class="cdgo2">›</span></button>`;
+  return `<section class="card cdpick">${top(CDV.extra ? 'Cardio extra' : 'Cardio de hoje')}
+    <p class="eyebrow">${CDV.extra ? 'Registrar cardio' : esc(d.title || 'Cardio')}</p><h2 class="serif">${CDV.extra ? 'Fez um cardio?' : 'Hora do cardio'}</h2>${presHTML}
+    <div class="cdopts">${indoor ? oMan + oTim + oGps : oGps + oTim + oMan}</div></section>`;
+}
+function cdAutoKm(f){ if (!cdIsEsteira(f.mod)) return ''; const n = v => { const x = parseFloat(String(v || '').replace(',', '.')); return isFinite(x) && x > 0 ? x : 0; }, v = n(f.vel), m = n(f.durM); return v && m ? (v * m / 60).toLocaleString('pt-BR', {minimumFractionDigits: 1, maximumFractionDigits: 2}) : ''; }
+const cdNum = v => { const x = parseFloat(String(v || '').replace(',', '.')); return isFinite(x) && x > 0 ? x : 0; };
+function cdPaceHint(f){
+  const s = cdParseDur(f.durM), m = cdNum(f.distKm) * 1000; if (!s || m < 50 || cdIsEsteira(f.mod)) return '';
+  return cdPaceOK(f.mod) || f.fmt === 'longo' && !cdIsBike(f.mod) ? '≈ pace médio de ' + cdPace(s, m) + ' por km' + (s >= 3600 ? ' (' + cdTmin(s) + ')' : '') : '≈ ' + cdVel(s, m) + ' km/h de média';
+}
+function cdHiitMin(f){ const r = cdNum(f.hr), a = cdNum(f.hon), b = cdNum(f.hoff); return r && (a || b) ? String(Math.round(r * (a + b) / 60)) : ''; }
+function cdAutoUI(){ const f = CDV.f, k = cdAutoKm(f), el = document.getElementById('cdf-auto'), di = document.querySelector('[data-cdf=distKm]');
+  const pe = document.getElementById('cdf-pace'); if (pe){ const h = cdPaceHint(f); pe.hidden = !h; pe.textContent = h; }
+  const he = document.getElementById('cdf-hiit'), hm = cdHiitMin(f), du = f.fmt === 'hiit' && document.querySelector('[data-cdf=durM]');
+  if (he){ he.hidden = !hm || !!f.durM; he.textContent = hm ? '≈ ' + hm + ' min pelos tiros. Se deixar em branco, o app usa essa conta (some o aquecimento, se fez).' : ''; } if (du && hm) du.placeholder = hm;
+  if (el){ el.hidden = !k || !!f.distKm; el.textContent = k ? '≈ ' + k + ' km pela velocidade e o tempo. Se deixar a distância em branco, o app usa essa conta.' : ''; }
+  if (di) di.placeholder = k || 'Ex.: 3,5'; }
+function cdSave(st){
+  const f = CDV.f, num = v => { const n = parseFloat(String(v || '').replace(',', '.')); return isFinite(n) && n > 0 ? n : 0; };
+  const fmt = f.fmt || 'cont';
+  if (fmt === 'longo' && !num(f.distKm) && f.how === 'manual'){ CDV.err = 'Coloque a distância em km.'; CDV.errK = 'dist'; render(); const i = document.querySelector('[data-cdf=distKm]'); if (i){ i.scrollIntoView({block: 'center'}); i.focus(); } return; }
+  const dur = f.how === 'gps' ? f.dur : f.how === 'timer' && !f.durEdited ? f.dur : cdParseDur(f.durM) || (fmt === 'hiit' ? +cdHiitMin(f) * 60 : 0);
+  if (!dur || dur < 60){ CDV.err = fmt === 'longo' ? 'Coloque o tempo total, como 2:45.' : 'Coloque a duração em minutos.'; CDV.errK = 'dur'; render(); const i = document.querySelector('[data-cdf=durM]'); if (i){ i.scrollIntoView({block: 'center'}); i.focus(); } return; }
+  if (dur > 8 * 3600){ CDV.err = 'A duração parece alta demais. Confira os minutos.'; render(); return; }
+  const dist = f.how === 'gps' ? f.dist : fmt === 'hiit' ? 0 : Math.round((num(f.distKm) || (fmt === 'cont' ? num(String(cdAutoKm(f)).replace(/\./g, '')) : 0)) * 1000);
+  const wk = f.how === 'manual' ? (f.when || 'hoje') : 'hoje', past = wk === 'ontem' || (wk === 'outro' && f.date && f.date !== isoToday());
+  const when = wk === 'ontem' ? new Date(Date.now() - 864e5) : past ? new Date(f.date + 'T12:00:00') : new Date();
+  const dayK = past ? ['dom','seg','ter','qua','qui','sex','sab'][when.getDay()] : (f.day || state.day);
+  const c = {mod: (f.mod === 'Outro' ? (f.modx || '').trim().slice(0, 40) : f.mod) || 'Cardio', how: f.how || 'manual', dur, dist};
+  if (f.kmT && f.kmT.length) c.kmT = f.kmT; if (f.route) c.route = f.route; if (f.pres && !CDV.extra) c.pres = f.pres; else c.extra = 1;
+  if (fmt !== 'cont') c.fmt = fmt;
+  if (fmt === 'cont' && cdIsEsteira(c.mod)){ if (num(f.vel)) c.vel = num(f.vel); if (num(f.inc)) c.inc = num(f.inc); }
+  if (fmt === 'hiit' && num(f.hr)){ c.hiit = {r: Math.round(num(f.hr))}; if (num(f.hon)) c.hiit.on = Math.round(num(f.hon)); if (num(f.hoff)) c.hiit.off = Math.round(num(f.hoff)); }
+  const l = {id: uid(), date: when.toISOString(), day: dayK, title: c.mod, protocol: st.protocol, entries: [], cardioOnly: 1, cardio: c};
+  if (+f.eff) l.effort = +f.eff; if ((f.msg || '').trim()) l.cardioCmt = f.msg.trim().slice(0, 1000);
+  st.logs = st.logs || []; st.logs.push(l); if (!st.last || l.date > st.last) st.last = l.date; save();
+  CDV.step = 'done'; CDV.saved = l.id; CDV.err = ''; render(); window.scrollTo(0, 0);
+}
+// cartão do cardio na aba Treino (prescrição + botão) e o aviso de gravação em andamento
+function cdTodayLogs(st){ const t = dayKeyOf(new Date()); return (st.logs || []).filter(l => l.cardioOnly && l.cardio && dayKeyOf(l.date) === t); }
+function cdLiveBanner(){
+  if (!CD_LIVE) return '';
+  const c = cdlLoad(); if (!c || CDV.open || c.sid !== state.sid) return '';
+  return `<button type="button" class="cdbanner" data-act="cd-open" data-v="live"><span class="cdbd"></span><span><b>${c.pauseAt ? 'Cardio pausado' : 'Cardio em andamento'}</b><small>${esc(c.mod)} · ${cdClock(cdlEl())}${c.mode === 'gps' ? ' · ' + cdKm(c.dist) + ' km' : ''}</small></span><span class="cdbgo">Abrir</span></button>`;
+}
+function cardioExtraHTML(){ return `<button type="button" class="cdextra" data-act="cd-open" data-v="extra">${ICON_HEART}<span><b>Fez um cardio por fora?</b><small>Registre uma corrida, caminhada ou bike que não estava na ficha.</small></span></button>`; }
+// seção de cardio na Evolução
+function cardioEvo(st){
+  const ls = (st.logs || []).filter(l => l.cardioOnly && l.cardio).sort((a, b) => a.date < b.date ? 1 : -1);
+  const head = `<div class="sechd"><p class="eyebrow">Cardio</p></div>`;
+  if (!ls.length) return '';
+  const m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0); const mes = ls.filter(l => new Date(l.date) >= m0);
+  const tot = a => ({n: a.length, min: Math.round(a.reduce((s, l) => s + (l.cardio.dur || 0), 0) / 60), km: a.reduce((s, l) => s + (l.cardio.dist || 0), 0)});
+  const t = tot(mes), ws = weekStart(new Date()), wk = Array.from({length: 8}, (_, i) => { const a = new Date(+ws - (7 - i) * 7 * DAY_MS), b = new Date(+a + 7 * DAY_MS); return Math.round(ls.filter(l => { const d = new Date(l.date); return d >= a && d < b; }).reduce((s, l) => s + (l.cardio.dur || 0), 0) / 60); });
+  const mx = Math.max(30, ...wk), all = state.cdAll;
+  return `<section class="card cdevo">${head}
+    <div class="cdstats"><div><span>Sessões no mês</span><b>${t.n}</b></div><div><span>Minutos no mês</span><b>${t.min}</b></div><div><span>Km no mês</span><b>${t.km ? cdKm(t.km) : '0'}</b></div></div>
+    <p class="cdwkl">Minutos por semana · últimas 8 semanas</p><div class="cdwk" role="img" aria-label="Minutos de cardio por semana">${wk.map((v, i) => `<span style="--h:${Math.round(v / mx * 100)}%" class="${i === 7 ? 'now' : ''}"><i>${v || ''}</i></span>`).join('')}</div>
+    <div class="cdlist">${ls.slice(0, all ? 60 : 4).map(l => `<button type="button" class="cdrow" data-act="cd-log" data-v="${l.id}" aria-expanded="${state.cdLog === l.id}"><span class="lsd"><b>${esc(dateBR(l.date, {weekday: 'short'}).replace('.', ''))}</b><small>${esc(dateBR(l.date, {day: '2-digit', month: '2-digit'}))}</small></span><span class="lst"><b>${esc(l.cardio.mod)}</b><small>${esc(cdLine(l.cardio).split(' · ').slice(1).join(' · ') || cdHow[l.cardio.how] || '')}</small></span>${l.cardio.route ? `<span class="cdmini">${cdMini(l)}</span>` : ''}<span class="lsch" aria-hidden="true">›</span></button>${state.cdLog === l.id ? `<div class="cdopen">${cardioDetail(l)}${l.effort ? `<p class="effline">Esforço: ${effChip(l.effort)}</p>` : ''}${l.cardioCmt ? `<div class="cmt cardiocmt"><b>Recado</b>${esc(l.cardioCmt)}</div>` : ''}${isP() ? '' : `<button type="button" class="btn sm ghost" data-act="cd-art" data-v="${l.id}">Criar arte para postar</button><button type="button" class="linkbtn cddisc" data-act="cd-del" data-v="${l.id}">Apagar este cardio</button>`}</div>` : ''}`).join('')}</div>
+    ${ls.length > 4 ? `<button type="button" class="linkbtn" data-act="cd-all">${all ? 'Ver menos' : 'Ver todos os ' + ls.length}</button>` : ''}</section>`;
+}
+// miniatura do trajeto (sem mapa de fundo), para listas e feed
+function cdMini(l){ const segs = cdSegs(l); if (!segs.flat().length) return ''; return cdMap(segs, 120, 80, {noTiles: true}).replace('class="cdmap ', 'class="cdmap mini '); }
+
 /* ---------- cardio por dia ---------- */
 const ICON_HEART = '<svg class="ic" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M6 12h3l1.5-2.5 2.5 5 1.5-2.5H18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// formatos de cardio (como os métodos da musculação)
+const CD_FMT = {cont: 'Contínuo', hiit: 'Intervalado (HIIT)', longo: 'Longo (por distância)'};
+const CD_FMT_CURTO = {cont: 'Contínuo', hiit: 'HIIT', longo: 'Longo'};
+const cdFmtOf = c => c && CD_FMT[c.fmt] ? c.fmt : /hiit|tiro|interval/i.test((c && c.mod) || '') ? 'hiit' : 'cont';
+// aceita "45", "45 min", "1:20", "1h20", "2h"
+function cdParseDur(v){
+  const s = String(v || '').trim().toLowerCase().replace(',', '.'); if (!s) return 0;
+  let m = s.match(/^(\d+)\s*(?:h|:)\s*(\d{1,2})?\s*(?:min|m)?$/); if (m) return (+m[1] * 60 + (+m[2] || 0)) * 60;
+  m = s.match(/^(\d+(?:\.\d+)?)\s*(?:min|m)?$/); return m ? Math.round(+m[1] * 60) : 0;
+}
+const cdHiitTxt = h => h && h.r ? h.r + ' × ' + [h.on ? h.on + 's forte' : '', h.off ? h.off + 's leve' : ''].filter(Boolean).join(' / ') : '';
 const WHEN = {antes: 'Antes do treino', depois: 'Depois do treino', separado: 'Em outro horário', livre: 'Quando preferir'};
-const CD_MODS = ['Esteira', 'Esteira inclinada', 'Caminhada', 'Corrida', 'Bicicleta', 'Bike de spinning', 'Elíptico', 'Escada', 'Remo', 'Natação', 'Pular corda', 'HIIT'];
+// modalidade = o aparelho/atividade; contínuo, HIIT ou longo é o Formato (combina com qualquer modalidade)
+const CD_MODS = ['Esteira', 'Esteira inclinada', 'Caminhada', 'Corrida', 'Bicicleta', 'Bike de spinning', 'Bike horizontal', 'Air bike', 'Elíptico', 'Escada', 'Remo', 'Natação', 'Pular corda'];
 const cardioList = d => ((d && d.cardio) || []).filter(c => c.mod || c.dur || c.obs || c.int);
 const cardioTxt = c => [c.mod || 'Cardio', c.dur, c.when && c.when !== 'livre' ? (WHEN[c.when] || '').toLowerCase() : ''].filter(Boolean).join(' · ');
+const cdFmtChip = c => cdFmtOf(c) !== 'cont' ? `<span class="cdw cdfmt">${CD_FMT_CURTO[cdFmtOf(c)]}</span>` : '';
 function cardioCard(d, mode){
   const cs = cardioList(d); if (!cs.length) return '';
-  const k = draftKey(), solo = mode === 'solo', today = solo ? cardioToday(d) : null;
-  const val = today && state.cdEdit !== k ? (today.cardioCmt || '') : (((db.drafts[k] || {}).__cardio || {}).comment || '');
-  const open = state.cdOpen === k || !!val, tap = !open ? ' cdtap" data-act="cd-obs' : '';
-  return `<section class="cardio${tap}" aria-label="Cardio de hoje"><div class="cdh">${ICON_HEART}<b>Cardio de hoje</b>${today ? `<span class="cdok">${ICON_CHECK}Feito hoje</span>` : ''}</div>
-    ${cs.map(c => `<div class="cdi"><p class="cdm"><b>${esc(c.mod || 'Cardio')}</b>${c.dur ? `<span class="cdd">${esc(c.dur)}</span>` : ''}${WHEN[c.when] ? `<span class="cdw">${WHEN[c.when]}</span>` : ''}</p>
+  const st = stu(), done = st ? cdTodayLogs(st).filter(l => l.day === state.day && !l.cardio.extra) : [], old = !done.length && cardioToday(d);
+  return `<section class="cardio" aria-label="Cardio de hoje"><div class="cdh">${ICON_HEART}<b>Cardio de hoje</b>${done.length || old ? `<span class="cdok">${ICON_CHECK}Feito hoje</span>` : ''}</div>
+    ${cs.map(c => `<div class="cdi"><p class="cdm"><b>${esc(c.mod || 'Cardio')}</b>${c.dur ? `<span class="cdd">${esc(c.dur)}</span>` : ''}${cdFmtChip(c)}${WHEN[c.when] ? `<span class="cdw">${WHEN[c.when]}</span>` : ''}</p>
       ${c.int ? `<p class="cdx"><span>Intensidade:</span> ${esc(c.int)}</p>` : ''}${c.obs ? `<p class="cdx">${esc(c.obs)}</p>` : ''}</div>`).join('')}
-    ${open ? `<div class="cmtbox"><label for="cm-cardio">Observação do cardio para o personal</label><textarea id="cm-cardio" rows="2" data-cardiocm="${today ? 'log' : '1'}" placeholder="Como foi, se mudou o aparelho, o tempo ou a intensidade...">${esc(val)}</textarea></div>`
-      : `<button type="button" class="cdobs" data-act="cd-obs">${ICON_CHAT}<span>${today ? 'Anotar como foi' : 'Anotar observação do cardio'}</span></button>`}
-    ${solo ? `<button type="button" class="btn block cddone" data-act="cardio-done">${today ? 'Salvar observação' : 'Concluir cardio'}</button>${today ? '' : '<p class="cdhint">Fica no seu histórico e chega para o personal.</p>'}` : ''}</section>`;
+    ${done.map(l => `<p class="cddoneln">${ICON_CHECK}<span>${esc(cdLine(l.cardio))}</span></p>`).join('')}
+    <button type="button" class="btn block ${mode === 'solo' && !done.length ? '' : 'ghost'} cdgo" data-act="cd-open">${done.length ? 'Registrar outro cardio' : 'Registrar cardio do dia'}</button>
+    ${!done.length ? '<p class="cdhint">Depois de fazer, registre aqui o tempo, a distância e como foi. Fica no seu histórico e chega para o personal.</p>' : ''}</section>`;
 }
 function cardioToday(d){
   const st = stu(); if (!st) return null; const t = dayKeyOf(new Date());
@@ -2303,7 +2834,8 @@ function cardioEditor(d){
     ${cs.map((c, i) => `<div class="form cdrow">
       <div class="grid4 cdgrid">
         <label>Modalidade<input id="cd-mod-${i}" list="cd-mods" data-cd="mod" data-i="${i}" value="${esc(c.mod)}" placeholder="Ex.: Esteira inclinada"></label>
-        <label>Duração<input id="cd-dur-${i}" data-cd="dur" data-i="${i}" value="${esc(c.dur)}" placeholder="Ex.: 20 min"></label>
+        <label>Formato<select id="cd-fmt-${i}" data-cd="fmt" data-i="${i}">${Object.entries(CD_FMT).map(([k, l]) => `<option value="${k}" ${cdFmtOf(c) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label>${cdFmtOf(c) === 'longo' ? 'Distância' : 'Duração'}<input id="cd-dur-${i}" data-cd="dur" data-i="${i}" value="${esc(c.dur)}" placeholder="${cdFmtOf(c) === 'longo' ? 'Ex.: 15 km' : cdFmtOf(c) === 'hiit' ? 'Ex.: 10 tiros de 30s / 90s' : 'Ex.: 20 min'}"></label>
         <label>Intensidade<input id="cd-int-${i}" data-cd="int" data-i="${i}" value="${esc(c.int)}" placeholder="Ex.: moderada, FC 130–140"></label>
         <label>Quando<select id="cd-when-${i}" data-cd="when" data-i="${i}">${Object.entries(WHEN).map(([k, l]) => `<option value="${k}" ${c.when === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       </div>
@@ -2375,6 +2907,7 @@ function feedItem(st, l, inRow){
       <div class="fwho">${inRow ? `<b>${esc(whenTxt(l.date))}</b><span>${l.protocol ? esc(l.protocol) : 'Treino'}${l.sample ? ' · exemplo' : ''}</span>` : `<b>${esc(st.name)}</b><span>${esc(whenTxt(l.date))}${l.protocol ? ' · ' + esc(l.protocol) : ''}${l.sample ? ' · exemplo' : ''}</span>`}</div>
       ${notes.length ? `<span class="fcnt" title="Anotações do aluno neste treino">${ICON_NOTE}${notes.length}<span class="fcntl"> ${notes.length === 1 ? 'anotação' : 'anotações'}</span></span>` : ''}${seen ? '' : '<span class="fdot" title="Não lido"></span>'}</div>
     <p class="ftitle"><b>${esc(l.title || 'Treino')}</b>${l.dur ? ' · ' + durTxt(l.dur) : ''}${l.effort ? ' · esforço ' + effTxt(l.effort).toLowerCase() : ''}${l.cardioOnly ? ' · cardio' : ` · ${sx.sets} ${sx.sets === 1 ? 'série' : 'séries'}${sx.vol ? ' · ' + sx.vol.toLocaleString('pt-BR') + ' kg' : ''}`}${l.auto ? ' · finalizado automaticamente' : ''}</p>
+    ${l.cardio ? `<div class="fcd">${l.cardio.route ? cdMini(l) : ''}<p><b>${esc(cdLine(l.cardio))}</b><small>${esc(l.cardio.pres ? 'Prescrito: ' + l.cardio.pres : l.cardio.extra ? 'Cardio extra, fora da ficha' : '')}${l.cardio.pres || l.cardio.extra ? ' · ' : ''}${esc(cdHow[l.cardio.how] || '')}</small></p></div>` : ''}
     ${progPills(l)}<div class="fprs">${prs.length ? `<span class="mpill gold" title="${esc(prs.map(p => lib(p.libId).name + ': ' + markTxt(p)).join(' · '))}">${ICON_TROPHY}<span class="fpt">${esc(lib(prs[0].libId).name)}: ${esc(markTxt(prs[0]))}</span></span>${more(prs.length - 1, 'recorde', 'recordes')}` : '<span class="fnone">Sem recorde neste treino</span>'}</div>
     <div class="fnote">${notes.length ? `<div class="cmt"><b>${esc(notes[0][0])}</b><span class="fclamp">${esc(notes[0][1])}</span></div>${more(notes.length - 1, 'observação', 'observações')}` : '<span class="fnone">Sem observações</span>'}</div>
     <div class="row factions"><button type="button" class="btn sm quiet" data-act="feed-open" data-v="${st.id}" data-log="${l.id}">Ver treino completo</button><button type="button" class="linkbtn" data-act="feed-seen" data-v="${l.id}">${seen ? 'Marcar como não lido' : 'Marcar como lido'}</button></div>
@@ -3762,7 +4295,7 @@ function logSum(st, l, prMap){
   const s = logStats(l), nEx = (l.entries || []).length, prs = (prMap[l.id] || []).length;
   return `<button type="button" class="logsum" data-act="log-open" data-v="${l.id}" aria-expanded="false">
     <span class="lsd"><b>${esc(dateBR(l.date, {weekday: 'short'}).replace('.', ''))}</b><small>${esc(dateBR(l.date, {day: '2-digit', month: '2-digit'}))}</small></span>
-    <span class="lst"><b>${esc(l.title || 'Treino')}</b><small>${l.cardioOnly ? 'Cardio' : [nEx + (nEx === 1 ? ' exercício' : ' exercícios'), s.sets + ' séries', l.dur ? durTxt(l.dur) : ''].filter(Boolean).join(' · ')}</small></span>
+    <span class="lst"><b>${esc(l.title || 'Treino')}</b><small>${l.cardioOnly ? (l.cardio ? esc(cdLine(l.cardio).split(' · ').slice(1).join(' · ') || 'Cardio') : 'Cardio') : [nEx + (nEx === 1 ? ' exercício' : ' exercícios'), s.sets + ' séries', l.dur ? durTxt(l.dur) : ''].filter(Boolean).join(' · ')}</small></span>
     ${prs ? `<span class="lspr" title="Recordes neste treino">${ICON_TROPHY}${prs}</span>` : ''}${l.effort ? effChip(l.effort) : ''}<span class="lsch" aria-hidden="true">›</span></button>`;
 }
 function logFull(st, l, prMap){
@@ -3802,7 +4335,7 @@ function progressAll(st){
     </div>
     <p class="small muted" style="margin-top:-12px">Sequência: semanas seguidas com ${f.target} ou mais treinos.</p>
     ${calCard(f, per)}
-    ${evolution(st)}${recordsSection(st)}${achSection(st)}${histSection(st)}
+    ${evolution(st)}${recordsSection(st)}${cardioEvo(st)}${achSection(st)}${histSection(st)}
     ${st.logs.some(l => l.sample) ? '<p class="sample">A frequência inclui o histórico de exemplo das últimas 10 semanas.</p>' : ''}`;
 }
 
@@ -4078,6 +4611,8 @@ function epHTML(){
 }
 document.addEventListener('keydown', e => { const c = state.evoPres; if (!c || c.step !== 'show') return; if (e.key === 'Escape'){ state.evoPres = null; render(); } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft'){ c.i = Math.max(0, (c.i || 0) + (e.key === 'ArrowRight' ? 1 : -1)); render(); } });
 document.addEventListener('change', e => { const t = e.target, c = state.evoPres; if (!c || !t || !t.dataset || !t.dataset.epsel) return; c.sel[t.dataset.epsel] = t.checked; render(); });
+document.addEventListener('input', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.cdf || !CDV.open) return; CDV.f[t.dataset.cdf] = t.value; if (t.dataset.cdf === 'durM') CDV.f.durEdited = true; if (['durM', 'vel', 'distKm', 'hr', 'hon', 'hoff'].includes(t.dataset.cdf)) cdAutoUI(); });
+document.addEventListener('change', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.cdf || !CDV.open) return; CDV.f[t.dataset.cdf] = t.value; if (t.dataset.cdf === 'mod') render(); });
 document.addEventListener('input', e => { const t = e.target, c = state.evoPres; if (!c || !t || !t.dataset || !t.dataset.epplan) return; c.plan = t.value; });
 
 // ----- PDF da evolução -----
@@ -4674,11 +5209,13 @@ function studentView(){
   const preview = isP() ? `<p class="previewbar">Você está vendo o app como ${esc(st.name.split(' ')[0])}. Treinos registrados aqui entram no histórico do aluno.</p>` : '';
   if (state.done) return state.done.step === 'eff' ? effortView(st) : doneView(st);
   if (ANF.open) return `<main class="wrap">${anamForm()}</main>`;
+  if (CDV.open && CDV.step === 'live' && CDL) return cardioView(st);
+  if (CDV.open) return `<main class="wrap v-cardio">${cardioView(st)}</main>`;
   const first = st.name.split(' ')[0];
   const picker = isP() && db.students.length > 1 ? `<label class="viewas" for="viewas">Vendo como
       <select id="viewas" data-change="viewas">${db.students.map(s => `<option value="${s.id}" ${s.id === st.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>` : '';
-  const hello = preview + autoBanner(st) + asmPrompt(st) + anamReCard(st) + newProtoMsg(st, isSeq(st) ? nextSlot(st) : DAYS[(new Date().getDay() + 6) % 7].k) + `<section class="hello"><p class="eyebrow">${esc(st.protocol || 'Sua ficha')}</p><h1>Olá, ${esc(first)}</h1>${st.focus ? `<p class="muted small">Foco: ${esc(st.focus)}</p>` : ''}${picker}</section>`;
-  const mini = preview + autoBanner(st) + planMsg(st);
+  const hello = preview + cdLiveBanner() + autoBanner(st) + asmPrompt(st) + anamReCard(st) + newProtoMsg(st, isSeq(st) ? nextSlot(st) : DAYS[(new Date().getDay() + 6) % 7].k) + `<section class="hello"><p class="eyebrow">${esc(st.protocol || 'Sua ficha')}</p><h1>Olá, ${esc(first)}</h1>${st.focus ? `<p class="muted small">Foco: ${esc(st.focus)}</p>` : ''}${picker}</section>`;
+  const mini = preview + cdLiveBanner() + autoBanner(st) + planMsg(st);
   const minip = preview + autoBanner(st) + asmPrompt(st);
   if (state.stab === 'inicio') return `<main class="wrap">${hello}${planCard(st)}${pqCard(st)}${isNewSt(st) ? homeFirst(st) : homeView(st)}</main>${onboardHTML(st)}`;
   if (state.stab === 'evolucao') return `<main class="wrap">${mini}<div class="tabhead"><p class="eyebrow">Seu progresso</p><h2 class="serif">Evolução</h2></div>${isNewSt(st) ? evoEmpty(st) : progressAll(st)}</main>`;
@@ -4693,8 +5230,8 @@ function studentView(){
     body = cardioList(d).length ? cardioCard(d, 'solo') : `<div class="restday"><h3>${esc(d.title || (noFicha(st) ? 'Sua ficha está sendo montada' : 'Sem treino neste dia'))}</h3>
       <p>${isCardio ? esc(st.cardio || 'Dia de cardio.') : (d.title ? 'Dia de recuperação. Sono, hidratação e alimentação também fazem parte do treino.' : noFicha(st) ? 'Assim que o personal terminar, seus treinos aparecem aqui, dia a dia.' : 'O personal ainda não montou o treino deste dia.')}</p></div>`;
   } else {
-    body = !trainOpen() ? planCard(st) + startHTML(d) : `<button type="button" class="photobtn" data-act="sum-open">${ICON_CAM}<span><b>Ficha do dia numa tela só</b><small>Para mostrar ao professor da academia ou tirar foto</small></span></button>${cardioCard(d, true)}${mobHTML(d)}<div class="list">${d.ex.map((ex, i) => exCard(st, ex, i)).join('')}</div>
-      ${muscleCard(d, 'O que foi treinado hoje', true)}
+    body = !trainOpen() ? planCard(st) + startHTML(d) : `<button type="button" class="photobtn" data-act="sum-open">${ICON_CAM}<span><b>Ficha do dia numa tela só</b><small>Para mostrar ao professor da academia ou tirar foto</small></span></button>${mobHTML(d)}<div class="list">${d.ex.map((ex, i) => exCard(st, ex, i)).join('')}</div>
+      ${cardioCard(d, true)}${muscleCard(d, 'O que foi treinado hoje', true)}
       <div id="finish-area"><button class="btn block" type="button" data-act="finish">Concluir e salvar treino</button></div>`;
   }
   return `<main class="wrap">${mini}
@@ -4980,7 +5517,7 @@ function pickResults(){
 function logCard(st, l, prMap, html){ return state.editLog === l.id ? logEditHTML(st, l) : html; }
 function logViewHTML(st, l, prMap){
   return `<article class="log">
-      <div class="loghd"><div><p class="eyebrow">${esc(dateBR(l.date, {weekday:'long', day:'2-digit', month:'2-digit'}))}${l.protocol ? ' · ' + esc(l.protocol) : ''}</p><h3>${esc(l.title)}</h3></div><button type="button" class="icon" data-act="log-edit" data-v="${l.id}">Editar</button></div>
+      <div class="loghd"><div><p class="eyebrow">${esc(dateBR(l.date, {weekday:'long', day:'2-digit', month:'2-digit'}))}${l.protocol ? ' · ' + esc(l.protocol) : ''}</p><h3>${esc(l.title)}</h3></div>${l.cardio ? `<span data-act="log-edit" data-v="${l.id}" hidden></span>` : `<button type="button" class="icon" data-act="log-edit" data-v="${l.id}">Editar</button>`}</div>${l.cardio ? cardioDetail(l, true) : ''}
       ${l.auto ? `<p class="effline autoline">Finalizado automaticamente</p>` : ''}${l.effort ? `<p class="effline">Esforço: ${effChip(l.effort)}</p>` : ''}${l.effortMsg ? `<div class="cmt cardiocmt"><b>Recado do treino</b>${esc(l.effortMsg)}</div>` : ''}${l.cardioCmt ? `<div class="cmt cardiocmt"><b>Observação do cardio</b>${esc(l.cardioCmt)}</div>` : ''}<div class="tablewrap"><table>${l.entries.map(e => `<tr><td>${esc(e.items.map(i => lib(i).name).join(' + '))}${(prMap[l.id] || []).some(p => p.exId === e.exId) ? '<span class="mpill inl gold">Recorde</span>' : ''}${PROG[e.prog] ? `<span class="progpill inl ${e.prog}"><i aria-hidden="true">${PROG[e.prog].ic}</i>${PROG[e.prog].tag}</span>` : ''}</td><td>${e.sets.map(x => `${dot(x.type || 'trab')} ` + esc(x.parts.map((p, pi) => partTxt(e, p, pi)).join(' + '))).join('<br>')}</td></tr>${e.comment ? `<tr class="c"><td colspan="2"><div class="cmt"><b>Observação</b>${esc(e.comment)}</div></td></tr>` : ''}`).join('')}</table></div>
     </article>`;
 }
@@ -5008,8 +5545,8 @@ function trackView(){
   const logs = s.logs.slice().reverse(), prMap = prHistory(s).prs;
   const histN = state.histFor === s.id ? state.histN : 5;
   const hist = logs.length ? logs.slice(0, histN).map(l => logCard(s, l, prMap, `<article class="log">
-      <div class="loghd"><div><p class="eyebrow">${esc(dateBR(l.date, {weekday:'long', day:'2-digit', month:'2-digit'}))}${l.protocol ? ' · ' + esc(l.protocol) : ''}${l.sample ? ' · exemplo' : ''}</p><h3>${esc(l.title)}</h3></div><button type="button" class="icon" data-act="log-edit" data-v="${l.id}">Editar</button></div>
-      ${l.auto ? `<p class="effline autoline">Finalizado automaticamente</p>` : ''}${l.effort ? `<p class="effline">Esforço: ${effChip(l.effort)}</p>` : ''}${l.effortMsg ? `<div class="cmt cardiocmt"><b>Recado do treino</b>${esc(l.effortMsg)}</div>` : ''}${l.cardioCmt ? `<div class="cmt cardiocmt"><b>Observação do cardio</b>${esc(l.cardioCmt)}</div>` : ''}<div class="tablewrap"><table>${l.entries.map(e => `<tr><td>${esc(e.items.map(i => lib(i).name).join(' + '))}${methPill(e.method || (e.items.length > 1 ? 'conjugado' : 'normal'), 'inl')}${e.alt ? '<span class="mpill inl alt">Alternativa</span>' : ''}${(prMap[l.id] || []).some(p => p.exId === e.exId) ? '<span class="mpill inl gold">Recorde</span>' : ''}${PROG[e.prog] ? `<span class="progpill inl ${e.prog}"><i aria-hidden="true">${PROG[e.prog].ic}</i>${PROG[e.prog].tag}</span>` : ''}</td><td>${e.sets.map(st => st.parts.map((p, pi) => partTxt(e, p, pi)).join(' + ')).map(esc).join('<br>')}</td></tr>${e.comment ? `<tr class="c"><td colspan="2"><div class="cmt"><b>Observação</b>${esc(e.comment)}</div></td></tr>` : ''}`).join('')}</table></div>
+      <div class="loghd"><div><p class="eyebrow">${esc(dateBR(l.date, {weekday:'long', day:'2-digit', month:'2-digit'}))}${l.protocol ? ' · ' + esc(l.protocol) : ''}${l.sample ? ' · exemplo' : ''}</p><h3>${esc(l.title)}</h3></div>${l.cardio ? `<span data-act="log-edit" data-v="${l.id}" hidden></span>` : `<button type="button" class="icon" data-act="log-edit" data-v="${l.id}">Editar</button>`}</div>${l.cardio ? cardioDetail(l, true) : ''}
+      ${l.auto ? `<p class="effline autoline">Finalizado automaticamente</p>` : ''}${l.effort ? `<p class="effline">Esforço: ${effChip(l.effort)}</p>` : ''}${l.effortMsg ? `<div class="cmt cardiocmt"><b>Recado do treino</b>${esc(l.effortMsg)}</div>` : ''}${l.cardioCmt ? `<div class="cmt cardiocmt"><b>${l.cardio ? 'Recado do cardio' : 'Observação do cardio'}</b>${esc(l.cardioCmt)}</div>` : ''}<div class="tablewrap"><table>${l.entries.map(e => `<tr><td>${esc(e.items.map(i => lib(i).name).join(' + '))}${methPill(e.method || (e.items.length > 1 ? 'conjugado' : 'normal'), 'inl')}${e.alt ? '<span class="mpill inl alt">Alternativa</span>' : ''}${(prMap[l.id] || []).some(p => p.exId === e.exId) ? '<span class="mpill inl gold">Recorde</span>' : ''}${PROG[e.prog] ? `<span class="progpill inl ${e.prog}"><i aria-hidden="true">${PROG[e.prog].ic}</i>${PROG[e.prog].tag}</span>` : ''}</td><td>${e.sets.map(st => st.parts.map((p, pi) => partTxt(e, p, pi)).join(' + ')).map(esc).join('<br>')}</td></tr>${e.comment ? `<tr class="c"><td colspan="2"><div class="cmt"><b>Observação</b>${esc(e.comment)}</div></td></tr>` : ''}`).join('')}</table></div>
     </article>`)).join('') : `<div class="empty">Quando ${esc(s.name.split(' ')[0])} finalizar um treino, as cargas, repetições e observações de cada exercício aparecem aqui.</div>`;
   return `<main class="wrap">
     <button class="back" type="button" data-act="p-back">← Alunos</button>
@@ -5091,6 +5628,8 @@ function render0(){ autoFinish();
   app.innerHTML = header() + (state.mode === 'aluno' ? studentView() : trainerView()) + (state.mode === 'aluno' ? '' : presHTML() + epHTML() + pqImgHTML());
   drawCharts();
   if (state.done && state.mode === 'aluno' && state.done.step !== 'eff') renderSticker();
+  if (state.mode === 'aluno' && CDV.open && CDV.step === 'done') cdStkRender();
+  document.body.classList.toggle('cdopen', state.mode === 'aluno' && CDV.open);
 }
 
 /* ---------- timer ---------- */
@@ -5153,6 +5692,31 @@ document.addEventListener('click', e => {
     if (act === 'ap-ex'){ const [k, i] = v.split(':'), ex = cur.days[k] && cur.days[k].ex[+i]; if (!ex) return; tgt.ex.push(Object.assign(JSON.parse(JSON.stringify(ex)), {id: uid()})); save(); render(); toast(ex.items.map(id => lib(id).name).join(' + ') + ' foi para ' + tl); return; }
     const src = cur.days[v]; if (!src) return; if (tgt.ex.length && !arm(b, 'Toque de novo para substituir ' + tl, 'Copiar dia → ' + tl)) return;
     s.days[state.editDay] = cloneDay(src); save(); render(); toast('Treino copiado para ' + tl + '. Ajuste o que precisar.'); return; }
+  if (act === 'cd-open'){ if (v === 'live'){ state.stab = 'treino'; const c = cdlLoad(); if (c && c.day) state.day = c.day; } cdOpen(v === 'extra'); return; }
+  if (act === 'cd-home'){ state.stab = 'treino'; state.day = v; state.dayPicked = true; cdOpen(false); return; }
+  if (act === 'cdv-close'){ CDV.open = false; CDV.dim = false; if (CDV.step !== 'live') CDV.step = 'pick'; render(); window.scrollTo(0, 0); return; }
+  if (act === 'cdv-pick'){ CDV.step = 'pick'; CDV.err = ''; render(); return; }
+  if (act === 'cdv-manual'){ CDV.f = Object.assign({}, {pres: CDV.f.pres, mod: CDV.f.mod || 'Esteira', presDur: CDV.f.presDur}, {how: 'manual', durM: '', distKm: '', vel: '', inc: '', eff: 0, msg: '', when: 'hoje', date: isoToday(), day: state.day}); CDV.step = 'form'; CDV.err = ''; render(); window.scrollTo(0, 0); return; }
+  if (act === 'cdl-gps'){ CDV.f.mod = v; cdlStart('gps', v); return; }
+  if (act === 'cdl-timer'){ cdlStart('timer', CDV.f.mod && !CD_GPS_MODS.includes(CDV.f.mod) ? CDV.f.mod : 'Esteira'); return; }
+  if (act === 'cdl-pause'){ cdlPause(); return; }
+  if (act === 'cdl-resume'){ cdlResume(); return; }
+  if (act === 'cdl-finish'){ if (!arm(b, 'Toque de novo para finalizar', 'Finalizar')) return; cdlFinish(); return; }
+  if (act === 'cdl-discard'){ if (!arm(b, 'Toque de novo para descartar', 'Descartar gravação')) return; cdlDiscard(); return; }
+  if (act === 'cdl-dim'){ CDV.dim = true; render(); return; }
+  if (act === 'cdstk-go'){ const car = document.getElementById('cdstk-car'); if (car) car.scrollTo({left: +v * car.clientWidth, behavior: 'smooth'}); return; }
+  if (act === 'cdstk-save'){ cdStkSave(); return; }
+  if (act === 'cd-art'){ CDV.open = true; CDV.step = 'done'; CDV.saved = v; render(); window.scrollTo(0, 0); return; }
+  if (act === 'cdl-view'){ CDV.view = v; render(); return; }
+  if (act === 'cdl-undim'){ CDV.dim = false; render(); return; }
+  if (act === 'cdf-when'){ CDV.f.when = v; if (v === 'outro' && (!CDV.f.date || CDV.f.date === isoToday())) CDV.f.date = addDaysISO(-2); render(); return; }
+  if (act === 'cdf-fmt'){ CDV.f.fmt = v; CDV.err = ''; render(); return; }
+  if (act === 'cdf-eff'){ CDV.f.eff = +CDV.f.eff === +v ? 0 : +v; render(); return; }
+  if (act === 'cdf-save'){ CDV.errK = ''; const st = stu(); if (st) cdSave(st); return; }
+  if (act === 'cdf-discard'){ if (!arm(b, 'Toque de novo para descartar', 'Descartar')) return; CDV.open = false; CDV.step = 'pick'; render(); return; }
+  if (act === 'cd-log'){ state.cdLog = state.cdLog === v ? null : v; render(); return; }
+  if (act === 'cd-all'){ state.cdAll = !state.cdAll; render(); return; }
+  if (act === 'cd-del'){ const st = stu(); if (!st || !arm(b, 'Toque de novo para apagar', 'Apagar este cardio')) return; st.logs = st.logs.filter(l => l.id !== v); state.cdLog = null; save(); render(); toast('Cardio apagado.'); return; }
   if (act === 'anf-open'){ if (asmCloud() && isPx()){ toast('Essa tela é para o aluno preencher, com a conta dele.'); return; } anfOpen(v); return; }
   if (act === 'anf-close'){ anfClose(); return; }
   if (act === 'anf-fotos-p'){ if (!db.students.find(x => x.id === v)) return; Object.assign(ANF, {open: true, kind: 'fotos', step: 0, photos: {}, err: '', sent: null, busy: false, manual: v, edit: null, pasteMsg: '', ans: {data: isoToday()}}); render(); window.scrollTo(0, 0); return; }
@@ -5549,7 +6113,7 @@ document.addEventListener('input', e => {
   if (t.dataset.nx){ const r = stu0(); if (!r.next) return; if (t.dataset.nx === 'start'){ if (!t.value) return; if (t.value <= localISO()){ toast('Escolha uma data a partir de amanhã. Para trocar hoje, use Ativar agora.'); t.value = r.next.start; return; } r.next.start = t.value; } else r.next.name = t.value; save(); return; }
   if (t.dataset.sf){ stu()[t.dataset.sf] = t.dataset.sf === 'email' ? t.value.trim().toLowerCase() : t.value; save(); return; }
   if (t.dataset.dt){ stu().days[state.editDay].title = t.value; save(); return; }
-  if (t.dataset.cd){ const d0 = stu().days[state.editDay]; if (d0.cardio && d0.cardio[+t.dataset.i]){ d0.cardio[+t.dataset.i][t.dataset.cd] = t.value; save(); } return; }
+  if (t.dataset.cd){ const d0 = stu().days[state.editDay]; if (d0.cardio && d0.cardio[+t.dataset.i]){ d0.cardio[+t.dataset.i][t.dataset.cd] = t.value; save(); if (t.dataset.cd === 'fmt') render(); } return; }
   if (t.dataset.srr !== undefined){ const f = findEx(t.dataset.ex); if (f){ f.ex.series[+t.dataset.srr].reps = t.value; save(); } return; }
   if (t.dataset.ef && t.type !== 'checkbox' && t.tagName !== 'SELECT'){
     const f = findEx(t.dataset.ex); if (!f) return;
