@@ -2606,3 +2606,6 @@ body.cdopen .v-cardio{padding-bottom:28px}
 /* faixa dos rascunhos */
 .draftbar{position:fixed;top:0;left:0;right:0;z-index:9999;background:#F2C230;color:#1a1200;font:800 11px/1 Inter,system-ui,sans-serif;letter-spacing:.08em;text-align:center;padding:calc(5px + env(safe-area-inset-top,0px)) 8px 5px;pointer-events:none}
 body.isdraft{padding-top:22px}
+/* rascunho: criar aluno de teste */
+.tststu{margin-top:12px;padding:12px 14px;border-radius:14px;border:1px dashed #F2C230;background:color-mix(in srgb,#F2C230 10%,transparent);display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.tststu p{margin:0}

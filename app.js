@@ -369,6 +369,29 @@ function seedHistory(st, o){
   logs.sort((a, b) => a.date < b.date ? -1 : 1);
   st.logs = logs; st.last = logs.length ? logs[logs.length - 1].date : null;
 }
+// ===== só nos rascunhos: aluno fictício "Jau Training" para testar o app por dentro =====
+const isDraft = () => { try { return /\.jautraining-app\.pages\.dev$/.test(location.hostname) || location.hostname === 'localhost'; } catch(_){ return false; } };
+const testStu = () => (db.students || []).find(s => s.test);
+function makeTestStudent(){
+  const has = id => (db.library || []).some(x => x.id === id);
+  const X = (items, ...a) => items.every(has) ? P(items, ...a) : null;
+  const D = (title, exs, cardio) => Object.assign({title, ex: exs.filter(Boolean)}, cardio ? {cardio} : {});
+  const days = {
+    seg: D('Upper', [X(['supino-halter'], 3, '8 a 10', '2:00 a 2:30', {warmup: true}), X(['remada-curvada'], 3, '8 a 10', '2:00 a 2:30'), X(['desenv-neutro'], 3, '10 a 12', '1:30 a 2:00'), X(['puxada-frente'], 3, '10 a 12', '1:30 a 2:00'), X(['elev-lateral'], 3, '12 a 15', '1:00 a 1:30'), X(['rosca-direta', 'triceps-frances'], 3, '12 a 15 + 12 a 15', '1:00 a 1:30')]),
+    ter: D('Lower', [X(['agach-livre'], 3, '8 a 10', '2:00 a 2:30', {warmup: true, prep: '6 a 8'}), X(['stiff'], 3, '8 a 10', '2:00 a 2:30'), X(['leg-press'], 3, '10 a 12', '2:00 a 2:30'), X(['flexora'], 3, '10 a 12', '1:30 a 2:00'), X(['panturrilha-pe'], 3, '12 a 15', '1:00 a 1:30'), X(['abd-infra'], 3, '12 a 15', '1:00')]),
+    qua: D('Cardio', [], [{mod: 'Esteira inclinada', dur: '30 min', int: 'Moderada, dá pra conversar', when: '', obs: 'Inclinação entre 8 e 10%, sem segurar no apoio.'}]),
+    qui: D('Push · Empurrar', [X(['supino-halter'], 3, '8 a 10', '2:00 a 2:30', {warmup: true}), X(['desenv-neutro'], 3, '10 a 12', '1:30 a 2:00'), X(['elev-lateral'], 4, '12 a 15', '1:00 a 1:30'), X(['triceps-testa'], 3, '10 a 12', '1:30'), X(['triceps-frances'], 3, '12 a 15', '1:00 a 1:30')]),
+    sex: D('Pull · Puxar', [X(['remada-curvada'], 3, '8 a 10', '2:00 a 2:30', {warmup: true}), X(['puxada-media'], 3, '10 a 12', '1:30 a 2:00'), X(['remada-maq'], 3, '10 a 12', '1:30 a 2:00'), X(['facepull'], 3, '12 a 15', '1:00 a 1:30'), X(['rosca-direta'], 3, '10 a 12', '1:30'), X(['rosca-martelo'], 3, '12 a 15', '1:00 a 1:30')]),
+    sab: D('Legs · Pernas', [X(['agach-hack'], 3, '10 a 12', '2:00 a 2:30', {warmup: true}), X(['rdl-belt'], 3, '10 a 12', '2:00 a 2:30'), X(['bulgaro'], 3, '10 a 12', '2:00'), X(['extensora'], 3, '12 a 15', '1:30'), X(['flexora-vert'], 3, '12 a 15', '1:30'), X(['abdutora'], 3, '12 a 15', '1:30')],
+      [{mod: 'Bike de spinning', fmt: 'hiit', dur: '10 tiros de 30s forte / 90s leve', int: 'Forte nos tiros', when: 'depois', obs: ''}]),
+    dom: D('Descanso', [])
+  };
+  return {id: uid(), test: true, name: 'Jau Training', email: '', planDue: '', plan: '', protocol: 'Protocolo de teste', focus: 'Perfil fictício para testar o app (rascunho)', cardio: '', privNotes: 'Aluno fictício, criado só para testes no rascunho.', schedule: 'fixo', perWeek: '', days, logs: [], last: null};
+}
+function testStuHTML(){
+  if (!isDraft() || testStu()) return '';
+  return `<div class="tststu"><p class="small"><b>Aluno de teste</b> · Cria o perfil fictício <b>Jau Training</b> com uma ficha Upper/Lower + Push/Pull/Legs, cardio na quarta e no sábado, para você anotar cargas e cardios no rascunho.</p><button type="button" class="btn sm" data-act="test-stu">Criar aluno de teste</button></div>`;
+}
 function seed(){
   const st = {
     id: 'caroline', name: 'Caroline Monteiro', protocol: 'Protocolo 11',
@@ -5447,7 +5470,7 @@ function trainerView(){
   if (state.pview === 'track') return trackView();
   return `<main class="wrap v-alunos">
     <div class="sectionhead"><div><p class="eyebrow">Painel do personal</p><h2>Seus alunos</h2></div><span class="muted small">${db.students.length} ${db.students.length === 1 ? 'aluno' : 'alunos'}</span></div>
-    <div class="alay alay2"><div class="atop"><div class="stuacts"><input id="stu-q" class="search" placeholder="Buscar aluno" autocomplete="off" aria-label="Buscar aluno"><button class="btn sm" type="button" data-act="new-open">${ICON_PLUS}Novo aluno</button><button class="btn sm ghost" type="button" data-act="imp-start" data-v="new">${ICON_UP}Importar PDF</button></div>
+    <div class="alay alay2"><div class="atop"><div class="stuacts"><input id="stu-q" class="search" placeholder="Buscar aluno" autocomplete="off" aria-label="Buscar aluno"><button class="btn sm" type="button" data-act="new-open">${ICON_PLUS}Novo aluno</button><button class="btn sm ghost" type="button" data-act="imp-start" data-v="new">${ICON_UP}Importar PDF</button></div>${testStuHTML()}
     ${state.newOpen ? `<form class="newst" id="newst"><input id="new-name" placeholder="Nome do novo aluno" aria-label="Nome do novo aluno" autocomplete="off" value="${esc((state.newPre || {}).name || '')}">
       <input id="new-email" type="email" inputmode="email" placeholder="E-mail do aluno (para o acesso ao app)" aria-label="E-mail do aluno" autocomplete="off" value="${esc((state.newPre || {}).email || '')}">
       <select id="new-from" class="selbox" aria-label="Começar com a ficha de"><option value="">Ficha em branco</option>${db.students.map(x => `<option value="${x.id}">Copiar ficha de ${esc(x.name.split(' ')[0])}</option>`).join('')}</select>
@@ -5812,6 +5835,8 @@ document.addEventListener('click', e => {
   if (act === 'hist-more'){ const cur = state.histFor === state.sid ? state.histN : 5; state.histFor = state.sid; state.histN = cur + 10; render(); return; }
   if (act === 'priv-tog'){ state.privOpen = !state.privOpen; return; }
   if (act === 'al-pend'){ state.pendOpen = !state.pendOpen; render(); return; }
+  if (act === 'test-stu'){ if (testStu()) return; const s = makeTestStudent(); db.students.push(s); fixStudent(s); save(); state.sid = s.id; state.pview = 'track'; render(); top(); toast('Aluno de teste criado. Toque em "Aluno", no topo, para usar o app como ele.'); return; }
+  if (act === 'mode' && v === 'aluno' && isDraft() && testStu()){ state.sid = testStu().id; setTimeout(() => toast('Rascunho: você está usando o app como o aluno de teste Jau Training.'), 50); }
   if (act === 'mode'){ state.done = null; state.editLog = null; state.mode = v; if (v === 'personal'){ state.pview = 'list'; state.psec = 'painel'; } render(); top(); }
   else if (act === 'stab'){ state.done = null; state.editLog = null; if (state.stab !== v) ANIM = 'tab'; state.stab = v; render(); top(); }
   else if (act === 'psec'){ if (state.psec !== v) ANIM = 'tab'; state.psec = v; state.pview = 'list'; state.picker = null; render(); top(); }
