@@ -2354,3 +2354,13 @@ h1,h2,.serif,.pcv-name,.bignum{font-weight:800!important}h3{font-weight:700!impo
 :root:not([data-theme="light"]) .htoday,:root:not([data-theme="light"]) .restday,:root:not([data-theme="light"]) .pqcard{--muted:rgba(255,255,255,.8)}
 :root:not([data-theme="light"]) .htoday .eyebrow,:root:not([data-theme="light"]) .restday .eyebrow,:root:not([data-theme="light"]) .pqcard .eyebrow{color:rgba(255,255,255,.88)!important}
 .plancard.hoje{border:2px solid var(--accent)!important}
+/* revisão da biblioteca */
+.librev summary{display:flex;cursor:pointer;list-style:none}
+.librev summary span{display:flex;flex-direction:column;gap:2px}
+.librev summary small{color:var(--muted);font-size:.78rem}
+.lrlist{margin:12px 0 8px;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
+.lrlist li{display:flex;flex-direction:column;gap:3px;font-size:.8rem;line-height:1.45}
+.lrlist li span{color:var(--muted)}
+.lrlist em{color:var(--accent);font-style:normal}
+.libcats{overflow-x:auto;scrollbar-width:none}.libcats::-webkit-scrollbar{display:none}.libcats button{white-space:nowrap;padding-left:10px!important;padding-right:10px!important;flex:0 0 auto}
+.libcats{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible}.libcats button{flex-direction:column;gap:1px!important;font-size:.8rem;padding:8px 4px!important;line-height:1.15;white-space:normal}
