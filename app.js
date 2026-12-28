@@ -1209,10 +1209,15 @@ function panelView(){
   const h = today.getHours(), hi = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
   const me = ((typeof AUTH !== 'undefined' && AUTH.profile && AUTH.profile.name) || 'Jau').split(' ')[0];
   // faixa de destaque: só o mais urgente
-  const t1 = trocas.find(o => o.x.dd <= 0), r1 = renov.find(o => o.d === 0), a1 = attn.find(o => o.a.lvl === 'high');
-  const hl = t1 ? {t: t1.x.dd < 0 ? `A ficha nova de ${t1.s.name.split(' ')[0]} está atrasada` : `A ficha nova de ${t1.s.name.split(' ')[0]} é para hoje`, s: `Troca do ${esc(t1.s.protocol || 'protocolo')} · ${wkBR(t1.x.T)}`, b: `<button type="button" class="btn sm" data-act="p-edit" data-v="${t1.s.id}">Abrir ficha</button>`}
+  const late = trocas.filter(o => o.x.dd < 0), now0 = trocas.filter(o => o.x.dd === 0), r1 = renov.find(o => o.d === 0), a1 = attn.find(o => o.a.lvl === 'high');
+  const grp = late.length ? late : now0;
+  const names = l => { const f = l.map(o => o.s.name.split(' ')[0]); return f.length <= 3 ? f.join(', ').replace(/, ([^,]*)$/, ' e $1') : f.slice(0, 3).join(', ') + ' e mais ' + (f.length - 3); };
+  const dts = l => { const u = [...new Set(l.map(o => isoOf(o.x.T)))].sort(); return u.length === 1 ? wkBR(l[0].x.T) : 'desde ' + wkBR(new Date(u[0] + 'T12:00')); };
+  const hl = grp.length ? {t: late.length ? (late.length === 1 ? 'Temos 1 ficha atrasada' : `Temos ${late.length} fichas atrasadas`) : (now0.length === 1 ? 'Temos 1 ficha para hoje' : `Temos ${now0.length} fichas para hoje`),
+      s: `Troca de protocolo ${dts(grp)} · ${esc(names(grp))}`, b: grp.length === 1 ? `<button type="button" class="btn sm" data-act="p-edit" data-v="${grp[0].s.id}">Abrir ficha</button>` : `<button type="button" class="btn sm" data-act="pan-go" data-v="p-fichas">Ver as fichas</button>`}
     : r1 ? {t: `O plano de ${r1.s.name.split(' ')[0]} vence hoje`, s: 'Mande a mensagem de renovação pelo WhatsApp.', b: `<button type="button" class="btn sm" data-act="renew-msg" data-v="${r1.s.id}">Copiar mensagem</button>`}
     : a1 ? {t: `${a1.s.name.split(' ')[0]} está sumido`, s: esc(a1.a.t), b: `<button type="button" class="btn sm" data-act="nudge" data-v="${a1.s.id}">Copiar mensagem</button>`} : null;
+  const pbox = (k, n, l, sub, go) => `<button type="button" class="albox ${k}" data-act="pan-go" data-v="${go}"><b>${n}</b><span>${l}</span><small>${sub}</small></button>`;
   const kpi = (n, l, go, hot) => `<button type="button" class="pkpi ${hot && n ? 'hot' : ''}" data-act="pan-go" data-v="${go}"><b>${n}</b><span>${l}</span></button>`;
   const row = (s, sub, chip, act, lv) => `<div class="prow attn-row"><span class="pav ${lv || ''}" aria-hidden="true">${esc(initials(s.name))}</span><div class="pwho"><button type="button" class="pwhob" data-act="pan-open" data-v="${s.id}"><b>${esc(s.name)}</b><small>${sub}</small></button><span class="ptags">${chip || ''}</span></div>${act || ''}</div>`;
   const sec = (id, title, cnt, body, more) => `<section class="card psec2" id="${id}"><div class="phd"><p class="eyebrow">${title}</p>${cnt !== '' ? `<span class="pcnt">${cnt}</span>` : ''}</div>${body}${more || ''}</section>`;
@@ -1224,24 +1229,22 @@ function panelView(){
   const att = attn.length ? attn.map(o => row(o.s, esc(o.a.t), '', `<button type="button" class="btn sm ghost" data-act="nudge" data-v="${o.s.id}">Copiar mensagem</button>`, 'lv-' + o.a.lvl)).join('') : '<p class="muted small">Todos em dia: ninguém há 4 dias ou mais sem treinar.</p>';
   const hoje = `${done.length ? `<div class="pchips">${done.map(x => `<button type="button" class="pchip ok" data-act="pan-open" data-v="${x.s.id}">${ICON_CHECK}${esc(x.s.name.split(' ')[0])}</button>`).join('')}</div>` : ''}
     ${wait.length ? `<p class="plabel">Ainda não treinaram</p><div class="pchips">${wait.map(x => `<button type="button" class="pchip" data-act="pan-open" data-v="${x.s.id}">${esc(x.s.name.split(' ').slice(0, 2).join(' '))}</button>`).join('')}</div>` : (done.length ? '' : '<p class="muted small">Ninguém com treino previsto para hoje.</p>')}`;
-  const feed = allLogs().slice(0, 5);
+  const feed = allLogs().slice(0, 6);
   return `<main class="wrap v-painel v-painel2">
     <div class="sectionhead"><div><p class="eyebrow">Painel do personal</p><h2>${hi}, ${esc(me)}</h2><p class="muted small phi">${esc(today.toLocaleDateString('pt-BR', {weekday: 'long', day: '2-digit', month: '2-digit'}))} · ${planned ? done.length + ' de ' + planned + ' já treinaram hoje' : db.students.length + (db.students.length === 1 ? ' aluno' : ' alunos')}</p></div></div>
     ${hl ? `<section class="pdest"><div><b>${esc(hl.t)}</b><span>${hl.s}</span></div>${hl.b}</section>` : ''}
     ${asmNewHTML()}
-    <div class="pkpis">${kpi(planned ? done.length + '/' + planned : done.length, 'treinaram hoje', 'p-hoje')}${kpi(trocas.length, trocas.length === 1 ? 'ficha para atualizar' : 'fichas para atualizar', 'p-fichas', 1)}${kpi(renov.length, renov.length === 1 ? 'renovação em 7 dias' : 'renovações em 7 dias', 'p-renov', 1)}${kpi(attn.length, 'precisam de atenção', 'p-attn', 1)}</div>
-    <div class="pgrid2">
-      <div class="pc1">
+    <div class="alboxes pboxes">${pbox('ativos', trocas.length, trocas.length === 1 ? 'Ficha para atualizar' : 'Fichas para atualizar', late.length ? late.length + (late.length === 1 ? ' atrasada' : ' atrasadas') : 'próximos ' + TROCA_ANTES + ' dias', 'p-fichas')}${pbox('anam', renov.length, renov.length === 1 ? 'Renovação' : 'Renovações', 'vencido ou vence em 7 dias', 'p-renov')}${pbox('renov', attn.length, 'Precisam de atenção', '4 dias ou mais sem treinar', 'p-attn')}</div>
+    <div class="pduo">
+      ${sec('p-hoje', 'Quem treinou hoje', planned ? done.length + '/' + planned : '', hoje, '')}
+      ${sec('p-graf', 'Treinos por dia · últimos 14 dias', '', panLine(), '')}
+    </div>
+    <section class="card psec2"><div class="phd"><p class="eyebrow">Atividade</p><button type="button" class="linkbtn small" data-act="psec" data-v="feed">Ver tudo</button></div>
+      <div class="pfeed2">${feed.length ? feed.map(({st, l}) => `<button type="button" class="pact2 ${isSeen(l) ? '' : 'unread'}" data-act="feed-open" data-v="${st.id}" data-log="${l.id}"><b>${esc(st.name.split(' ')[0])}</b><span>${esc(l.cardioOnly ? 'registrou cardio' : 'terminou ' + (l.title || 'o treino'))}</span><small>${esc(whenTxt(l.date))}</small></button>`).join('') : '<p class="muted small">Os treinos finalizados pelos alunos aparecem aqui.</p>'}</div></section>
+    <div class="pstack">
         ${sec('p-fichas', 'Fichas para atualizar', trocas.length || '', fichas, noDue ? `<p class="hint">${noDue} ${noDue === 1 ? 'aluno sem' : 'alunos sem'} vencimento cadastrado ficam fora desta lista. A troca é todo mês no dia do vencimento, na segunda-feira mais próxima.</p>` : '<p class="hint">A troca é todo mês no dia do vencimento, na segunda-feira mais próxima. O aluno aparece 5 dias antes.</p>')}
         ${sec('p-renov', 'Renovações', renov.length || '', ren, allDue.length > renov.length ? `<button type="button" class="linkbtn small pmore2" data-act="pan-dueall">${state.panDueAll ? 'Mostrar só os próximos 7 dias' : 'Ver todos os vencimentos (' + allDue.length + ')'}</button>` : '')}
         ${sec('p-attn', 'Precisam de atenção', attn.length || '', att, '')}
-      </div>
-      <div class="pc2">
-        ${sec('p-hoje', 'Hoje', '', hoje, '')}
-        ${sec('p-graf', 'Treinos por dia · últimos 14 dias', '', panLine(), '')}
-        <section class="card psec2"><div class="phd"><p class="eyebrow">Atividade</p><button type="button" class="linkbtn small" data-act="psec" data-v="feed">Ver tudo</button></div>
-          <div class="pfeed2">${feed.length ? feed.map(({st, l}) => `<button type="button" class="pact2 ${isSeen(l) ? '' : 'unread'}" data-act="feed-open" data-v="${st.id}" data-log="${l.id}"><b>${esc(st.name.split(' ')[0])}</b><span>${esc(l.cardioOnly ? 'registrou cardio' : 'terminou ' + (l.title || 'o treino'))}</span><small>${esc(whenTxt(l.date))}</small></button>`).join('') : '<p class="muted small">Os treinos finalizados pelos alunos aparecem aqui.</p>'}</div></section>
-      </div>
     </div>
     ${bkDueNow() ? bkHTML() : ''}
   </main>`;

@@ -2718,3 +2718,10 @@ body.isdraft{padding-top:22px}
 .pdest .btn,.pdest .btn.sm{background:#fff!important;background-image:none!important;color:#9A0A0A!important;border-color:#fff!important;box-shadow:none!important}
 .ajback{display:block;align-self:flex-start;text-align:left;padding:4px 0}.ajbody > section > .eyebrow:first-child{display:none}.ajbody > section > .eyebrow:first-child + *{margin-top:0}
 .pqone > summary{flex-direction:column;align-items:flex-start;gap:2px}.pqone > summary b{color:var(--ink)!important;font-size:.9rem}.pqone > summary span{white-space:normal}
+/* painel v2: disposição pedida pelo Jau */
+.pboxes{margin:0 0 14px}
+.pduo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:14px;margin-bottom:14px;align-items:stretch}
+.pduo > .psec2{margin:0}
+.pstack{display:flex;flex-direction:column;gap:14px;margin-top:14px}
+.v-painel2 > .psec2{margin:0}
+@media (max-width:720px){.pduo{grid-template-columns:minmax(0,1fr)}}
