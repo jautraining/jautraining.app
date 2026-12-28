@@ -1,7 +1,7 @@
 -- =====================================================================
 -- Jau Training · notificações novas do PERSONAL
 --   1) aluno respondeu a anamnese ou mandou fotos de avaliação
---   2) plano de um aluno vence em 5 dias e em 2 dias (todo dia às 8h37 de Brasília)
+--   2) todo dia às 10h de Brasília: plano que vence em 5 e em 2 dias, e ficha nova (5 dias antes, no dia da troca e 1 dia atrasada)
 -- Rode DEPOIS de publicar a versão nova da Edge Function "notificar-treino".
 -- Cole tudo no SQL Editor do Supabase e clique em "Run". Pode rodar de novo sem problema.
 -- Precisa que o notificacoes.sql já tenha sido rodado antes (ele cria as tabelas de notificação).
@@ -29,12 +29,12 @@ drop trigger if exists assessments_notify on public.assessments;
 create trigger assessments_notify after insert on public.assessments
   for each row execute function public.notify_new_asm();
 
--- 2) renovações: todo dia às 8h37 de Brasília (11h37 UTC)
-select cron.unschedule(jobid) from cron.job where jobname = 'aviso-renovacao';
-select cron.schedule('aviso-renovacao', '37 11 * * *', $job$
+-- 2) aviso diário: todo dia às 10h de Brasília (13h UTC)
+select cron.unschedule(jobid) from cron.job where jobname in ('aviso-renovacao', 'aviso-diario');
+select cron.schedule('aviso-diario', '0 13 * * *', $job$
   select net.http_post(
     url := 'https://qddxjfghpfatbgmpisdr.supabase.co/functions/v1/notificar-treino',
-    body := '{"action": "renov"}'::jsonb,
+    body := '{"action": "diario"}'::jsonb,
     headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFkZHhqZmdocGZhdGJnbXBpc2RyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMwNDgxNzUsImV4cCI6MjEwODYyNDE3NX0.KFbMd-0OFwm7e2-JdvdbAaX0alUR58TCjHVpe6LmJkQ'),
     timeout_milliseconds := 60000
   );

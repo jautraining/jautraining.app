@@ -2,7 +2,7 @@
 // Avisa o celular do PERSONAL quando um aluno conclui um treino (notificação + número no ícone do app).
 // - Chamada pelo banco (gatilho em public.logs) com {id} do treino novo.
 // - Chamada pelo banco (gatilho em public.assessments) com {asm: id} quando o aluno manda anamnese ou fotos.
-// - Chamada todo dia pelo agendador com {action: 'renov'}: avisa os planos que vencem em 5 e em 2 dias.
+// - Chamada todo dia às 10h pelo agendador com {action: 'diario'}: planos que vencem em 5 e 2 dias e fichas novas (5 dias antes, no dia e 1 dia atrasada).
 // - O app do personal chama com {action: 'key'} (pega a chave pública) e {action: 'test'} (notificação de teste).
 // Sem bibliotecas externas: criptografia do Web Push (RFC 8291/8292) feita com WebCrypto.
 // As chaves do Web Push são criadas sozinhas na primeira vez e ficam na tabela push_config (só o servidor lê).
@@ -138,17 +138,47 @@ export async function asmNote(id: string): Promise<Record<string, unknown> | nul
   return a.kind === 'fotos' ? {title: `${first} mandou fotos de avaliação`, body: 'Toque para ver no app.', tag: 'asm-' + a.id}
     : {title: `${first} respondeu a anamnese`, body: 'As respostas já estão no app.', tag: 'asm-' + a.id};
 }
-export async function renovRun(): Promise<number> {
+// Ficha nova: todo mês no DIA do vencimento do plano, ajustada para segunda (seg = no dia; ter = segunda anterior; qua a dom = segunda seguinte).
+// Mesma regra do painel do app.
+function trocaMon(iso: string): string { const w = new Date(iso + 'T12:00:00Z').getUTCDay(); return plusDays(iso, ({1: 0, 2: -1, 0: 1, 3: 5, 4: 4, 5: 3, 6: 2} as Record<number, number>)[w]); }
+function trocaDates(planDue: string, hoje: string): string[] {
+  const day = +planDue.slice(8, 10), [y, m] = hoje.split('-').map(Number), out: string[] = [];
+  for (let k = -1; k <= 1; k++){ const d = new Date(Date.UTC(y, m - 1 + k, 1, 12)), dim = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0, 12)).getUTCDate();
+    const iso = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(Math.min(day, dim)).padStart(2, '0')}`; out.push(trocaMon(iso)); }
+  return out;
+}
+function lastChange(d: any): string { const a = [d.protoStart || ''].concat((d.protos || []).map((p: any) => p.to || '')).filter(Boolean).sort(); return a.length ? String(a[a.length - 1]).slice(0, 10) : ''; }
+// Aviso diário (10h): plano vencendo em 5 e 2 dias + ficha nova 5 dias antes, no dia e 1 dia atrasada. Um aviso por aluno, juntando os dois quando caem juntos.
+export async function dailyRun(): Promise<number> {
   const hoje = todaySP(), sts = await (await rest('students?select=id,data')).json(); let n = 0;
   for (const s of (Array.isArray(sts) ? sts : [])){
-    const due = s.data && s.data.planDue; if (!due) continue;
-    const k = RENOV_DIAS.find(d => plusDays(hoje, d) === due); if (k === undefined) continue;
-    if (!(await once(`ren-${s.id}-${due}-${k}`))) continue;
-    const first = ((s.data.name || 'Aluno').trim().split(/\s+/)[0]);
-    n += await broadcast({title: `O plano de ${first} vence em ${k} dias`, body: `Vencimento ${wk(due)}. Que tal mandar a mensagem de renovação?`, tag: `ren-${s.id}-${due}`});
+    const d = s.data || {}, due = d.planDue; if (!due) continue;
+    const first = ((d.name || 'Aluno').trim().split(/\s+/)[0]);
+    // plano
+    const pk = RENOV_DIAS.find(x => plusDays(hoje, x) === due);
+    const plan = pk !== undefined && (await once(`ren-${s.id}-${due}-${pk}`)) ? pk : null;
+    // ficha
+    const last = lastChange(d), nextStart = d.next && d.next.start ? String(d.next.start).slice(0, 10) : '';
+    let ficha: {T: string, k: number} | null = null;
+    for (const T of trocaDates(due, hoje)){
+      const lim = plusDays(T, -10); if ((last && last >= lim) || (nextStart && nextStart >= lim)) continue;
+      const k = T === plusDays(hoje, 5) ? 5 : T === hoje ? 0 : T === plusDays(hoje, -1) ? -1 : null;
+      if (k === null || (k < 0 && !last && !nextStart)) continue;
+      if (await once(`ficha-${s.id}-${T}-${k}`)) { ficha = {T, k}; break; }
+    }
+    if (plan === null && !ficha) continue;
+    const fTxt = ficha ? (ficha.k === 5 ? `a ficha nova é para ${wk(ficha.T)}` : ficha.k === 0 ? 'a ficha nova é para hoje' : `a ficha está atrasada (era para ${wk(ficha.T)})`) : '';
+    let note: {title: string, body: string};
+    if (plan !== null && ficha) note = {title: `${first} · plano vence em ${plan} dias`, body: `Plano vence ${wk(due)} e ${fTxt}.`};
+    else if (plan !== null) note = {title: `O plano de ${first} vence em ${plan} dias`, body: `Vencimento ${wk(due)}. Que tal mandar a mensagem de renovação?`};
+    else if (ficha!.k === 5) note = {title: `A ficha nova de ${first} é para ${wk(ficha!.T)}`, body: 'Troca de protocolo do mês. Dá tempo de montar com calma.'};
+    else if (ficha!.k === 0) note = {title: `A ficha nova de ${first} é para hoje`, body: 'O protocolo novo ainda não está agendado.'};
+    else note = {title: `A ficha de ${first} está atrasada`, body: `A troca era ${wk(ficha!.T)} e o protocolo novo ainda não foi agendado.`};
+    n += await broadcast({title: note.title, body: note.body, tag: `dia-${s.id}-${hoje}`});
   }
   return n;
 }
+export const renovRun = dailyRun;
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), {status, headers: Object.assign({'Content-Type': 'application/json'}, CORS)});
 
 export async function handler(req: Request): Promise<Response> {
@@ -160,7 +190,7 @@ export async function handler(req: Request): Promise<Response> {
     const n = await broadcast({title: 'Notificações ativadas', body: 'É assim que você vai saber quando um aluno concluir um treino.', badge: await unread(), tag: 'teste'});
     return json({sent: n});
   }
-  if (b.action === 'renov') return json({sent: await renovRun()});
+  if (b.action === 'renov' || b.action === 'diario') return json({sent: await dailyRun()});
   if (typeof b.asm === 'string' && b.asm){ const note = await asmNote(b.asm); if (!note) return json({skip: true}); return json({sent: await broadcast(Object.assign({badge: await unread()}, note))}); }
   if (typeof b.id === 'string' && b.id){
     const log = (await (await rest(`logs?id=eq.${encodeURIComponent(b.id)}&select=id,student_id,data,created_at`)).json())[0];
