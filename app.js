@@ -1185,18 +1185,24 @@ const initials = n => String(n || '?').trim().split(/\s+/).filter(Boolean).map((
 function renewMsg(s){ const f = s.name.split(' ')[0], d = daysTo(s.planDue);
   return d < 0 ? `Oi, ${f}! Tudo certo? Seu plano venceu dia ${dueBR(s.planDue)}. Bora renovar pra gente seguir com os treinos? Qualquer dúvida, me chama! 💪`
     : `Oi, ${f}! Tudo certo? Passando pra lembrar que seu plano vence ${d === 0 ? 'hoje' : 'dia ' + dueBR(s.planDue)}. Bora renovar pra gente seguir evoluindo? 💪`; }
+// gráfico de linha do painel: os dados vão no HTML e o desenho é feito na largura real do card (letras sempre do mesmo tamanho)
 function panLine(){
   const days = Array.from({length: 14}, (_, i) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - 13 + i); return d; });
   const by = {}; db.students.forEach(s => { const seen = new Set(); s.logs.forEach(l => { if (l.cardioOnly) return; const k = dayKeyOf(new Date(l.date)); if (!seen.has(k)){ seen.add(k); by[k] = (by[k] || 0) + 1; } }); });
-  const v = days.map(d => by[dayKeyOf(d)] || 0), mx = Math.max(2, ...v), W = 340, H = 150, pl = 22, pr = 12, pt = 22, pb = 24;
-  const x = i => pl + i * (W - pl - pr) / 13, y = n => pt + (1 - n / mx) * (H - pt - pb);
-  const step = mx <= 4 ? 1 : mx <= 10 ? 2 : 5; let g = '';
-  for (let k = 0; k <= mx; k += step) g += `<line x1="${pl}" x2="${W - pr}" y1="${y(k)}" y2="${y(k)}" stroke="var(--line)"/><text x="${pl - 6}" y="${y(k) + 3.5}" text-anchor="end">${k}</text>`;
-  const d = v.map((n, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(n).toFixed(1)).join(' ');
-  g += `<path d="${d} L${x(13)} ${y(0)} L${x(0)} ${y(0)} Z" fill="var(--accent)" opacity=".1"/><path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
-  v.forEach((n, i) => { const last = i === 13; g += `<circle cx="${x(i)}" cy="${y(n)}" r="${last ? 4.6 : 3.4}" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>${n ? `<text class="pv" x="${x(i)}" y="${y(n) - 8}" text-anchor="middle">${n}</text>` : ''}`;
-    if (i % 2 === 1 || last) g += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle" ${last ? 'class="hj"' : ''}>${last ? 'Hoje' : String(days[i].getDate()).padStart(2, '0') + '/' + String(days[i].getMonth() + 1).padStart(2, '0')}</text>`; });
-  return `<svg class="pline" viewBox="0 0 ${W} ${H}" role="img" aria-label="Alunos que treinaram por dia nos últimos 14 dias">${g}</svg>`;
+  const data = days.map((d, i) => [i === 13 ? 'Hoje' : String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0'), by[dayKeyOf(d)] || 0]);
+  return `<div class="plinebox" data-pline='${esc(JSON.stringify(data))}' role="img" aria-label="Alunos que treinaram por dia nos últimos 14 dias"></div>`;
+}
+function drawPLine(el){
+  let data; try { data = JSON.parse(el.dataset.pline); } catch(e){ return; }
+  const W = Math.max(260, el.clientWidth || 320), H = W > 560 ? 230 : 180, pl = 26, pr = 14, pt = 24, pb = 26, n = data.length;
+  const v = data.map(x => x[1]), mx = Math.max(2, ...v), x = i => pl + i * (W - pl - pr) / (n - 1), y = k => pt + (1 - k / mx) * (H - pt - pb);
+  const step = mx <= 4 ? 1 : mx <= 10 ? 2 : 5, every = W > 560 ? 1 : 2; let g = '';
+  for (let k = 0; k <= mx; k += step) g += `<line x1="${pl}" x2="${W - pr}" y1="${y(k)}" y2="${y(k)}" stroke="var(--line)"/><text x="${pl - 8}" y="${y(k) + 4}" text-anchor="end">${k}</text>`;
+  const d = v.map((k, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(k).toFixed(1)).join(' ');
+  g += `<path d="${d} L${x(n - 1)} ${y(0)} L${x(0)} ${y(0)} Z" fill="var(--accent)" opacity=".1"/><path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  v.forEach((k, i) => { const last = i === n - 1; g += `<circle cx="${x(i)}" cy="${y(k)}" r="${last ? 5 : 3.6}" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>${k ? `<text class="pv" x="${x(i)}" y="${y(k) - 10}" text-anchor="middle">${k}</text>` : ''}`;
+    if ((n - 1 - i) % every === 0) g += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle" ${last ? 'class="hj"' : ''}>${data[i][0]}</text>`; });
+  el.innerHTML = `<svg class="pline" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${g}</svg>`;
 }
 function panelView(){
   const info = panInfo(), today = new Date();
@@ -4899,7 +4905,7 @@ async function epPDFGo(btn){
   } catch (e){ console.error(e); toast('Não consegui gerar o PDF. Verifique a internet e tente de novo.'); }
   finally { if (btn && btn.isConnected){ btn.disabled = false; btn.textContent = t0; } }
 }
-function drawCharts(){ document.querySelectorAll('[data-chart]').forEach(drawChart); }
+function drawCharts(){ document.querySelectorAll('[data-chart]').forEach(drawChart); document.querySelectorAll('[data-pline]').forEach(drawPLine); }
 
 /* ---------- PDF das apresentações ----------
    Cada slide é montado numa tela 16:9 fora da vista (com o mesmo CSS da apresentação)
