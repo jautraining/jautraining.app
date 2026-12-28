@@ -2787,3 +2787,12 @@ body.isdraft{padding-top:22px}
   .pftr > span.pfobs{grid-column:1 / -1}
 }
 @media (max-width:759px){.pftr > span.emp{display:none}}
+/* ficha em modo leitura (abre assim; "Editar ficha" destrava) */
+.edro .edlay select:disabled{opacity:1!important;color:var(--ink)!important;-webkit-appearance:none;appearance:none;background-image:none!important;cursor:default}
+.edro .edlay input[readonly],.edro .edlay textarea[readonly]{cursor:default;caret-color:transparent}
+.edro .edlay input[readonly]:focus,.edro .edlay textarea[readonly]:focus{outline:none;box-shadow:none}
+.edro .edlay label:has(> textarea:placeholder-shown),.edro .edlay textarea:placeholder-shown{display:none}
+.edro .edlay input[readonly]:placeholder-shown{color:var(--muted)}
+.pfemb{margin-top:22px}
+.pfembh{margin:0 0 10px 2px}
+.edro .shacts{flex-wrap:wrap;justify-content:flex-end}
