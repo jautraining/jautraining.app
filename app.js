@@ -1153,22 +1153,95 @@ function exSum(ex){
   let m = ''; try { m = ex.method !== 'normal' ? meth(ex.method).name : ''; } catch(e){}
   return [n + (n === 1 ? ' série' : ' séries'), r, m, ex.rest].filter(Boolean).join(' · ');
 }
+// ===== Painel do personal (v2): o que fazer hoje no topo, números, listas curtas com a ação ao lado =====
+const isoOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const dPlus = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const wkBR = d => ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][d.getDay()] + ', ' + String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
+// troca de protocolo: todo mês no DIA do vencimento do plano (vale para mensal, trimestral, semestral...),
+// ajustada para segunda: seg = no dia; ter = segunda anterior; qua a dom = segunda seguinte
+function trocaMon(d){ const w = d.getDay(), add = {1: 0, 2: -1, 0: 1, 3: 5, 4: 4, 5: 3, 6: 2}[w]; return dPlus(d, add); }
+function lastProtoChange(s){ const a = [s.protoStart || ''].concat((s.protos || []).map(p => p.to || '')).filter(Boolean).sort(); return a.length ? a[a.length - 1].slice(0, 10) : ''; }
+const TROCA_ANTES = 5;
+function trocaInfo(s, today){
+  if (!s.planDue) return null;
+  const day = +s.planDue.slice(8, 10); if (!day) return null;
+  const t0 = new Date(today || new Date()); t0.setHours(12, 0, 0, 0);
+  const last = lastProtoChange(s), nextStart = s.next && s.next.start ? s.next.start.slice(0, 10) : '';
+  const delivered = T => { const lim = isoOf(dPlus(T, -10)); return (last && last >= lim) || (nextStart && nextStart >= lim); };
+  // mês passado (atrasada), este mês e o próximo
+  for (let k = -1; k <= 1; k++){
+    const m = new Date(t0.getFullYear(), t0.getMonth() + k, 1, 12), dim = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
+    const T = trocaMon(new Date(m.getFullYear(), m.getMonth(), Math.min(day, dim), 12));
+    const dd = Math.round((T - t0) / 864e5);
+    // sem histórico de troca no app (aluno novo ou ficha anterior ao recurso): não acusa atraso, só as próximas
+    if (dd < -31 || delivered(T) || (dd < 0 && !last && !nextStart)) continue;
+    if (dd > TROCA_ANTES) return null;
+    return {T, dd, vencido: daysTo(s.planDue) < 0};
+  }
+  return null;
+}
+const trocaChip = x => x.dd < 0 ? `<span class="pdue red">Atrasada ${-x.dd} ${x.dd === -1 ? 'dia' : 'dias'}</span>` : x.dd === 0 ? '<span class="pdue red">Hoje</span>' : `<span class="pdue amber">Em ${x.dd} ${x.dd === 1 ? 'dia' : 'dias'}</span>`;
+const initials = n => String(n || '?').trim().split(/\s+/).filter(Boolean).map((p, i, a) => i === 0 || i === a.length - 1 ? p[0] : '').join('').toUpperCase().slice(0, 2);
+function renewMsg(s){ const f = s.name.split(' ')[0], d = daysTo(s.planDue);
+  return d < 0 ? `Oi, ${f}! Tudo certo? Seu plano venceu dia ${dueBR(s.planDue)}. Bora renovar pra gente seguir com os treinos? Qualquer dúvida, me chama! 💪`
+    : `Oi, ${f}! Tudo certo? Passando pra lembrar que seu plano vence ${d === 0 ? 'hoje' : 'dia ' + dueBR(s.planDue)}. Bora renovar pra gente seguir evoluindo? 💪`; }
+function panLine(){
+  const days = Array.from({length: 14}, (_, i) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - 13 + i); return d; });
+  const by = {}; db.students.forEach(s => { const seen = new Set(); s.logs.forEach(l => { if (l.cardioOnly) return; const k = dayKeyOf(new Date(l.date)); if (!seen.has(k)){ seen.add(k); by[k] = (by[k] || 0) + 1; } }); });
+  const v = days.map(d => by[dayKeyOf(d)] || 0), mx = Math.max(2, ...v), W = 340, H = 150, pl = 22, pr = 12, pt = 22, pb = 24;
+  const x = i => pl + i * (W - pl - pr) / 13, y = n => pt + (1 - n / mx) * (H - pt - pb);
+  const step = mx <= 4 ? 1 : mx <= 10 ? 2 : 5; let g = '';
+  for (let k = 0; k <= mx; k += step) g += `<line x1="${pl}" x2="${W - pr}" y1="${y(k)}" y2="${y(k)}" stroke="var(--line)"/><text x="${pl - 6}" y="${y(k) + 3.5}" text-anchor="end">${k}</text>`;
+  const d = v.map((n, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(n).toFixed(1)).join(' ');
+  g += `<path d="${d} L${x(13)} ${y(0)} L${x(0)} ${y(0)} Z" fill="var(--accent)" opacity=".1"/><path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  v.forEach((n, i) => { const last = i === 13; g += `<circle cx="${x(i)}" cy="${y(n)}" r="${last ? 4.6 : 3.4}" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>${n ? `<text class="pv" x="${x(i)}" y="${y(n) - 8}" text-anchor="middle">${n}</text>` : ''}`;
+    if (i % 2 === 1 || last) g += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle" ${last ? 'class="hj"' : ''}>${last ? 'Hoje' : String(days[i].getDate()).padStart(2, '0') + '/' + String(days[i].getMonth() + 1).padStart(2, '0')}</text>`; });
+  return `<svg class="pline" viewBox="0 0 ${W} ${H}" role="img" aria-label="Alunos que treinaram por dia nos últimos 14 dias">${g}</svg>`;
+}
 function panelView(){
-  const info = panInfo(), f = state.panF || 'todos';
-  const done = info.filter(x => x.today), wait = info.filter(x => !x.today && x.planned);
-  const cnt = k => info.filter(x => panMatch(x, k)).length;
-  return `<main class="wrap v-painel">
-    <div class="sectionhead"><div><p class="eyebrow">Painel do personal</p><h2>Visão geral</h2></div><span class="muted small">${db.students.length} ${db.students.length === 1 ? 'aluno' : 'alunos'} · ${new Date().toLocaleDateString('pt-BR', {weekday: 'long', day: '2-digit', month: '2-digit'})}</span></div>
-    <div class="panel">
-      <div class="pcolL ppend">${panPend()}</div>
-      <div class="pcolM">
-        <div class="pm1"><section class="card phoje"><div class="phd"><p class="eyebrow">Hoje</p><span class="muted small">${done.length} ${done.length === 1 ? 'treinou' : 'treinaram'} · ${wait.length} ${wait.length === 1 ? 'ainda não treinou' : 'ainda não treinaram'}</span></div>
-          ${done.length ? `<div class="pchips">${done.map(x => `<button type="button" class="pchip ok" data-act="pan-open" data-v="${x.s.id}">${ICON_CHECK}${esc(x.s.name.split(' ')[0])}</button>`).join('')}</div>` : ''}
-          ${wait.length ? `<p class="plabel">Aguardando</p><div class="pchips">${wait.map(x => `<button type="button" class="pchip" data-act="pan-open" data-v="${x.s.id}">${esc(x.s.name.split(' ').slice(0, 2).join(' '))}</button>`).join('')}</div>` : (done.length ? '' : '<p class="muted small">Ninguém com treino previsto para hoje.</p>')}</section>
-        <section class="card pchartc"><div class="phd"><p class="eyebrow">Treinos por dia · últimos 14 dias</p></div>${panChart()}</section></div>
-        <section class="card prenovc pm2"><div class="phd"><p class="eyebrow">Renovações</p></div><div class="ptwrap">${panDue()}</div></section>
+  const info = panInfo(), today = new Date();
+  const done = info.filter(x => x.today), wait = info.filter(x => !x.today && x.planned), planned = done.length + wait.length;
+  const trocas = db.students.map(s => ({s, x: trocaInfo(s, today)})).filter(o => o.x).sort((a, b) => a.x.dd - b.x.dd);
+  const renov = db.students.filter(s => s.planDue).map(s => ({s, d: daysTo(s.planDue)})).filter(o => o.d <= 7 && o.d >= -30).sort((a, b) => a.d - b.d);
+  const allDue = db.students.filter(s => s.planDue).map(s => ({s, d: daysTo(s.planDue)})).sort((a, b) => a.d - b.d);
+  const attn = db.students.map(s => ({s, a: alertFor(s)})).filter(o => o.a).sort((p, q) => ({high: 0, mid: 1, info: 2}[p.a.lvl] - {high: 0, mid: 1, info: 2}[q.a.lvl]));
+  const noDue = db.students.filter(s => !s.planDue).length;
+  const h = today.getHours(), hi = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+  const me = ((typeof AUTH !== 'undefined' && AUTH.profile && AUTH.profile.name) || 'Jau').split(' ')[0];
+  // faixa de destaque: só o mais urgente
+  const t1 = trocas.find(o => o.x.dd <= 0), r1 = renov.find(o => o.d === 0), a1 = attn.find(o => o.a.lvl === 'high');
+  const hl = t1 ? {t: t1.x.dd < 0 ? `A ficha nova de ${t1.s.name.split(' ')[0]} está atrasada` : `A ficha nova de ${t1.s.name.split(' ')[0]} é para hoje`, s: `Troca do ${esc(t1.s.protocol || 'protocolo')} · ${wkBR(t1.x.T)}`, b: `<button type="button" class="btn sm" data-act="p-edit" data-v="${t1.s.id}">Abrir ficha</button>`}
+    : r1 ? {t: `O plano de ${r1.s.name.split(' ')[0]} vence hoje`, s: 'Mande a mensagem de renovação pelo WhatsApp.', b: `<button type="button" class="btn sm" data-act="renew-msg" data-v="${r1.s.id}">Copiar mensagem</button>`}
+    : a1 ? {t: `${a1.s.name.split(' ')[0]} está sumido`, s: esc(a1.a.t), b: `<button type="button" class="btn sm" data-act="nudge" data-v="${a1.s.id}">Copiar mensagem</button>`} : null;
+  const kpi = (n, l, go, hot) => `<button type="button" class="pkpi ${hot && n ? 'hot' : ''}" data-act="pan-go" data-v="${go}"><b>${n}</b><span>${l}</span></button>`;
+  const row = (s, sub, chip, act, lv) => `<div class="prow attn-row"><span class="pav ${lv || ''}" aria-hidden="true">${esc(initials(s.name))}</span><div class="pwho"><button type="button" class="pwhob" data-act="pan-open" data-v="${s.id}"><b>${esc(s.name)}</b><small>${sub}</small></button><span class="ptags">${chip || ''}</span></div>${act || ''}</div>`;
+  const sec = (id, title, cnt, body, more) => `<section class="card psec2" id="${id}"><div class="phd"><p class="eyebrow">${title}</p>${cnt !== '' ? `<span class="pcnt">${cnt}</span>` : ''}</div>${body}${more || ''}</section>`;
+  const fichas = trocas.length ? trocas.map(o => row(o.s, `${esc(o.s.protocol || 'Protocolo')} · entregar até ${wkBR(o.x.T)}`, trocaChip(o.x) + (o.x.vencido ? '<span class="pdue">Plano vencido</span>' : ''), `<button type="button" class="btn sm ghost" data-act="p-edit" data-v="${o.s.id}">Abrir ficha</button>`)).join('')
+    : `<p class="muted small">Nenhuma ficha para entregar nos próximos ${TROCA_ANTES} dias.</p>`;
+  const renovList = (state.panDueAll ? allDue : renov);
+  const ren = renovList.length ? renovList.map(o => row(o.s, `vence ${esc(wkBR(new Date(o.s.planDue + 'T12:00')))}`, `<span class="pdue ${o.d <= 0 ? 'red' : o.d <= 5 ? 'amber' : ''}">${o.d < 0 ? 'Venceu há ' + (-o.d) + (o.d === -1 ? ' dia' : ' dias') : o.d === 0 ? 'Vence hoje' : 'Em ' + o.d + (o.d === 1 ? ' dia' : ' dias')}</span>`, o.d <= 7 ? `<button type="button" class="btn sm ghost" data-act="renew-msg" data-v="${o.s.id}">Copiar mensagem</button>` : '')).join('')
+    : '<p class="muted small">Nenhum plano vencendo nos próximos 7 dias.</p>';
+  const att = attn.length ? attn.map(o => row(o.s, esc(o.a.t), '', `<button type="button" class="btn sm ghost" data-act="nudge" data-v="${o.s.id}">Copiar mensagem</button>`, 'lv-' + o.a.lvl)).join('') : '<p class="muted small">Todos em dia: ninguém há 4 dias ou mais sem treinar.</p>';
+  const hoje = `${done.length ? `<div class="pchips">${done.map(x => `<button type="button" class="pchip ok" data-act="pan-open" data-v="${x.s.id}">${ICON_CHECK}${esc(x.s.name.split(' ')[0])}</button>`).join('')}</div>` : ''}
+    ${wait.length ? `<p class="plabel">Ainda não treinaram</p><div class="pchips">${wait.map(x => `<button type="button" class="pchip" data-act="pan-open" data-v="${x.s.id}">${esc(x.s.name.split(' ').slice(0, 2).join(' '))}</button>`).join('')}</div>` : (done.length ? '' : '<p class="muted small">Ninguém com treino previsto para hoje.</p>')}`;
+  const feed = allLogs().slice(0, 5);
+  return `<main class="wrap v-painel v-painel2">
+    <div class="sectionhead"><div><p class="eyebrow">Painel do personal</p><h2>${hi}, ${esc(me)}</h2><p class="muted small phi">${esc(today.toLocaleDateString('pt-BR', {weekday: 'long', day: '2-digit', month: '2-digit'}))} · ${planned ? done.length + ' de ' + planned + ' já treinaram hoje' : db.students.length + (db.students.length === 1 ? ' aluno' : ' alunos')}</p></div></div>
+    ${hl ? `<section class="pdest"><div><b>${esc(hl.t)}</b><span>${hl.s}</span></div>${hl.b}</section>` : ''}
+    ${asmNewHTML()}
+    <div class="pkpis">${kpi(planned ? done.length + '/' + planned : done.length, 'treinaram hoje', 'p-hoje')}${kpi(trocas.length, trocas.length === 1 ? 'ficha para atualizar' : 'fichas para atualizar', 'p-fichas', 1)}${kpi(renov.length, renov.length === 1 ? 'renovação em 7 dias' : 'renovações em 7 dias', 'p-renov', 1)}${kpi(attn.length, 'precisam de atenção', 'p-attn', 1)}</div>
+    <div class="pgrid2">
+      <div class="pc1">
+        ${sec('p-fichas', 'Fichas para atualizar', trocas.length || '', fichas, noDue ? `<p class="hint">${noDue} ${noDue === 1 ? 'aluno sem' : 'alunos sem'} vencimento cadastrado ficam fora desta lista. A troca é todo mês no dia do vencimento, na segunda-feira mais próxima.</p>` : '<p class="hint">A troca é todo mês no dia do vencimento, na segunda-feira mais próxima. O aluno aparece 5 dias antes.</p>')}
+        ${sec('p-renov', 'Renovações', renov.length || '', ren, allDue.length > renov.length ? `<button type="button" class="linkbtn small pmore2" data-act="pan-dueall">${state.panDueAll ? 'Mostrar só os próximos 7 dias' : 'Ver todos os vencimentos (' + allDue.length + ')'}</button>` : '')}
+        ${sec('p-attn', 'Precisam de atenção', attn.length || '', att, '')}
       </div>
-      <section class="card pcolR"><div class="phd"><p class="eyebrow">Atividade</p><button type="button" class="linkbtn small" data-act="psec" data-v="feed">Ver tudo</button></div><div class="pfeed">${panFeed()}</div></section>
+      <div class="pc2">
+        ${sec('p-hoje', 'Hoje', '', hoje, '')}
+        ${sec('p-graf', 'Treinos por dia · últimos 14 dias', '', panLine(), '')}
+        <section class="card psec2"><div class="phd"><p class="eyebrow">Atividade</p><button type="button" class="linkbtn small" data-act="psec" data-v="feed">Ver tudo</button></div>
+          <div class="pfeed2">${feed.length ? feed.map(({st, l}) => `<button type="button" class="pact2 ${isSeen(l) ? '' : 'unread'}" data-act="feed-open" data-v="${st.id}" data-log="${l.id}"><b>${esc(st.name.split(' ')[0])}</b><span>${esc(l.cardioOnly ? 'registrou cardio' : 'terminou ' + (l.title || 'o treino'))}</span><small>${esc(whenTxt(l.date))}</small></button>`).join('') : '<p class="muted small">Os treinos finalizados pelos alunos aparecem aqui.</p>'}</div></section>
+      </div>
     </div>
     ${bkDueNow() ? bkHTML() : ''}
   </main>`;
@@ -5121,6 +5194,59 @@ function anamReqHTML(){
     ${confirm || `<div class="row">${rest ? `<button type="button" class="btn sm" data-act="anam-all">${pend.length ? 'Pedir também para os outros ' + rest : 'Pedir para todos os alunos (' + sts.length + ')'}</button>` : ''}${pend.length ? `<button type="button" class="btn sm ghost" data-act="anam-all-off">Encerrar pedido</button>` : ''}</div>`}
   </section>`;
 }
+
+// ===== Ajustes em menu: lista por assunto; cada item abre só aquele ajuste =====
+const AJI = {
+  pesq: '<path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/>',
+  anam: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM8.5 12h7M8.5 16h5"/>',
+  prog: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  falta: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  wa: '<path d="M5 19l1.2-3.6A8 8 0 1 1 9 18.5z"/>',
+  notif: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  tema: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/>',
+  bk: '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19h14"/>',
+  conta: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>'
+};
+const AJG = [['Alunos', [['pesq', 'Pesquisa de satisfação'], ['anam', 'Nova anamnese'], ['prog', 'Sugestão de progressão'], ['falta', 'E-mail "Senti sua falta"']]],
+  ['Contato e avisos', [['wa', 'WhatsApp'], ['notif', 'Notificações']]],
+  ['App e conta', [['tema', 'Aparência'], ['bk', 'Backup'], ['conta', 'Conta']]]];
+const AJN = Object.fromEntries(AJG.flatMap(g => g[1]));
+function ajSum(k){
+  try {
+    if (k === 'pesq'){ const n = pqResp().length; return (pqOpenNow() ? 'Aberta' : 'Fechada') + (n ? ' · ' + n + (n === 1 ? ' resposta' : ' respostas') : ''); }
+    if (k === 'anam'){ const pend = db.students.filter(s => s.askAnam); if (!pend.length) return 'Nenhum pedido aberto';
+      const ok = pend.filter(s => asmFor(s).some(a => a.kind === 'anamnese' && a.created_at > s.askAnam)).length; return ok + ' de ' + pend.length + ' responderam'; }
+    if (k === 'prog') return progOn() ? 'Ligada' : 'Desligada';
+    if (k === 'falta') return faltaCfg().on ? 'Ligado' : 'Desligado';
+    if (k === 'wa'){ const w = waNum().replace(/^55/, ''); return w.length >= 10 ? '(' + w.slice(0, 2) + ') ' + w.slice(2, -4) + '-' + w.slice(-4) : 'Não cadastrado'; }
+    if (k === 'notif') return ({on: 'Ligadas neste aparelho', off: 'Desligadas neste aparelho', denied: 'Bloqueadas no aparelho', 'ios-browser': 'Instale o app na tela inicial', nosupport: 'Não disponível aqui', checking: 'Verificando…'})[notifState()] || '';
+    if (k === 'tema') return ({auto: 'Automático', light: 'Claro', dark: 'Escuro'})[themeGet()] || '';
+    if (k === 'bk'){ const t0 = bkLast(); if (!t0) return 'Nunca feito'; const d = Math.floor((Date.now() - t0) / 864e5); return 'Último ' + (d < 1 ? 'hoje' : d === 1 ? 'ontem' : 'há ' + d + ' dias'); }
+    if (k === 'conta') return AUTH.user ? AUTH.user.email : '';
+  } catch(e){}
+  return '';
+}
+function ajBody(k){
+  const b = {pesq: pesqHTML, anam: anamReqHTML, falta: faltaHTML, notif: notifHTML, tema: themeHTML, bk: bkHTML, conta: () => `<section class="card">${accountHTML()}</section>`,
+    wa: () => `<section class="card form"><label>Seu WhatsApp <span class="hint">Os alunos falam com você por ele, direto do exercício. Com DDD, só números.</span><input id="set-wa" inputmode="tel" data-setwa="1" value="${esc(waNum().replace(/^55/, ''))}" placeholder="21984183052"></label></section>`, prog: () => `<section class="card form"><p class="eyebrow">Sugestão de progressão</p><p class="small muted">Quando o aluno bate o topo da faixa em todas as séries de trabalho, o app pergunta como foi a execução e sugere subir, repetir ou manter a carga no próximo treino. A resposta aparece para você no feed.</p><div class="seg" role="group" aria-label="Sugestão de progressão"><button type="button" data-act="prog-cfg" data-v="on" aria-pressed="${progOn()}">Ligada</button><button type="button" data-act="prog-cfg" data-v="off" aria-pressed="${!progOn()}">Desligada</button></div></section>`}[k];
+  const h = b ? b() : '';
+  return h && h.replace(/\s/g, '') ? h : `<section class="card"><p class="small muted">${k === 'notif' ? 'As notificações não estão disponíveis neste aparelho. No iPhone, elas funcionam com o app instalado na tela inicial.' : 'Nada para ajustar aqui.'}</p></section>`;
+}
+function ajustesView(){
+  const k = state.aj && AJN[state.aj] ? state.aj : '';
+  if (k) return `<main class="wrap v-narrow v-ajustes">
+    <button type="button" class="linkbtn ajback" data-act="aj-back">‹ Ajustes</button>
+    <div class="sectionhead"><div><p class="eyebrow">Ajustes</p><h2>${esc(AJN[k])}</h2></div></div>
+    <div class="ajbody">${ajBody(k)}</div>
+  </main>`;
+  if (typeof pqLoadAll === 'function') pqLoadAll();
+  return `<main class="wrap v-narrow v-ajustes">
+    <div class="sectionhead"><div><p class="eyebrow">Painel do personal</p><h2>Ajustes</h2></div></div>
+    ${AJG.map(([g, items]) => `<p class="ajgrp">${g}</p><div class="card ajlist">${items.map(([id, n]) => `<button type="button" class="ajrow" data-act="aj-open" data-v="${id}"><span class="ajic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${AJI[id]}</svg></span><span class="ajtx"><b>${esc(n)}</b><small>${esc(ajSum(id))}</small></span><span class="ajch" aria-hidden="true">›</span></button>`).join('')}</div>`).join('')}
+  </main>`;
+}
+const pqLine = r => { const a = r.ans || {}, ns = [a.atend, a.result, a.app].map(Number).filter(x => x > 0), m = ns.length ? (ns.reduce((x, y) => x + y, 0) / ns.length).toFixed(1).replace('.', ',') : '';
+  return [new Date(r.at).toLocaleDateString('pt-BR', {day: '2-digit', month: '2-digit', year: '2-digit'}), m ? 'nota ' + m + '/5' : '', a.nps != null && a.nps !== '' ? 'indicação ' + a.nps + '/10' : ''].filter(Boolean).join(' · '); };
 function pesqHTML(){
   pqLoadAll();
   const c = pqCfg(), list = pqResp(), s = pqStats(list), open = pqOpenNow(), dep = list.filter(r => pqTexts(r).length && /^Sim/.test(r.ans.pub || ''));
@@ -5133,9 +5259,9 @@ function pesqHTML(){
     ${!open && list.length ? '<button type="button" class="linkbtn small pqnew" data-act="pq-new">Começar uma pesquisa nova (para o ano que vem, por exemplo)</button>' : ''}
     ${c && PQR.pid !== c.id ? '<p class="small muted">Carregando respostas…</p>' : ''}
     <div class="pqstats"><div><b>${s.n}</b><span>${s.n === 1 ? 'resposta' : 'respostas'} de ${db.students.length}</span></div><div><b>${f(s.atend)}</b><span>Atendimento</span></div><div><b>${f(s.result)}</b><span>Resultados</span></div><div><b>${f(s.app)}</b><span>App</span></div><div><b>${f(s.nps)}</b><span>NPS</span></div></div>
-    ${list.length ? `<details class="pqlist" ${PQS.listOpen ? 'open' : ''}><summary>Ver todas as respostas (${list.length})</summary>${list.map(r => { const st = db.students.find(x => x.id === r.sid); return `<div class="pqresp"><b>${esc(r.nome || (st ? st.name : 'Aluno'))}${r.sample ? ' · exemplo' : ''}</b><span class="small muted">${esc(r.ans.tempo || '')} · atendimento ${r.ans.atend || '—'}/5 · resultados ${r.ans.result || '—'}/5 · app ${r.ans.app || '—'}/5 · indicação ${r.ans.nps ?? '—'}/10 · ${esc(r.ans.expect || '')}</span>${['acomp', 'gosta', 'melhora', 'msg'].filter(k => (r.ans[k] || '').trim()).map(k => `<p><small>${esc(PQ.find(q => q.k === k).l)}</small>${esc(r.ans[k])}</p>`).join('')}<span class="pqpub">${esc(r.ans.pub || '')}</span><span class="small muted">${esc(new Date(r.at).toLocaleDateString('pt-BR'))} · <button type="button" class="linkbtn small" data-act="pq-del" data-v="${r.id}">${PQR.delAsk === r.id ? 'Toque de novo para apagar' : 'Apagar'}</button></span></div>`; }).join('')}</details>` : ''}
+    ${list.length ? `<details class="pqlist" ${PQS.listOpen ? 'open' : ''}><summary>Ver as respostas (${list.length})</summary>${list.slice(0, PQS.more || 5).map(r => { const st = db.students.find(x => x.id === r.sid); return `<details class="pqone"><summary><b>${esc(r.nome || (st ? st.name : 'Aluno'))}</b><span>${esc(pqLine(r))}</span></summary><div class="pqresp"><b>${esc(r.nome || (st ? st.name : 'Aluno'))}${r.sample ? ' · exemplo' : ''}</b><span class="small muted">${esc(r.ans.tempo || '')} · atendimento ${r.ans.atend || '—'}/5 · resultados ${r.ans.result || '—'}/5 · app ${r.ans.app || '—'}/5 · indicação ${r.ans.nps ?? '—'}/10 · ${esc(r.ans.expect || '')}</span>${['acomp', 'gosta', 'melhora', 'msg'].filter(k => (r.ans[k] || '').trim()).map(k => `<p><small>${esc(PQ.find(q => q.k === k).l)}</small>${esc(r.ans[k])}</p>`).join('')}<span class="pqpub">${esc(r.ans.pub || '')}</span><span class="small muted">${esc(new Date(r.at).toLocaleDateString('pt-BR'))} · <button type="button" class="linkbtn small" data-act="pq-del" data-v="${r.id}">${PQR.delAsk === r.id ? 'Toque de novo para apagar' : 'Apagar'}</button></span></div></details>`; }).join('')}${list.length > (PQS.more || 5) ? `<button type="button" class="linkbtn small pqmore" data-act="pq-more">Ver mais ${Math.min(5, list.length - (PQS.more || 5))} ${Math.min(5, list.length - (PQS.more || 5)) === 1 ? 'resposta' : 'respostas'}</button>` : ''}</details>` : ''}
     <p class="eyebrow pqsub">Depoimentos autorizados</p>
-    ${dep.length ? dep.map(r => { const st = db.students.find(x => x.id === r.sid); return `<div class="pqdep">${(() => { const k = pqTexts(r).includes('msg') ? 'msg' : pqTexts(r)[0], m = r.ans[k].trim(); return `<p>“${esc(m.length > 160 ? m.slice(0, 157) + '…' : m)}”</p>`; })()}<span class="small muted">${pqTexts(r).length} ${pqTexts(r).length === 1 ? 'resposta escrita' : 'respostas escritas'} para escolher</span><span class="small muted">${esc(pqWho(st, r))}${r.sample ? ' · exemplo' : ''}</span><button type="button" class="btn sm" data-act="pq-img" data-v="${r.id}">Criar imagem para o Instagram</button></div>`; }).join('') : '<p class="small muted">Nenhum depoimento autorizado ainda.</p>'}
+    ${dep.length ? dep.slice(0, PQS.depMore || 3).map(r => { const st = db.students.find(x => x.id === r.sid); return `<div class="pqdep">${(() => { const k = pqTexts(r).includes('msg') ? 'msg' : pqTexts(r)[0], m = r.ans[k].trim(); return `<p>“${esc(m.length > 160 ? m.slice(0, 157) + '…' : m)}”</p>`; })()}<span class="small muted">${pqTexts(r).length} ${pqTexts(r).length === 1 ? 'resposta escrita' : 'respostas escritas'} para escolher</span><span class="small muted">${esc(pqWho(st, r))}${r.sample ? ' · exemplo' : ''}</span><button type="button" class="btn sm" data-act="pq-img" data-v="${r.id}">Criar imagem para o Instagram</button></div>`; }).join('') + (dep.length > (PQS.depMore || 3) ? `<button type="button" class="linkbtn small pqmore" data-act="pq-depmore">Ver todos os ${dep.length} depoimentos</button>` : '') : '<p class="small muted">Nenhum depoimento autorizado ainda.</p>'}
   </section>`;
 }
 const PQT = {acomp: 'Como tem sido treinar com acompanhamento', gosta: 'O que mais gosta na consultoria', melhora: 'O que poderia melhorar', msg: 'Sobre a experiência'};
@@ -5509,18 +5635,7 @@ function guide(){
 /* ---------- personal: alunos ---------- */
 function trainerView(){
   if (ANF.open && ANF.manual) return `<main class="wrap">${anamForm()}</main>`;
-  if (state.psec === 'ajustes') return `<main class="wrap v-narrow v-ajustes">
-    <div class="sectionhead"><div><p class="eyebrow">Painel do personal</p><h2>Ajustes</h2></div></div>
-    ${pesqHTML()}
-    ${anamReqHTML()}
-    ${bkHTML()}
-    ${faltaHTML()}
-    ${notifHTML()}
-    ${themeHTML()}
-    <section class="card form"><label>Seu WhatsApp <span class="hint">Os alunos falam com você por ele, direto do exercício. Com DDD, só números.</span><input id="set-wa" inputmode="tel" data-setwa="1" value="${esc(waNum().replace(/^55/, ''))}" placeholder="21984183052"></label></section>
-    <section class="card form"><p class="eyebrow">Sugestão de progressão</p><p class="small muted">Quando o aluno bate o topo da faixa em todas as séries de trabalho, o app pergunta como foi a execução e sugere subir, repetir ou manter a carga no próximo treino. A resposta aparece para você no feed.</p><div class="seg" role="group" aria-label="Sugestão de progressão"><button type="button" data-act="prog-cfg" data-v="on" aria-pressed="${progOn()}">Ligada</button><button type="button" data-act="prog-cfg" data-v="off" aria-pressed="${!progOn()}">Desligada</button></div></section>
-    ${accountHTML()}
-  </main>`;
+  if (state.psec === 'ajustes') return ajustesView();
   if (state.psec === 'painel' && state.pview === 'list') return panelView();
   if (state.psec === 'lib') return libraryView();
   if (state.psec === 'feed') return feedView();
@@ -5900,7 +6015,11 @@ document.addEventListener('click', e => {
   if (act === 'mode' && v === 'aluno' && isDraft() && testStu()){ state.sid = testStu().id; setTimeout(() => toast('Rascunho: você está usando o app como o aluno de teste Jau Training.'), 50); }
   if (act === 'mode'){ state.done = null; state.editLog = null; state.mode = v; if (v === 'personal'){ state.pview = 'list'; state.psec = 'painel'; } render(); top(); }
   else if (act === 'stab'){ state.done = null; state.editLog = null; if (state.stab !== v) ANIM = 'tab'; state.stab = v; render(); top(); }
-  else if (act === 'psec'){ if (state.psec !== v) ANIM = 'tab'; state.psec = v; state.pview = 'list'; state.picker = null; render(); top(); }
+  else if (act === 'pq-more'){ PQS.more = (PQS.more || 5) + 5; PQS.listOpen = true; render(); }
+  else if (act === 'pq-depmore'){ PQS.depMore = 999; render(); }
+  else if (act === 'aj-open'){ state.aj = v; ANIM = 'tab'; render(); top(); }
+  else if (act === 'aj-back'){ state.aj = null; render(); top(); }
+  else if (act === 'psec'){ if (state.psec !== v) ANIM = 'tab'; state.psec = v; state.aj = null; state.pview = 'list'; state.picker = null; render(); top(); }
   else if (act === 'day'){ if (state.day !== v){ ANIM = 'day'; const ia = DAYS.findIndex(x => x.k === state.day), ib = DAYS.findIndex(x => x.k === v); ANIMDX = ib >= ia ? 14 : -14; } state.day = v; state.dayPicked = true; state.sumOpen = false; render(); }
   else if (act === 'meth'){ const box = document.getElementById('mx-' + v); if (box){ box.hidden = !box.hidden; b.setAttribute('aria-expanded', !box.hidden); } }
   else if (act === 'goevo'){ state.stab = 'evolucao'; state.evoLib = v; render(); top(); }
@@ -6092,9 +6211,18 @@ document.addEventListener('click', e => {
   else if (act === 'vid-open'){ openVideo(v); }
   else if (act === 'vid-close'){ closeVideo(); }
   else if (act === 'st-del'){ if (!arm(b, 'Toque de novo para remover o aluno e o histórico', 'Remover aluno')) return; db.students = db.students.filter(x => x.id !== v); state.sid = db.students[0] && db.students[0].id; state.pview = 'list'; save(); render(); top(); toast('Aluno removido'); }
+  else if (act === 'pan-go'){ const e = document.getElementById(v); if (e) e.scrollIntoView({behavior: 'smooth', block: 'start'}); }
+  else if (act === 'pan-dueall'){ state.panDueAll = !state.panDueAll; render(); }
+  else if (act === 'renew-msg'){
+    const st = db.students.find(x => x.id === v); if (!st) return; const msg = renewMsg(st);
+    const fallback = () => { const row = b.closest('.attn-row, .pdest'); if (!row) return; let ta = row.nextElementSibling;
+      if (!ta || !ta.classList.contains('nudgebox')){ row.insertAdjacentHTML('afterend', `<textarea class="nudgebox" readonly rows="3" aria-label="Mensagem para copiar">${esc(msg)}</textarea>`); ta = row.nextElementSibling; }
+      ta.focus(); ta.select(); toast('Selecione e copie a mensagem abaixo'); };
+    try { navigator.clipboard.writeText(msg).then(() => toast('Mensagem copiada. É só colar no WhatsApp.'), fallback); } catch(e){ fallback(); }
+  }
   else if (act === 'nudge'){
     const st = db.students.find(x => x.id === v); if (!st) return; const msg = nudgeMsg(st);
-    const fallback = () => { const row = b.closest('.attn-row'); if (!row) return; let ta = row.nextElementSibling;
+    const fallback = () => { const row = b.closest('.attn-row, .pdest'); if (!row) return; let ta = row.nextElementSibling;
       if (!ta || !ta.classList.contains('nudgebox')){ row.insertAdjacentHTML('afterend', `<textarea class="nudgebox" readonly rows="3" aria-label="Mensagem para copiar">${esc(msg)}</textarea>`); ta = row.nextElementSibling; }
       ta.focus(); ta.select(); toast('Selecione e copie a mensagem abaixo'); };
     try { navigator.clipboard.writeText(msg).then(() => toast('Mensagem copiada. É só colar no WhatsApp.'), fallback); } catch(e){ fallback(); }
