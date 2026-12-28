@@ -2751,3 +2751,39 @@ body.isdraft{padding-top:22px}
 .psec2 .hint{font-size:.8rem}
 .pdest2 b{font-size:.95rem}.pdest2 span:not(.pdi){font-size:.82rem}
 .pduo{align-items:stretch}.pduo > .psec2{height:100%;box-sizing:border-box}
+/* ===== perfil do aluno: ficha para ler (antes da anamnese) e versão web mais larga ===== */
+@media (min-width:1000px){
+  .pfv .pfgrid{max-width:none;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .pfv .pfhead{max-width:none}
+}
+.pffic{gap:12px}
+.pffic .pfcardh{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.pffic .pfcardh .row{display:flex;gap:8px}
+.pfdays{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.pfdays::-webkit-scrollbar{display:none}
+.pfdt{flex:1 0 auto;min-width:96px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:9px 12px;border-radius:14px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.pfdt b{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--accent)}
+.pfdt span{font-size:.82rem;font-weight:600;white-space:nowrap;max-width:160px;overflow:hidden;text-overflow:ellipsis}
+.pfdt.rest span{color:var(--muted);font-weight:500}
+.pfdt.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.pfdt.on b{color:#fff}
+.pfdtt{margin:4px 0 0;font:800 1.15rem/1.25 Montserrat,Inter,system-ui,sans-serif}
+.pfmob{margin:0;font-size:.88rem;color:var(--muted)}.pfmob b{color:var(--ink)}
+.pftab{display:flex;flex-direction:column}
+.pftr{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(0,1fr) minmax(0,.7fr) minmax(0,1.4fr) minmax(0,.9fr) minmax(0,1.6fr);gap:12px;align-items:start;padding:12px 0;border-top:1px solid var(--line);font-size:.9rem;line-height:1.4}
+.pfth{border-top:0;padding-top:2px;font-size:.68rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.pfex{display:flex;gap:10px;align-items:flex-start}
+.pfex i{font-style:normal;flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--soft);color:var(--accent);font-weight:800;font-size:.74rem}
+.pfex b{display:flex;flex-direction:column;gap:4px;font-weight:700}
+.pfn em{font-style:normal;color:var(--accent);font-weight:800;margin-right:2px}
+.pfn small{display:block;font-weight:500;color:var(--muted);font-size:.78rem}
+.pfobs{color:var(--muted)}
+@media (max-width:759px){
+  .pfth{display:none}
+  .pftr{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}
+  .pftr .pfex{grid-column:1 / -1}
+  .pftr > span[data-l]{display:flex;flex-direction:column;font-size:.84rem}
+  .pftr > span[data-l]::before{content:attr(data-l);font-size:.64rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .pftr > span.pfobs{grid-column:1 / -1}
+}
+@media (max-width:759px){.pftr > span.emp{display:none}}

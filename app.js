@@ -3867,6 +3867,28 @@ function profPeso(s, x){
   const f = asmFor(s).filter(a => a.kind === 'fotos' && a.data && a.data.answers && a.data.answers.peso), l = f[f.length - 1];
   return l ? {v: l.data.answers.peso, d: l.created_at} : (x.peso ? {v: x.peso, d: null} : null);
 }
+// ficha do aluno para LER no perfil (sem abrir a edição); "Editar ficha" abre a edição no mesmo dia
+const pfNames = ex => { const conj = ex.items.length > 1; return ex.items.map((id, k) => `<span class="pfn">${conj ? '<em>' + String.fromCharCode(65 + k) + '</em> ' : ''}${esc(lib(id).name)}${ex.alt && ex.alt[k] ? `<small>ou ${esc(lib(ex.alt[k]).name)}</small>` : ''}</span>`).join(''); };
+function profFicha(s){
+  const slots = isSeq(s) ? seqSlots(s) : DAYS.map(x => x.k);
+  const has = k => { const d = s.days[k]; return !!(d && ((d.ex || []).length || cardioList(d).length || (d.mob || []).length)); };
+  if (!slots.some(has)) return `<section class="card pfcard pfwide pffic"><p class="eyebrow">Ficha</p><p class="small muted">A ficha ainda está vazia.</p><button class="btn sm" type="button" data-act="p-edit" data-v="${s.id}">Montar a ficha</button></section>`;
+  const k = slots.includes(state.profDay) && has(state.profDay) ? state.profDay : (has(todayKey) && slots.includes(todayKey) ? todayKey : slots.find(has));
+  const d = s.days[k] || {ex: []}, rows = pdfRows(d), br = v => esc(v).replace(/\n/g, '<br>');
+  const tabs = slots.map(x => { const dd = s.days[x] || {}, on = x === k, h = has(x);
+    return `<button type="button" class="pfdt ${on ? 'on' : ''} ${h ? '' : 'rest'}" data-act="pf-day" data-v="${x}" aria-pressed="${on}"><b>${esc(slotShort(s, x))}</b><span>${esc(h ? (dd.title || 'Treino') : 'Descanso')}</span></button>`; }).join('');
+  const mob = (d.mob || []).filter(m => m && m.lib);
+  const cds = cardioList(d);
+  return `<section class="card pfcard pfwide pffic"><div class="pfcardh"><p class="eyebrow">Ficha${s.protocol ? ' · ' + esc(s.protocol) : ''}</p>
+      <div class="row"><button class="btn sm ghost" type="button" data-act="pdf-ficha" data-v="${s.id}">PDF</button><button class="btn sm" type="button" data-act="p-edit" data-v="${s.id}" data-day="${k}">Editar ${esc(slotShort(s, k))}</button></div></div>
+    <div class="pfdays" role="group" aria-label="Dias da ficha">${tabs}</div>
+    <h3 class="pfdtt">${esc(slotFull(s, k))}${d.title ? ' · ' + esc(d.title) : ''}</h3>
+    ${mob.length ? `<p class="pfmob"><b>Mobilidade:</b> ${mob.map(m => esc(lib(m.lib).name) + (m.sets ? ' · ' + esc(m.sets) + 'x' + esc(m.reps || '') + (m.meas === 'tempo' ? 's' : '') : '')).join(' · ')}</p>` : ''}
+    ${rows.length ? `<div class="pftab" role="table"><div class="pftr pfth" role="row"><span>Exercício</span><span>Método</span><span>Séries</span><span>Repetições</span><span>Descanso</span><span>Observação</span></div>
+      ${rows.map((r, i) => `<div class="pftr" role="row"><span class="pfex"><i>${i + 1}</i><b>${pfNames(d.ex[i])}</b></span>${[['Método', r[1]], ['Séries', r[2]], ['Repetições', r[3]], ['Descanso', r[4]], ['Observação', r[6]]].map(([l, v], j) => `<span data-l="${l}" class="${j === 4 ? 'pfobs' : ''} ${v === '—' ? 'emp' : ''}">${br(v)}</span>`).join('')}</div>`).join('')}</div>` : '<p class="small muted">Sem exercícios de musculação neste dia.</p>'}
+    ${cds.length ? `<p class="pfmob"><b>Cardio:</b> ${cds.map(c => [c.mod, c.dur, c.int].filter(Boolean).map(esc).join(' · ')).join(' | ')}</p>` : ''}
+  </section>`;
+}
 function profView(){
   const s = stu(); if (!s) return '';
   const all = asmFor(s), an = all.filter(a => a.kind === 'anamnese'), last = an[an.length - 1], x = last ? (last.data.answers || {}) : {};
@@ -3889,6 +3911,7 @@ function profView(){
       <div class="pfchips">${dueChip(s)}${nextChip(s)}${asmChip(s)}${anamOk(s) ? '' : '<span class="abadge anam">Anamnese pendente</span>'}${ag ? `<span class="chip">${ag} anos</span>` : ''}</div></div>
       <div class="pfacts"><button class="btn sm" type="button" data-act="p-edit" data-v="${s.id}">Editar ficha</button><button class="btn sm quiet" type="button" data-act="p-track" data-v="${s.id}">Acompanhar</button><button class="btn sm ghost" type="button" data-act="p-anam" data-v="${s.id}">Anamnese completa</button><button class="btn sm ghost" type="button" data-act="p-open" data-v="${s.id}">Ver como aluno</button></div></section>
     <div class="pfgrid">
+      ${profFicha(s)}
       ${noAnam}
       ${last ? `<section class="card pfcard"><p class="eyebrow">Dados</p><div class="pfnums">${num('Idade', ag ? ag + ' anos' : '', nasc)}${num('Altura', unit(x.altura, 'm'))}${num('Peso', unit(peso && peso.v, 'kg'), peso && peso.d ? 'em ' + ddmm(peso.d) : 'na anamnese')}${num('IMC', bmi)}</div><div class="pfkvs">${kv('Treina', x.dias)}${kv('Tempo por treino', x.tempo)}${kv('Academia', x.academia)}</div></section>
       <section class="card pfcard"><p class="eyebrow">Objetivo</p><p class="pfbig">${esc(x.obj || s.focus || '—')}</p>${x.enfase || x.gosto ? `<div class="pfkvs">${kv('Ênfase', x.enfase)}${kv('Gosta / não gosta', x.gosto)}</div>` : ''}</section>
@@ -4905,7 +4928,7 @@ async function epPDFGo(btn){
   } catch (e){ console.error(e); toast('Não consegui gerar o PDF. Verifique a internet e tente de novo.'); }
   finally { if (btn && btn.isConnected){ btn.disabled = false; btn.textContent = t0; } }
 }
-function drawCharts(){ document.querySelectorAll('[data-chart]').forEach(drawChart); document.querySelectorAll('[data-pline]').forEach(drawPLine); }
+function drawCharts(){ document.querySelectorAll('[data-chart]').forEach(drawChart); document.querySelectorAll('[data-pline]').forEach(drawPLine); const pd = document.querySelector('.pfdays'), po = pd && pd.querySelector('.pfdt.on'); if (pd && po && pd.scrollWidth > pd.clientWidth) pd.scrollLeft = Math.max(0, po.offsetLeft - pd.offsetLeft - 16); }
 
 /* ---------- PDF das apresentações ----------
    Cada slide é montado numa tela 16:9 fora da vista (com o mesmo CSS da apresentação)
@@ -6239,7 +6262,8 @@ document.addEventListener('click', e => {
       ta.focus(); ta.select(); toast('Selecione e copie a mensagem abaixo'); };
     try { navigator.clipboard.writeText(msg).then(() => toast('Mensagem copiada. É só colar no WhatsApp.'), fallback); } catch(e){ fallback(); }
   }
-  else if (act === 'p-edit'){ state.sid = v; state.pview = 'edit'; { const s0 = db.students.find(x => x.id === v); if (s0) state.editBase = {sid: v, name: s0.protocol || '', days: JSON.parse(JSON.stringify(s0.days || {}))}; } state.editDay = 'seg'; state.picker = null; render(); top(); }
+  else if (act === 'pf-day'){ state.profDay = v; render(); }
+  else if (act === 'p-edit'){ state.sid = v; state.pview = 'edit'; { const s0 = db.students.find(x => x.id === v); if (s0) state.editBase = {sid: v, name: s0.protocol || '', days: JSON.parse(JSON.stringify(s0.days || {}))}; } state.editDay = (b && b.dataset.day) || 'seg'; state.picker = null; render(); top(); }
   else if (act === 'p-track'){ state.sid = v; state.pview = 'track'; state.ptab = 'hist'; render(); top(); }
   else if (act === 'ptab'){ state.editLog = null; state.ptab = v; state.loadLib = null; render(); }
   else if (act === 'load-open'){ state.loadLib = v; render(); top(); }
