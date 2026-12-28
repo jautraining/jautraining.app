@@ -2750,3 +2750,4 @@ body.isdraft{padding-top:22px}
 .psec2 .pchip{font-size:.86rem!important;min-height:34px!important}
 .psec2 .hint{font-size:.8rem}
 .pdest2 b{font-size:.95rem}.pdest2 span:not(.pdi){font-size:.82rem}
+.pduo{align-items:stretch}.pduo > .psec2{height:100%;box-sizing:border-box}
