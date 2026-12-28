@@ -3867,8 +3867,10 @@ function profPeso(s, x){
   const f = asmFor(s).filter(a => a.kind === 'fotos' && a.data && a.data.answers && a.data.answers.peso), l = f[f.length - 1];
   return l ? {v: l.data.answers.peso, d: l.created_at} : (x.peso ? {v: x.peso, d: null} : null);
 }
-function profView(){
+// ficha do aluno para LER no perfil (sem abrir a edição); "Editar ficha" abre a edição no mesmo dia
+function profView(embed){
   const s = stu(); if (!s) return '';
+  if (embed){ const h = profView(); const i = h.indexOf('<div class="pfgrid">'), j = h.lastIndexOf('</main>'); return i < 0 ? '' : `<section class="pfemb"><p class="eyebrow pfembh">Anamnese e perfil</p>${h.slice(i, j)}</section>`; }
   const all = asmFor(s), an = all.filter(a => a.kind === 'anamnese'), last = an[an.length - 1], x = last ? (last.data.answers || {}) : {};
   asmSeen(all);
   const ag = age(x.nasc), peso = profPeso(s, x), bmi = imc(x.altura, peso ? peso.v : x.peso);
@@ -4905,7 +4907,18 @@ async function epPDFGo(btn){
   } catch (e){ console.error(e); toast('Não consegui gerar o PDF. Verifique a internet e tente de novo.'); }
   finally { if (btn && btn.isConnected){ btn.disabled = false; btn.textContent = t0; } }
 }
-function drawCharts(){ document.querySelectorAll('[data-chart]').forEach(drawChart); document.querySelectorAll('[data-pline]').forEach(drawPLine); }
+const ED_RO_OK = new Set(['p-day', 'ex-tog', 'ap-tab', 'apoio-tog', 'ap-col', 'nx-mode', 'pdf-ficha', 'p-back', 'vid-open', 'p-edit', 'p-track', 'p-anam', 'p-open']);
+function edLock(){
+  const m = document.querySelector('main.edro'); if (!m) return;
+  m.querySelectorAll('.edlay, .nxbar, .sectionhead + *').forEach(root => {
+    root.querySelectorAll('input, textarea').forEach(i => { i.readOnly = true; i.tabIndex = -1; if (i.type === 'checkbox' || i.type === 'radio' || i.type === 'file' || i.type === 'date' || i.type === 'range') i.disabled = true; });
+    root.querySelectorAll('select').forEach(x => { x.disabled = true; });
+    root.querySelectorAll('[contenteditable]').forEach(x => x.setAttribute('contenteditable', 'false'));
+    root.querySelectorAll('[draggable="true"]').forEach(x => x.setAttribute('draggable', 'false'));
+    root.querySelectorAll('[data-act]').forEach(x => { if (!ED_RO_OK.has(x.dataset.act) && !x.closest('.pfemb')) x.hidden = true; });
+  });
+}
+function drawCharts(){ edLock(); document.querySelectorAll('[data-chart]').forEach(drawChart); document.querySelectorAll('[data-pline]').forEach(drawPLine); const pd = document.querySelector('.pfdays'), po = pd && pd.querySelector('.pfdt.on'); if (pd && po && pd.scrollWidth > pd.clientWidth) pd.scrollLeft = Math.max(0, po.offsetLeft - pd.offsetLeft - 16); }
 
 /* ---------- PDF das apresentações ----------
    Cada slide é montado numa tela 16:9 fora da vista (com o mesmo CSS da apresentação)
@@ -5684,9 +5697,12 @@ function trainerView(){
 function editView(){
   const s = stu(), d = s.days[state.editDay];
   const pk = state.picker;
-  return `<main class="wrap">
+  const ro = !!state.edRO;
+  return `<main class="wrap ${ro ? 'edro' : ''}">
     <button class="back" type="button" data-act="p-back">← Alunos</button>
-    <div class="sectionhead"><div><p class="eyebrow">Editar ficha</p><h2>${esc(s.name)}</h2></div><div class="shacts"><span class="muted small">Salvo automaticamente</span><button class="btn sm ghost pdfb" type="button" data-act="pdf-ficha" data-v="${s.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>Baixar PDF</button></div></div>
+    <div class="sectionhead"><div><p class="eyebrow">${ro ? esc(s.protocol || 'Ficha') + (s.plan ? ' · ' + planLbl(s) : '') : 'Editar ficha'}</p><h2>${esc(s.name)}</h2>${ro ? `<div class="pfchips">${dueChip(s)}${nextChip(s)}${asmChip(s)}${anamOk(s) ? '' : '<span class="abadge anam">Anamnese pendente</span>'}</div>` : ''}</div><div class="shacts">${ro
+      ? `<button class="btn sm" type="button" data-act="p-edit" data-v="${s.id}" data-day="${state.editDay}">Editar ficha</button><button class="btn sm quiet" type="button" data-act="p-track" data-v="${s.id}">Acompanhar</button><button class="btn sm ghost" type="button" data-act="p-anam" data-v="${s.id}">Anamnese completa</button><button class="btn sm ghost" type="button" data-act="p-open" data-v="${s.id}">Ver como aluno</button>`
+      : `<span class="muted small">Salvo automaticamente</span><button class="btn sm" type="button" data-act="ed-lock">Concluir edição</button>`}<button class="btn sm ghost pdfb" type="button" data-act="pdf-ficha" data-v="${s.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>Baixar PDF</button></div></div>
     ${nextBar(s)}
     <div class="edlay ${apCol() ? 'apcol' : ''}"><aside class="edside" aria-label="Dados e volume do aluno">
     <button type="button" class="aprail" data-act="ap-col" aria-label="Abrir o painel lateral">${ICON_SIDE}<span>Abrir painel</span></button><button type="button" class="apcolbtn" data-act="ap-col">Recolher painel <span aria-hidden="true">›</span></button>
@@ -5726,7 +5742,7 @@ function editView(){
     <div class="list">${d.ex.length ? d.ex.map((ex, i) => editEx(ex, i, d.ex.length) + (pk && pk.target === ex.id ? pickerHTML('Conjugar com qual exercício?') : '') + (pk && String(pk.target).startsWith('alt:' + ex.id + ':') ? pickerHTML('Escolha o exercício alternativo') : '') + (pk && String(pk.target).startsWith('swap:' + ex.id + ':') ? pickerHTML('Trocar ' + esc(lib(ex.items[+pk.target.split(':')[2]]).name) + ' por') : '')).join('') : '<div class="empty">Nenhum exercício neste dia. Deixe vazio para dia de descanso ou cardio.</div>'}</div>
     ${pk && pk.target === 'new' ? pickerHTML('Adicionar exercício da biblioteca') : `<button class="btn block ghost" type="button" data-act="pick-open" data-v="new">+ Adicionar exercício</button>`}
     </div></div>
-    ${pk ? '' : '<button class="fabadd" type="button" data-act="pick-open" data-v="new">+ Exercício</button>'}<div class="row" style="justify-content:center;margin-top:12px"><button class="icon danger" type="button" data-act="st-del" data-v="${s.id}">Remover aluno</button></div>
+    ${ro ? profView(true) : (pk ? '' : '<button class="fabadd" type="button" data-act="pick-open" data-v="new">+ Exercício</button>') + `<div class="row" style="justify-content:center;margin-top:12px"><button class="icon danger" type="button" data-act="st-del" data-v="${s.id}">Remover aluno</button></div>`}
   </main>`;
 }
 function editEx(ex, i, n){
@@ -5944,7 +5960,11 @@ document.addEventListener('click', e => {
   if (act === 'nx-del'){ const r = stu0(); if (!r.next) return; if (!arm(b, 'Toque de novo para apagar a próxima ficha', 'Cancelar agendamento')) return; delete r.next; state.edNext = false; save(); render(); toast('Agendamento cancelado.'); return; }
   if (act === 'np-ok'){ try { localStorage.setItem('jau-np-' + v, '1'); } catch(e){} render(); return; }
   if (act === 'p-back' || act === 'p-edit') state.edNext = false;
-  if (act === 'p-prof'){ const t = e.target.closest('a,button,input,select,textarea,label,summary,details'); if (t && t !== b) return; state.sid = v; state.pview = 'prof'; render(); top(); return; }
+  if (act === 'p-prof'){ const t = e.target.closest('a,button,input,select,textarea,label,summary,details'); if (t && t !== b) return; state.sid = v;
+    const s0 = db.students.find(x => x.id === v); if (s0){ state.editBase = {sid: v, name: s0.protocol || '', days: JSON.parse(JSON.stringify(s0.days || {}))};
+      const hasEx = k => s0.days[k] && ((s0.days[k].ex || []).length || cardioList(s0.days[k]).length); state.editDay = hasEx(todayKey) ? todayKey : (DAYS.map(x => x.k).find(hasEx) || 'seg'); }
+    state.pview = 'edit'; state.edRO = true; state.picker = null; render(); top(); return; }
+  if (act === 'ed-lock'){ state.edRO = true; state.picker = null; render(); return; }
   if (act === 'p-anam'){ state.sid = v; state.pview = 'track'; state.ptab = 'anam'; render(); top(); return; }
   if (act === 'ap-col'){ state.apCol = !apCol(); try { localStorage.setItem('jau-apcol', state.apCol ? '1' : '0'); } catch(e){} render(); return; }
   if (act === 'apoio-tog'){ e.preventDefault(); const d = b.closest('details'); state.apoioOpen = !(d && d.open); render(); return; }
@@ -6239,7 +6259,7 @@ document.addEventListener('click', e => {
       ta.focus(); ta.select(); toast('Selecione e copie a mensagem abaixo'); };
     try { navigator.clipboard.writeText(msg).then(() => toast('Mensagem copiada. É só colar no WhatsApp.'), fallback); } catch(e){ fallback(); }
   }
-  else if (act === 'p-edit'){ state.sid = v; state.pview = 'edit'; { const s0 = db.students.find(x => x.id === v); if (s0) state.editBase = {sid: v, name: s0.protocol || '', days: JSON.parse(JSON.stringify(s0.days || {}))}; } state.editDay = 'seg'; state.picker = null; render(); top(); }
+  else if (act === 'p-edit'){ state.sid = v; state.pview = 'edit'; { const s0 = db.students.find(x => x.id === v); if (s0) state.editBase = {sid: v, name: s0.protocol || '', days: JSON.parse(JSON.stringify(s0.days || {}))}; } state.editDay = (b && b.dataset.day) || 'seg'; state.edRO = false; state.picker = null; render(); top(); }
   else if (act === 'p-track'){ state.sid = v; state.pview = 'track'; state.ptab = 'hist'; render(); top(); }
   else if (act === 'ptab'){ state.editLog = null; state.ptab = v; state.loadLib = null; render(); }
   else if (act === 'load-open'){ state.loadLib = v; render(); top(); }
