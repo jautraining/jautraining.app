@@ -1216,7 +1216,9 @@ function panelView(){
   const hl = grp.length ? {t: late.length ? (late.length === 1 ? 'Temos 1 ficha atrasada' : `Temos ${late.length} fichas atrasadas`) : (now0.length === 1 ? 'Temos 1 ficha para hoje' : `Temos ${now0.length} fichas para hoje`),
       s: `Troca de protocolo ${dts(grp)} · ${esc(names(grp))}`, b: grp.length === 1 ? `<button type="button" class="btn sm" data-act="p-edit" data-v="${grp[0].s.id}">Abrir ficha</button>` : `<button type="button" class="btn sm" data-act="pan-go" data-v="p-fichas">Ver as fichas</button>`}
     : r1 ? {t: `O plano de ${r1.s.name.split(' ')[0]} vence hoje`, s: 'Mande a mensagem de renovação pelo WhatsApp.', b: `<button type="button" class="btn sm" data-act="renew-msg" data-v="${r1.s.id}">Copiar mensagem</button>`}
-    : a1 ? {t: `${a1.s.name.split(' ')[0]} está sumido`, s: esc(a1.a.t), b: `<button type="button" class="btn sm" data-act="nudge" data-v="${a1.s.id}">Copiar mensagem</button>`} : null;
+    : null;
+  // segundo aviso, mais discreto: quem precisa de atenção (a lista fica no fim da página)
+  const hl2 = attn.length ? {t: attn.length === 1 ? 'Temos 1 aluno que precisa de atenção' : `Temos ${attn.length} alunos que precisam de atenção`, s: esc(names(attn))} : null;
   const pbox = (k, n, l, sub, go) => `<button type="button" class="albox ${k}" data-act="pan-go" data-v="${go}"><b>${n}</b><span>${l}</span><small>${sub}</small></button>`;
   const kpi = (n, l, go, hot) => `<button type="button" class="pkpi ${hot && n ? 'hot' : ''}" data-act="pan-go" data-v="${go}"><b>${n}</b><span>${l}</span></button>`;
   const row = (s, sub, chip, act, lv) => `<div class="prow attn-row"><span class="pav ${lv || ''}" aria-hidden="true">${esc(initials(s.name))}</span><div class="pwho"><button type="button" class="pwhob" data-act="pan-open" data-v="${s.id}"><b>${esc(s.name)}</b><small>${sub}</small></button><span class="ptags">${chip || ''}</span></div>${act || ''}</div>`;
@@ -1233,6 +1235,7 @@ function panelView(){
   return `<main class="wrap v-painel v-painel2">
     <div class="sectionhead"><div><p class="eyebrow">Painel do personal</p><h2>${hi}, ${esc(me)}</h2><p class="muted small phi">${esc(today.toLocaleDateString('pt-BR', {weekday: 'long', day: '2-digit', month: '2-digit'}))} · ${planned ? done.length + ' de ' + planned + ' já treinaram hoje' : db.students.length + (db.students.length === 1 ? ' aluno' : ' alunos')}</p></div></div>
     ${hl ? `<section class="pdest"><div><b>${esc(hl.t)}</b><span>${hl.s}</span></div>${hl.b}</section>` : ''}
+    ${hl2 ? `<section class="pdest2"><span class="pdi" aria-hidden="true">!</span><div><b>${esc(hl2.t)}</b><span>${hl2.s}</span></div><button type="button" class="btn sm ghost" data-act="pan-go" data-v="p-attn">Ver alunos</button></section>` : ''}
     ${asmNewHTML()}
     <div class="alboxes pboxes">${pbox('ativos', trocas.length, trocas.length === 1 ? 'Ficha para atualizar' : 'Fichas para atualizar', late.length ? late.length + (late.length === 1 ? ' atrasada' : ' atrasadas') : 'próximos ' + TROCA_ANTES + ' dias', 'p-fichas')}${pbox('anam', renov.length, renov.length === 1 ? 'Renovação' : 'Renovações', 'vencido ou vence em 7 dias', 'p-renov')}${pbox('renov', attn.length, 'Precisam de atenção', '4 dias ou mais sem treinar', 'p-attn')}</div>
     <div class="pduo">

@@ -1,6 +1,8 @@
 // Jau Training · Edge Function "notificar-treino"
 // Avisa o celular do PERSONAL quando um aluno conclui um treino (notificação + número no ícone do app).
 // - Chamada pelo banco (gatilho em public.logs) com {id} do treino novo.
+// - Chamada pelo banco (gatilho em public.assessments) com {asm: id} quando o aluno manda anamnese ou fotos.
+// - Chamada todo dia pelo agendador com {action: 'renov'}: avisa os planos que vencem em 5 e em 2 dias.
 // - O app do personal chama com {action: 'key'} (pega a chave pública) e {action: 'test'} (notificação de teste).
 // Sem bibliotecas externas: criptografia do Web Push (RFC 8291/8292) feita com WebCrypto.
 // As chaves do Web Push são criadas sozinhas na primeira vez e ficam na tabela push_config (só o servidor lê).
@@ -114,6 +116,39 @@ async function broadcast(note: Record<string, unknown>): Promise<number> {
   }));
   return ok;
 }
+// ---------- anamnese / fotos e renovações ----------
+const RENOV_DIAS = [5, 2];
+function todaySP(): string { return new Intl.DateTimeFormat('en-CA', {timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date()); }
+function plusDays(iso: string, n: number): string { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function ddmm(iso: string): string { const [, m, d] = iso.split('-'); return d + '/' + m; }
+const WK = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+function wk(iso: string): string { return WK[new Date(iso + 'T12:00:00Z').getUTCDay()] + ', ' + ddmm(iso); }
+async function once(key: string): Promise<boolean> {  // true só na primeira vez que a chave é usada
+  const ins = await rest('push_sent', {method: 'POST', headers: {Prefer: 'resolution=ignore-duplicates,return=representation'}, body: JSON.stringify({log_id: key})});
+  return ins.ok && (await ins.json()).length > 0;
+}
+export async function asmNote(id: string): Promise<Record<string, unknown> | null> {
+  const a = (await (await rest(`assessments?id=eq.${encodeURIComponent(id)}&select=id,kind,email,student_id,data,created_at`)).json())[0];
+  if (!a || Date.now() - new Date(a.created_at).getTime() > 15 * 60 * 1000) return null;
+  if (!(await once('asm-' + a.id))) return null;
+  let name = ((a.data && a.data.answers && a.data.answers.nome) || '').trim();
+  if (!name){ const q = a.student_id ? `students?id=eq.${encodeURIComponent(a.student_id)}&select=data` : a.email ? `students?email=eq.${encodeURIComponent(a.email)}&select=data` : '';
+    const st = q ? (await (await rest(q)).json())[0] : null; name = ((st && st.data && st.data.name) || a.email || 'Um aluno').trim(); }
+  const first = name.split(/\s+/)[0];
+  return a.kind === 'fotos' ? {title: `${first} mandou fotos de avaliação`, body: 'Toque para ver no app.', tag: 'asm-' + a.id}
+    : {title: `${first} respondeu a anamnese`, body: 'As respostas já estão no app.', tag: 'asm-' + a.id};
+}
+export async function renovRun(): Promise<number> {
+  const hoje = todaySP(), sts = await (await rest('students?select=id,data')).json(); let n = 0;
+  for (const s of (Array.isArray(sts) ? sts : [])){
+    const due = s.data && s.data.planDue; if (!due) continue;
+    const k = RENOV_DIAS.find(d => plusDays(hoje, d) === due); if (k === undefined) continue;
+    if (!(await once(`ren-${s.id}-${due}-${k}`))) continue;
+    const first = ((s.data.name || 'Aluno').trim().split(/\s+/)[0]);
+    n += await broadcast({title: `O plano de ${first} vence em ${k} dias`, body: `Vencimento ${wk(due)}. Que tal mandar a mensagem de renovação?`, tag: `ren-${s.id}-${due}`});
+  }
+  return n;
+}
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), {status, headers: Object.assign({'Content-Type': 'application/json'}, CORS)});
 
 export async function handler(req: Request): Promise<Response> {
@@ -125,6 +160,8 @@ export async function handler(req: Request): Promise<Response> {
     const n = await broadcast({title: 'Notificações ativadas', body: 'É assim que você vai saber quando um aluno concluir um treino.', badge: await unread(), tag: 'teste'});
     return json({sent: n});
   }
+  if (b.action === 'renov') return json({sent: await renovRun()});
+  if (typeof b.asm === 'string' && b.asm){ const note = await asmNote(b.asm); if (!note) return json({skip: true}); return json({sent: await broadcast(Object.assign({badge: await unread()}, note))}); }
   if (typeof b.id === 'string' && b.id){
     const log = (await (await rest(`logs?id=eq.${encodeURIComponent(b.id)}&select=id,student_id,data,created_at`)).json())[0];
     if (!log || Date.now() - new Date(log.created_at).getTime() > 15 * 60 * 1000) return json({skip: 'old'});
