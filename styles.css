@@ -2796,3 +2796,15 @@ body.isdraft{padding-top:22px}
 .pfemb{margin-top:22px}
 .pfembh{margin:0 0 10px 2px}
 .edro .shacts{flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:699px){
+  .edro .sectionhead{flex-direction:column;align-items:stretch}
+  .edro .shacts{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;margin-top:12px}
+  .edro .shacts .btn{width:100%;justify-content:center;margin:0;min-height:42px}
+  .edro .shacts [data-act=p-edit]{grid-column:1/-1}
+}
+@media (max-width:699px){
+  .wrap:not(.edro) .shacts:has([data-act=ed-lock]){display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;margin-top:12px}
+  .wrap:not(.edro) .shacts:has([data-act=ed-lock]) > .muted{grid-column:1/-1;text-align:left}
+  .wrap:not(.edro) .shacts:has([data-act=ed-lock]) .btn{width:100%;justify-content:center;margin:0;min-height:42px}
+
+}
