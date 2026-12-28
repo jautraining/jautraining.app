@@ -1,7 +1,7 @@
 -- =====================================================================
 -- Jau Training · notificações novas do PERSONAL
 --   1) aluno respondeu a anamnese ou mandou fotos de avaliação
---   2) todo dia às 10h de Brasília: plano que vence em 5 e em 2 dias, e ficha nova (5 dias antes, no dia da troca e 1 dia atrasada)
+--   2) todo dia às 10h de Brasília: plano que vence em 5 e em 2 dias, e ficha nova (5 dias antes, na véspera, no dia da troca e 1 dia atrasada)
 -- Rode DEPOIS de publicar a versão nova da Edge Function "notificar-treino".
 -- Cole tudo no SQL Editor do Supabase e clique em "Run". Pode rodar de novo sem problema.
 -- Precisa que o notificacoes.sql já tenha sido rodado antes (ele cria as tabelas de notificação).

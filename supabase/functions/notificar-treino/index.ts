@@ -2,7 +2,7 @@
 // Avisa o celular do PERSONAL quando um aluno conclui um treino (notificação + número no ícone do app).
 // - Chamada pelo banco (gatilho em public.logs) com {id} do treino novo.
 // - Chamada pelo banco (gatilho em public.assessments) com {asm: id} quando o aluno manda anamnese ou fotos.
-// - Chamada todo dia às 10h pelo agendador com {action: 'diario'}: planos que vencem em 5 e 2 dias e fichas novas (5 dias antes, no dia e 1 dia atrasada).
+// - Chamada todo dia às 10h pelo agendador com {action: 'diario'}: planos que vencem em 5 e 2 dias e fichas novas (5 dias antes, na véspera, no dia e 1 dia atrasada).
 // - O app do personal chama com {action: 'key'} (pega a chave pública) e {action: 'test'} (notificação de teste).
 // Sem bibliotecas externas: criptografia do Web Push (RFC 8291/8292) feita com WebCrypto.
 // As chaves do Web Push são criadas sozinhas na primeira vez e ficam na tabela push_config (só o servidor lê).
@@ -148,7 +148,7 @@ function trocaDates(planDue: string, hoje: string): string[] {
   return out;
 }
 function lastChange(d: any): string { const a = [d.protoStart || ''].concat((d.protos || []).map((p: any) => p.to || '')).filter(Boolean).sort(); return a.length ? String(a[a.length - 1]).slice(0, 10) : ''; }
-// Aviso diário (10h): plano vencendo em 5 e 2 dias + ficha nova 5 dias antes, no dia e 1 dia atrasada. Um aviso por aluno, juntando os dois quando caem juntos.
+// Aviso diário (10h): plano vencendo em 5 e 2 dias + ficha nova 5 dias antes, na véspera, no dia e 1 dia atrasada. Um aviso por aluno, juntando os dois quando caem juntos.
 export async function dailyRun(): Promise<number> {
   const hoje = todaySP(), sts = await (await rest('students?select=id,data')).json(); let n = 0;
   for (const s of (Array.isArray(sts) ? sts : [])){
@@ -162,16 +162,17 @@ export async function dailyRun(): Promise<number> {
     let ficha: {T: string, k: number} | null = null;
     for (const T of trocaDates(due, hoje)){
       const lim = plusDays(T, -10); if ((last && last >= lim) || (nextStart && nextStart >= lim)) continue;
-      const k = T === plusDays(hoje, 5) ? 5 : T === hoje ? 0 : T === plusDays(hoje, -1) ? -1 : null;
+      const k = T === plusDays(hoje, 5) ? 5 : T === plusDays(hoje, 1) ? 1 : T === hoje ? 0 : T === plusDays(hoje, -1) ? -1 : null;
       if (k === null || (k < 0 && !last && !nextStart)) continue;
       if (await once(`ficha-${s.id}-${T}-${k}`)) { ficha = {T, k}; break; }
     }
     if (plan === null && !ficha) continue;
-    const fTxt = ficha ? (ficha.k === 5 ? `a ficha nova é para ${wk(ficha.T)}` : ficha.k === 0 ? 'a ficha nova é para hoje' : `a ficha está atrasada (era para ${wk(ficha.T)})`) : '';
+    const fTxt = ficha ? (ficha.k === 5 ? `a ficha nova é para ${wk(ficha.T)}` : ficha.k === 1 ? 'a ficha nova é para amanhã' : ficha.k === 0 ? 'a ficha nova é para hoje' : `a ficha está atrasada (era para ${wk(ficha.T)})`) : '';
     let note: {title: string, body: string};
     if (plan !== null && ficha) note = {title: `${first} · plano vence em ${plan} dias`, body: `Plano vence ${wk(due)} e ${fTxt}.`};
     else if (plan !== null) note = {title: `O plano de ${first} vence em ${plan} dias`, body: `Vencimento ${wk(due)}. Que tal mandar a mensagem de renovação?`};
     else if (ficha!.k === 5) note = {title: `A ficha nova de ${first} é para ${wk(ficha!.T)}`, body: 'Troca de protocolo do mês. Dá tempo de montar com calma.'};
+    else if (ficha!.k === 1) note = {title: `A ficha nova de ${first} é para amanhã`, body: `Troca ${wk(ficha!.T)} e o protocolo novo ainda não está agendado.`};
     else if (ficha!.k === 0) note = {title: `A ficha nova de ${first} é para hoje`, body: 'O protocolo novo ainda não está agendado.'};
     else note = {title: `A ficha de ${first} está atrasada`, body: `A troca era ${wk(ficha!.T)} e o protocolo novo ainda não foi agendado.`};
     n += await broadcast({title: note.title, body: note.body, tag: `dia-${s.id}-${hoje}`});
