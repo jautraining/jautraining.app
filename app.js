@@ -498,6 +498,7 @@ function snap(){
     if (db.settings && db.settings.faltaMail) m['set:faltamail'] = JSON.stringify(db.settings.faltaMail);
     if (db.settings && db.settings.pesq) m['set:pesquisa'] = JSON.stringify(db.settings.pesq);
     if (db.settings && db.settings.prog === 'off') m['set:prog'] = JSON.stringify('off');
+    if (db.settings && db.settings.anamMsg) m['set:anammsg'] = JSON.stringify(db.settings.anamMsg);
     Object.keys(db.seen || {}).forEach(k => { if (db.seen[k] && logIds.has(k)) m['seen:' + k] = '1'; });
   }
   return m;
@@ -700,6 +701,7 @@ function applySettings(set){
   const fm = set.find(r => r.key === 'faltamail'); if (fm && fm.value && typeof fm.value === 'object') db.settings.faltaMail = fm.value;
   const pq = set.find(r => r.key === 'pesquisa'); if (pq && pq.value && typeof pq.value === 'object') db.settings.pesq = pq.value; else delete db.settings.pesq;
   const pg = set.find(r => r.key === 'prog'); if (pg && pg.value === 'off') db.settings.prog = 'off'; else delete db.settings.prog;
+  const am = set.find(r => r.key === 'anammsg'); if (am && typeof am.value === 'string' && am.value.trim()) db.settings.anamMsg = am.value; else delete db.settings.anamMsg;
 }
 /* No dia a dia: baixa só as linhas alteradas desde a última vez e confere se algo foi apagado. */
 async function pullDelta(P){
@@ -3680,9 +3682,12 @@ function asmPrompt(st){
   if (needPhotos(st)) return `<section class="card asmcta"><span class="asmic">${ICON_CAM}</span><div><p class="eyebrow">Pedido do personal</p><h3>Envie novas fotos de avaliação</h3><p class="small muted">Frente, lado esquerdo, lado direito e costas, para comparar com as anteriores.</p></div><button class="btn" type="button" data-act="anf-open" data-v="fotos">Enviar fotos</button></section>`;
   return '';
 }
+// mensagem do convite de nova anamnese (o personal edita em Ajustes > Nova anamnese)
+const ANAM_MSG_PAD = 'Quero deixar os seus treinos de 2027 ainda mais certeiros. Com as suas respostas, eu traço os novos objetivos e metas do seu planejamento e reorganizo o treino para o momento em que você está hoje: um objetivo novo, uma gestação, uma lesão ou uma mudança na rotina.';
+const anamMsg = () => (db.settings && typeof db.settings.anamMsg === 'string' && db.settings.anamMsg.trim()) || ANAM_MSG_PAD;
 function anamReCard(st){
   if (ANF.open || isP() || !st || needAnam(st) || !needAnamRe(st) || pqLS(anamLaterKey(st)) === isoToday()) return '';
-  return `<section class="card asmcta anamre"><span class="asmic">${ICON_CLIP}</span><div><p class="eyebrow">Pedido do personal</p><h3>Atualize a sua anamnese</h3><p class="small muted">Conte como estão a sua rotina, os seus objetivos e as dores hoje, para o personal ajustar o seu treino. Leva uns 10 minutos, e as fotos são opcionais.</p></div><div class="pqacts"><button class="btn" type="button" data-act="anf-open" data-v="anamnese">Responder agora</button><button type="button" class="linkbtn" data-act="anam-later">Depois</button></div></section>`;
+  return `<section class="card asmcta anamre"><span class="asmic">${ICON_CLIP}</span><div><p class="eyebrow">Pedido do personal</p><h3>Atualize a sua anamnese</h3><p class="anammsg">${esc(anamMsg())}</p><p class="small muted">Leva uns 10 minutos, e as fotos são opcionais.</p></div><div class="pqacts"><button class="btn" type="button" data-act="anf-open" data-v="anamnese">Responder agora</button><button type="button" class="linkbtn" data-act="anam-later">Depois</button></div></section>`;
 }
 // perfil do aluno: enviar fotos de avaliação quando quiser (ou quando o personal pedir pelo WhatsApp)
 function photoSendHTML(){
@@ -5216,6 +5221,9 @@ function anamReqHTML(){
     <p class="small">Pede para os alunos responderem a anamnese de novo, com fotos opcionais. As respostas antigas continuam guardadas. O convite aparece no Início de cada aluno até ele responder; quem toca em "Depois" vê de novo no dia seguinte.</p>
     ${pend.length ? `<div class="pqstats"><div><b>${asmCloud() && !ASM.loaded ? '…' : done.length}</b><span>de ${pend.length} já ${done.length === 1 ? 'respondeu' : 'responderam'}</span></div></div><p class="small muted">Pedido feito em ${esc(dateBR(since, {day: '2-digit', month: '2-digit', year: 'numeric'}))}.${lastMail ? ' Último e-mail em ' + esc(dateBR(lastMail, {day: '2-digit', month: '2-digit'})) + '.' : ''} As respostas aparecem na aba Anamnese de cada aluno.</p>
     ${wait.length && !ANR.ask && !(asmCloud() && !ASM.loaded) ? `<button type="button" class="btn sm ghost anrrem" data-act="anam-remind" ${ANR.busy ? 'disabled' : ''}>${ANR.busy ? 'Enviando…' : 'Lembrar por e-mail quem não respondeu (' + wait.length + ')'}</button>` : ''}` : ''}
+    <div class="anmsgbox"><label class="small" for="anam-msg"><b>Mensagem no convite</b><span class="muted"> · aparece no card do Início dos alunos</span></label>
+      <textarea id="anam-msg" rows="6" maxlength="600">${esc(anamMsg())}</textarea>
+      <div class="row"><button type="button" class="btn sm ghost" data-act="anam-msg-save">Salvar mensagem</button>${db.settings && db.settings.anamMsg ? '<button type="button" class="linkbtn" data-act="anam-msg-pad">Voltar ao texto padrão</button>' : ''}</div></div>
     ${confirm || `<div class="row">${rest ? `<button type="button" class="btn sm" data-act="anam-all">${pend.length ? 'Pedir também para os outros ' + rest : 'Pedir para todos os alunos (' + sts.length + ')'}</button>` : ''}${pend.length ? `<button type="button" class="btn sm ghost" data-act="anam-all-off">Encerrar pedido</button>` : ''}</div>`}
   </section>`;
 }
@@ -6025,6 +6033,8 @@ document.addEventListener('click', e => {
     if (ANR.mail){ ANR.busy = true; toast(msg + '. Enviando os e-mails…'); render(); anamMail(ids, 'novo').then(d => { ANR.busy = false; render(); toast(msg + '. ' + anamMailTxt(d)); }); return; }
     toast(msg + '.'); } render(); return; }
   if (act === 'anam-all-off'){ db.students.forEach(s => { delete s.askAnam; }); save(); render(); toast('Pedido encerrado. O convite sumiu do app dos alunos.'); return; }
+  if (act === 'anam-msg-save' || act === 'anam-msg-pad'){ const ta = document.getElementById('anam-msg'); const txt = act === 'anam-msg-pad' ? '' : String((ta && ta.value) || '').trim().slice(0, 600);
+    db.settings = db.settings || {}; if (!txt || txt === ANAM_MSG_PAD) delete db.settings.anamMsg; else db.settings.anamMsg = txt; save(); render(); toast(act === 'anam-msg-pad' ? 'Voltou ao texto padrão.' : 'Mensagem salva. Os alunos já veem o texto novo.'); return; }
   if (act === 'anam-later'){ const s = stu(); if (s) pqLS(anamLaterKey(s), isoToday()); render(); toast('Tudo bem! Amanhã o convite aparece de novo.'); return; }
   if (act === 'ask-photos-off'){ const s = db.students.find(x => x.id === v); if (!s) return; delete s.askPhotos; save(); render(); return; }
   if (act === 'push-on'){ pushOn(); return; }
