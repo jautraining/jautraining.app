@@ -5089,12 +5089,12 @@ async function relPDF(m){
   }
   const colW = (CW - 8) / 2, yL = y;
   const list = (title, rows, x, color, fn, more) => { let yy = secTitle(title, yL, x); if (!rows.length){ font('normal', 9, GR); doc.text('Nada por aqui.', x, yy + 2); return yy + 8; }
-    rows.forEach(r => { doc.setFillColor(...color); doc.rect(x, yy - 1, 1, 10, 'F'); font('bold', 9.5, PDF_INK); doc.text(doc.splitTextToSize(r.name, colW - 5)[0], x + 4, yy + 2.5); font('normal', 8.5, GR); doc.text(fn(r), x + 4, yy + 7.3, {maxWidth: colW - 5}); yy += 14; }); if (more){ font('italic', 8.5, GR); doc.text(more, x + 4, yy + 1); yy += 6; } return yy; };
+    rows.forEach(r => { doc.setFillColor(...(typeof color === 'function' ? color(r) : color)); doc.rect(x, yy - 1, 1, 10, 'F'); font('bold', 9.5, PDF_INK); doc.text(doc.splitTextToSize(r.name, colW - 5)[0], x + 4, yy + 2.5); font('normal', 8.5, GR); doc.text(fn(r), x + 4, yy + 7.3, {maxWidth: colW - 5}); yy += 14; }); if (more){ font('italic', 8.5, GR); doc.text(more, x + 4, yy + 1); yy += 6; } return yy; };
   const mk = p => p.reps && p.reps.length ? ' (' + p.reps.join('/') + ')' : '';
   const delta = r => { const b = rlBadge(r), a = epMark(r.first, r.U, r.pl).split(' · ')[0], z = epMark(r.last, r.U, r.pl).split(' · ')[0];
     return r.first.kg === r.last.kg && r.U === 'kg' ? `${z}: de ${r.first.reps.join('/')} para ${r.last.reps.join('/')} · ${b.t}` : `de ${a} para ${z}${mk(r.last)} · ${b.t}`; };
   doc.x0 = M; const yA = list('Maiores avanços', m.tops, M, RL_C.up, delta);
-  const yB = list('Onde vamos ajustar', m.att, M + colW + 8, RL_C.stuck, r => `${r.k === 'down' ? 'Abaixo do melhor nos 2 últimos treinos' : 'Sem superar o melhor há ' + r.since + ' treinos'} · melhor: ${epMark(r.best, r.U, r.pl).split(' · ')[0]}${mk(r.best)}`, m.attN > m.att.length ? 'Os outros estão nas páginas de cada treino.' : '');
+  const yB = list('Onde vamos ajustar', m.att, M + colW + 8, r => RL_C[r.k], r => `${r.k === 'down' ? 'Regredindo há ' + r.since + ' treinos' : 'Sem superar o melhor há ' + r.since + ' treinos'} · melhor: ${epMark(r.best, r.U, r.pl).split(' · ')[0]}${mk(r.best)}`, m.attN > m.att.length ? 'Os outros estão nas páginas de cada treino.' : '');
   y = Math.max(yA, yB);
 
   // 3. uma seção por treino
