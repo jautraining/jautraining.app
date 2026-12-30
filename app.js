@@ -4770,19 +4770,21 @@ function epSetupHTML(st){
   const plan = new Set(); Object.values(st.days).forEach(d => d.ex.forEach(e => e.items.forEach(i => plan.add(i))));
   if (!c.sel){ c.sel = {}; rows.forEach(r => { if (r.k !== 'few' && plan.has(r.id)) c.sel[r.id] = true; }); }
   const nSel = rows.filter(r => c.sel[r.id]).length, rel = c.kind === 'rel';
-  const dks = pdfSlots(st).filter(k => st.days[k] && st.days[k].ex.length);
+  const dks = pdfSlots(st).filter(k => st.days[k] && st.days[k].ex.length), nDays = dks.filter(k => !c.days || c.days[k] !== false).length;
   return `<div class="pshow epset" role="dialog" aria-modal="true" aria-label="Montar a apresentação da evolução"><div class="pres-top"><span class="muted small">${rel ? 'Relatório da evolução' : 'Apresentação da evolução'}</span><button type="button" class="icon" data-act="ep-close">Fechar</button></div>
     <div class="pres-slide"><div class="ps-in epin">
       <p class="eyebrow">${rel ? 'Relatório em PDF' : 'Montar apresentação'}</p><h2 class="serif">Evolução de ${esc(st.name.split(' ')[0])}</h2>
       ${rel ? '<p class="small muted eprelp">Capa com o seu logo, um resumo do período e uma parte para cada treino, com os gráficos e uma explicação de cada exercício (o que subiu, o que ficou igual e o que caiu). Fundo branco, para ler bem no celular.</p>' : ''}
       <p class="eplab">Período</p>
       <div class="seg epseg" role="group" aria-label="Período">${[['proto', 'Este protocolo'], ['8', '8 semanas'], ['12', '12 semanas'], ['all', 'Tudo']].map(([v, l]) => `<button type="button" data-act="ep-range" data-v="${v}" aria-pressed="${c.range === v}">${l}</button>`).join('')}</div>
-      ${rel && dks.length > 1 ? `<p class="eplab">Treinos</p><div class="epdays">${dks.map(k => `<button type="button" class="chip" data-act="ep-day" data-v="${k}" aria-pressed="${!c.days || c.days[k] !== false}">${esc(slotFull(st, k))}<small>${esc(st.days[k].title || '')}</small></button>`).join('')}</div>` : ''}
+      ${rel && dks.length > 1 ? `<div class="ephd"><p class="eplab">Treinos (${nDays} de ${dks.length})</p><span>${nDays < dks.length ? '<button type="button" class="linkbtn" data-act="ep-dayall">Todos</button>' : ''}</span></div>
+      <div class="epdays" role="group" aria-label="Treinos do relatório">${dks.map(k => { const on = !c.days || c.days[k] !== false, nm = slotFull(st, k), ab = /^treino\s+/i.test(nm) ? nm.replace(/^treino\s+/i, '').slice(0, 3) : nm.slice(0, 3), n = st.days[k].ex.length;
+        return `<button type="button" class="epday" data-act="ep-day" data-v="${k}" aria-pressed="${on}"><span class="epdab" aria-hidden="true">${esc(ab.toUpperCase())}</span><span class="epdnm"><b>${esc(st.days[k].title || nm)}</b><small>${esc(nm)} · ${n} ${n === 1 ? 'exercício' : 'exercícios'}</small></span><span class="epdck" aria-hidden="true"></span></button>`; }).join('')}</div>` : ''}
       <div class="ephd"><p class="eplab">Exercícios (${nSel} de ${rows.length})</p><span><button type="button" class="linkbtn" data-act="ep-selall">Todos</button><button type="button" class="linkbtn" data-act="ep-selatt">Só os que precisam de atenção</button><button type="button" class="linkbtn" data-act="ep-selnone">Nenhum</button></span></div>
       ${rows.length ? `<div class="eplist">${rows.map(r => `<label class="eprow"><input type="checkbox" data-epsel="${r.id}" ${c.sel[r.id] ? 'checked' : ''}><span class="epnm">${esc(r.name)}<small>${r.n} ${r.n === 1 ? 'treino' : 'treinos'} · ${esc(epMark(r.last, r.U, r.pl))}${plan.has(r.id) ? '' : ' · fora da ficha atual'}</small></span><span class="epk ${r.k}">${EPK[r.k]}${r.k === 'stuck' || r.k === 'down' || r.k === 'flat' ? ' · ' + r.since : ''}</span></label>`).join('')}</div>` : '<p class="muted">Nenhum treino registrado neste período.</p>'}
       <label class="epplan"><span class="eplab">${rel ? 'Próximos passos <small>(opcional, vira a última página)</small>' : 'Como vamos contornar <small>(opcional, vira o último slide)</small>'}</span><textarea id="ep-plan" data-epplan="1" rows="4" placeholder="Ex.: no supino, vamos trabalhar com 2 repetições a menos e subir a carga; no agachamento, entra uma semana de deload.">${esc(c.plan || '')}</textarea></label>
     </div></div>
-    <div class="pres-nav epnav"><button type="button" class="btn quiet" data-act="ep-close">Cancelar</button><span class="epgo">${rel ? `<button type="button" class="btn" data-act="rel-pdf" ${nSel ? '' : 'disabled'}>Gerar relatório PDF</button>` : `<button type="button" class="btn ghost" data-act="ep-pdf" ${nSel ? '' : 'disabled'}>Baixar PDF</button><button type="button" class="btn" data-act="ep-show" ${nSel ? '' : 'disabled'}>Apresentar</button>`}</span></div></div>`;
+    <div class="pres-nav epnav"><button type="button" class="btn quiet" data-act="ep-close">Cancelar</button><span class="epgo">${rel ? `<button type="button" class="btn" data-act="rel-pdf" ${nSel && (nDays || !dks.length) ? '' : 'disabled'}>Gerar relatório PDF</button>` : `<button type="button" class="btn ghost" data-act="ep-pdf" ${nSel ? '' : 'disabled'}>Baixar PDF</button><button type="button" class="btn" data-act="ep-show" ${nSel ? '' : 'disabled'}>Apresentar</button>`}</span></div></div>`;
 }
 function epSlides(m){
   const st = m.st, sl = [];
@@ -5008,11 +5010,13 @@ async function relPDF(m){
   const NBG = await pdfNoirBg(210, 297);
   const W = 210, H = 297, M = 14, CW = W - 2 * M, st = m.st, GR = [112, 104, 104], LN = [232, 226, 225], SOFT = [248, 245, 244];
   const font = (sty, size, color) => { doc.setFont(sty === 'x' ? 'InterX' : 'Inter', sty === 'x' ? 'normal' : sty); doc.setFontSize(size); doc.setTextColor(...(color || PDF_INK)); };
+  // texto com espaço entre as letras: o jsPDF não conta esse espaço ao centralizar, então a conta é feita aqui
+  const spaced = (txt, x, y, cs, align) => { doc.setCharSpace(0); const w = doc.getTextWidth(txt) + cs * (txt.length - 1); const x0 = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x; doc.setCharSpace(cs); doc.text(txt, x0, y); doc.setCharSpace(0); };
   const wrap = (txt, x, y, w, size, color, sty, lh) => { font(sty || 'normal', size, color); const ls = doc.splitTextToSize(txt, w); doc.text(ls, x, y, {lineHeightFactor: lh || 1.4}); return y + ls.length * size * 0.3528 * (lh || 1.4); };
   const page = (title) => {
     doc.addPage();
     const lw = 26, lh = lw * preto.h / preto.w; doc.addImage(preto.url, 'PNG', M, 9, lw, lh);
-    font('bold', 7.5, GR); doc.setCharSpace(0.8); doc.text('RELATÓRIO DE EVOLUÇÃO', W - M, 14, {align: 'right'}); doc.setCharSpace(0);
+    font('bold', 7.5, GR); spaced('RELATÓRIO DE EVOLUÇÃO', W - M, 14, 0.8, 'right');
     font('normal', 9, PDF_INK); doc.text(st.name + (title ? ' · ' + title : ''), W - M, 19.5, {align: 'right', maxWidth: 120});
     doc.setDrawColor(...PDF_RED); doc.setLineWidth(0.6); doc.line(M, 9 + lh + 3, W - M, 9 + lh + 3);
     doc.setFillColor(...PDF_RED); doc.rect(0, H - 2.5, W, 2.5, 'F');
@@ -5049,7 +5053,7 @@ async function relPDF(m){
   doc.addImage(NBG, 'JPEG', 0, 0, W, H);
   const lw = 112, lh = lw * logo.h / logo.w; doc.addImage(logo.url, 'PNG', (W - lw) / 2, 52, lw, lh);
   let y = 52 + lh + 26;
-  font('bold', 10, [255, 255, 255]); doc.setCharSpace(2); doc.text('RELATÓRIO DE EVOLUÇÃO', W / 2, y, {align: 'center'}); doc.setCharSpace(0);
+  font('bold', 10, [255, 255, 255]); spaced('RELATÓRIO DE EVOLUÇÃO', W / 2, y, 2, 'center');
   doc.setDrawColor(...PDF_RED); doc.setLineWidth(0.8); doc.line(W / 2 - 14, y + 5, W / 2 + 14, y + 5);
   font('italic', 26, [255, 255, 255]); doc.text(doc.splitTextToSize(st.name, CW), W / 2, y + 19, {align: 'center'});
   font('normal', 11, [235, 225, 225]); doc.text(m.period, W / 2, y + 30, {align: 'center'});
@@ -6404,6 +6408,7 @@ document.addEventListener('click', e => {
   else if (act === 'pq-imgx'){ PQS.img = null; render(); }
   else if (act === 'pq-imgdl'){ pqImgDownload(); }
   else if (act === 'ep-open'){ state.evoPres = {sid: v, step: 'setup', range: 'proto', sel: null, plan: '', i: 0, kind: (b && b.dataset.kind) || 'pres', days: null}; render(); }
+  else if (act === 'ep-dayall'){ if (state.evoPres){ state.evoPres.days = null; render(); } }
   else if (act === 'ep-day'){ const c = state.evoPres; if (c){ c.days = c.days || {}; c.days[v] = c.days[v] === false; render(); } }
   else if (act === 'rel-pdf'){ relPDFGo(b); }
   else if (act === 'ep-close'){ state.evoPres = null; render(); }
