@@ -4940,10 +4940,6 @@ function rlRow(st, id, start, k){
   const best = r.best || pts.reduce((a, b) => b.kg > a.kg || (b.kg === a.kg && (b.avg || 0) > (a.avg || 0)) ? b : a, pts[0]);
   return {id, name: lib(id).name, ser, U, pl: !!ser.pl, k: r.k, since: r.since || 0, pts, first: pts[0], last: pts[pts.length - 1], best, n: pts.length};
 }
-// exercícios de um músculo pequeno trabalhado sozinho (elevação lateral, rosca, tríceps, panturrilha, abdômen...):
-// neles a carga sobe devagar, então ficar no mesmo nível é esperado
-const RL_SLOW = new Set(['delt_med', 'delt_post', 'biceps', 'triceps', 'antebraco', 'panturrilha', 'abdomen', 'obliquos', 'abdutores', 'tibial']);
-const rlSlow = id => { const x = lib(id), p = (x && x.primary) || []; return p.length === 1 && RL_SLOW.has(p[0]); };
 // melhorou desde o início? (mais carga, ou a mesma carga com mais repetições)
 const rlBetter = r => r.n >= 2 && (r.last.kg > r.first.kg || (r.U === 'kg' && r.last.kg === r.first.kg && r.last.total > r.first.total));
 // o texto de cada exercício, falando com o aluno
@@ -4956,11 +4952,10 @@ function rlTxt(r){
   else if (U === 'kg' && l.total !== f.total) a = `Mesma carga do início, ${V(l.kg)}, com ${Math.abs(l.total - f.total)} ${Math.abs(l.total - f.total) === 1 ? 'repetição' : 'repetições'} ${l.total > f.total ? 'a mais' : 'a menos'} no total (de ${f.reps.join('/')} para ${l.reps.join('/')}).`;
   else a = `Você manteve o mesmo nível do início: ${set(l)}.`;
   const bt = b && (b.kg !== l.kg || (U === 'kg' && b.total !== l.total)) ? ` O seu melhor foi ${set(b)}, em ${ddmm(b.d)}.` : '';
-  const slow = rlSlow(r.id), up0 = rlBetter(r);
+  const up0 = rlBetter(r);
   const z = r.k === 'up' ? ' No último treino você bateu a sua melhor marca. Excelente!'
     : r.k === 'flat' ? ` ${r.since === 1 ? 'No último treino você não passou' : 'Nos últimos ' + r.since + ' treinos você não passou'} do seu melhor, e tudo bem: a evolução não acontece em linha reta.`
-    : r.k === 'stuck' ? (slow ? ` Você está mantendo esse nível há ${r.since} treinos. Em exercícios como este, que trabalham um músculo menor, a carga sobe devagar mesmo, e manter a carga com boa execução já é um bom sinal.`
-      : ` Você está mantendo esse nível há ${r.since} treinos. É normal a evolução dar uma pausa${up0 ? ' depois de subir' : ''}; vamos ver juntos se é hora de mexer na carga, nas repetições ou na técnica para destravar.`)
+    : r.k === 'stuck' ? ` Você está mantendo esse nível há ${r.since} treinos. É normal a evolução dar uma pausa${up0 ? ' depois de subir' : ''}; vamos ver juntos se é hora de mexer na carga, nas repetições ou na técnica para destravar.`
     : r.k === 'down' ? ` Nos últimos treinos você ficou um pouco abaixo do seu melhor. Isso acontece (sono, cansaço, correria da semana) e não apaga o que você já conquistou: vamos conversar e ajustar o que for preciso.` : '';
   return a + bt + z;
 }
