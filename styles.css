@@ -2814,3 +2814,21 @@ body.isdraft{padding-top:22px}
 .anmsgbox textarea{width:100%;resize:vertical;min-height:96px;font:inherit;line-height:1.45}
 .anamre .asmic{align-self:start;margin-top:4px}
 .anamre .anammsg{font-size:.92rem}
+/* relatório de evolução em PDF: escolha dos treinos (cartões com o dia, o nome do treino e um check) */
+.epdays{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;margin:0 0 6px}
+.epday{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;min-height:60px;padding:10px 14px 10px 10px;border-radius:14px;text-align:left;color:#fff;cursor:pointer;
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);transition:background .15s,border-color .15s,opacity .15s}
+.epday:hover{background:rgba(255,255,255,.08)}
+.epday:focus-visible{outline:2px solid #F0463C;outline-offset:2px}
+.epdab{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;font-size:.72rem;font-weight:800;letter-spacing:.08em;background:rgba(255,255,255,.08);color:#d9c9c7}
+.epdnm{display:grid;min-width:0}
+.epdnm b{font-size:.95rem;font-weight:700;line-height:1.25}
+.epdnm small{font-size:.76rem;color:#d9c9c7;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.epdck{width:22px;height:22px;border-radius:50%;border:1.5px solid rgba(255,255,255,.35);display:grid;place-items:center}
+.epday[aria-pressed=true]{background:linear-gradient(135deg,rgba(240,70,60,.22),rgba(240,70,60,.08));border-color:rgba(240,70,60,.6)}
+.epday[aria-pressed=true] .epdab{background:linear-gradient(135deg,#F0463C,#B8121A);color:#fff;box-shadow:0 6px 16px -6px rgba(240,70,60,.7)}
+.epday[aria-pressed=true] .epdck{background:#F0463C;border-color:#F0463C}
+.epday[aria-pressed=true] .epdck::after{content:"";width:9px;height:5px;border:2px solid #fff;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
+.epday[aria-pressed=false]{opacity:.6}
+.epday[aria-pressed=false] .epdnm b{color:#e9dedd}
+.eprelp{margin:-4px 0 14px;max-width:60ch}
