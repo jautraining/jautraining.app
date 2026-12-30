@@ -4769,17 +4769,20 @@ function epSetupHTML(st){
   const c = state.evoPres, start = epStart(st, c.range), rows = epRows(st, start);
   const plan = new Set(); Object.values(st.days).forEach(d => d.ex.forEach(e => e.items.forEach(i => plan.add(i))));
   if (!c.sel){ c.sel = {}; rows.forEach(r => { if (r.k !== 'few' && plan.has(r.id)) c.sel[r.id] = true; }); }
-  const nSel = rows.filter(r => c.sel[r.id]).length;
-  return `<div class="pshow epset" role="dialog" aria-modal="true" aria-label="Montar a apresentação da evolução"><div class="pres-top"><span class="muted small">Apresentação da evolução</span><button type="button" class="icon" data-act="ep-close">Fechar</button></div>
+  const nSel = rows.filter(r => c.sel[r.id]).length, rel = c.kind === 'rel';
+  const dks = pdfSlots(st).filter(k => st.days[k] && st.days[k].ex.length);
+  return `<div class="pshow epset" role="dialog" aria-modal="true" aria-label="Montar a apresentação da evolução"><div class="pres-top"><span class="muted small">${rel ? 'Relatório da evolução' : 'Apresentação da evolução'}</span><button type="button" class="icon" data-act="ep-close">Fechar</button></div>
     <div class="pres-slide"><div class="ps-in epin">
-      <p class="eyebrow">Montar apresentação</p><h2 class="serif">Evolução de ${esc(st.name.split(' ')[0])}</h2>
+      <p class="eyebrow">${rel ? 'Relatório em PDF' : 'Montar apresentação'}</p><h2 class="serif">Evolução de ${esc(st.name.split(' ')[0])}</h2>
+      ${rel ? '<p class="small muted eprelp">Capa com o seu logo, um resumo do período e uma parte para cada treino, com os gráficos e uma explicação de cada exercício (o que subiu, o que ficou igual e o que caiu). Fundo branco, para ler bem no celular.</p>' : ''}
       <p class="eplab">Período</p>
       <div class="seg epseg" role="group" aria-label="Período">${[['proto', 'Este protocolo'], ['8', '8 semanas'], ['12', '12 semanas'], ['all', 'Tudo']].map(([v, l]) => `<button type="button" data-act="ep-range" data-v="${v}" aria-pressed="${c.range === v}">${l}</button>`).join('')}</div>
+      ${rel && dks.length > 1 ? `<p class="eplab">Treinos</p><div class="epdays">${dks.map(k => `<button type="button" class="chip" data-act="ep-day" data-v="${k}" aria-pressed="${!c.days || c.days[k] !== false}">${esc(slotFull(st, k))}<small>${esc(st.days[k].title || '')}</small></button>`).join('')}</div>` : ''}
       <div class="ephd"><p class="eplab">Exercícios (${nSel} de ${rows.length})</p><span><button type="button" class="linkbtn" data-act="ep-selall">Todos</button><button type="button" class="linkbtn" data-act="ep-selatt">Só os que precisam de atenção</button><button type="button" class="linkbtn" data-act="ep-selnone">Nenhum</button></span></div>
       ${rows.length ? `<div class="eplist">${rows.map(r => `<label class="eprow"><input type="checkbox" data-epsel="${r.id}" ${c.sel[r.id] ? 'checked' : ''}><span class="epnm">${esc(r.name)}<small>${r.n} ${r.n === 1 ? 'treino' : 'treinos'} · ${esc(epMark(r.last, r.U, r.pl))}${plan.has(r.id) ? '' : ' · fora da ficha atual'}</small></span><span class="epk ${r.k}">${EPK[r.k]}${r.k === 'stuck' || r.k === 'down' || r.k === 'flat' ? ' · ' + r.since : ''}</span></label>`).join('')}</div>` : '<p class="muted">Nenhum treino registrado neste período.</p>'}
-      <label class="epplan"><span class="eplab">Como vamos contornar <small>(opcional, vira o último slide)</small></span><textarea id="ep-plan" data-epplan="1" rows="4" placeholder="Ex.: no supino, vamos trabalhar com 2 repetições a menos e subir a carga; no agachamento, entra uma semana de deload.">${esc(c.plan || '')}</textarea></label>
+      <label class="epplan"><span class="eplab">${rel ? 'Próximos passos <small>(opcional, vira a última página)</small>' : 'Como vamos contornar <small>(opcional, vira o último slide)</small>'}</span><textarea id="ep-plan" data-epplan="1" rows="4" placeholder="Ex.: no supino, vamos trabalhar com 2 repetições a menos e subir a carga; no agachamento, entra uma semana de deload.">${esc(c.plan || '')}</textarea></label>
     </div></div>
-    <div class="pres-nav epnav"><button type="button" class="btn quiet" data-act="ep-close">Cancelar</button><span class="epgo"><button type="button" class="btn ghost" data-act="ep-pdf" ${nSel ? '' : 'disabled'}>Baixar PDF</button><button type="button" class="btn" data-act="ep-show" ${nSel ? '' : 'disabled'}>Apresentar</button></span></div></div>`;
+    <div class="pres-nav epnav"><button type="button" class="btn quiet" data-act="ep-close">Cancelar</button><span class="epgo">${rel ? `<button type="button" class="btn" data-act="rel-pdf" ${nSel ? '' : 'disabled'}>Gerar relatório PDF</button>` : `<button type="button" class="btn ghost" data-act="ep-pdf" ${nSel ? '' : 'disabled'}>Baixar PDF</button><button type="button" class="btn" data-act="ep-show" ${nSel ? '' : 'disabled'}>Apresentar</button>`}</span></div></div>`;
 }
 function epSlides(m){
   const st = m.st, sl = [];
@@ -4912,6 +4915,237 @@ async function epPDFGo(btn){
   } catch (e){ console.error(e); toast('Não consegui gerar o PDF. Verifique a internet e tente de novo.'); }
   finally { if (btn && btn.isConnected){ btn.disabled = false; btn.textContent = t0; } }
 }
+/* ---------- relatório de evolução em PDF (retrato, fundo branco, para mandar no WhatsApp) ----------
+   Capa na identidade do app; dentro, páginas brancas: resumo com gráficos, uma seção por treino
+   (volume do treino + cada exercício com gráfico e explicação) e, se houver, os próximos passos. */
+const RL_C = {up: [23, 128, 74], flat: [96, 104, 112], stuck: [176, 110, 0], down: [190, 20, 28], few: [140, 130, 130]};
+const rlNum = n => Math.round(n).toLocaleString('pt-BR');
+const rlVol = v => v >= 10000 ? (v / 1000).toLocaleString('pt-BR', {maximumFractionDigits: 1}) + ' t' : rlNum(v) + ' kg';
+const rlPct = (a, b) => a ? Math.round((b - a) / a * 100) : 0;
+const rlSign = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toLocaleString('pt-BR', {maximumFractionDigits: 1});
+// séries de um exercício só nos treinos de um dia da ficha (a evolução "naquele treino")
+function rlSer(st, id, start, k){
+  const s = epSer(st, id, start); if (!k) return s;
+  const ds = new Set(st.logs.filter(l => l.day === k).map(l => l.date));
+  const f = s.filter(x => ds.has(x.d)); f.unit = s.unit; f.pl = s.pl;
+  return f.length ? f : s;
+}
+function rlRow(st, id, start, k){
+  const ser = rlSer(st, id, start, k); if (!ser.length) return null;
+  const U = ser.unit || 'kg', r = repStatus(ser);
+  const pts = U === 'kg' ? repSessions(ser) : ser.map(s => ({d: s.d, kg: s.best.kg, reps: [], total: 0}));
+  if (!pts.length) return null;
+  const best = r.best || pts.reduce((a, b) => b.kg > a.kg || (b.kg === a.kg && (b.avg || 0) > (a.avg || 0)) ? b : a, pts[0]);
+  return {id, name: lib(id).name, ser, U, pl: !!ser.pl, k: r.k, since: r.since || 0, pts, first: pts[0], last: pts[pts.length - 1], best, n: pts.length};
+}
+// o texto de cada exercício, falando com o aluno
+function rlTxt(r){
+  const f = r.first, l = r.last, b = r.best, U = r.U, V = v => U === 'kg' ? ldV(v, r.pl) : fmtKg(v) + (U === 's' ? ' s' : ' repetições');
+  const set = p => U === 'kg' && p.reps && p.reps.length ? `${V(p.kg)} (${p.reps.join('/')})` : V(p.kg);
+  if (r.n === 1) return `Só 1 treino registrado no período: ${set(l)}. Ainda é cedo para avaliar.`;
+  let a;
+  if (l.kg !== f.kg) a = `Você começou com ${set(f)} em ${ddmm(f.d)} e no último treino fez ${set(l)}.`;
+  else if (U === 'kg' && l.total !== f.total) a = `Mesma carga do início, ${V(l.kg)}, com ${Math.abs(l.total - f.total)} ${Math.abs(l.total - f.total) === 1 ? 'repetição' : 'repetições'} ${l.total > f.total ? 'a mais' : 'a menos'} no total (de ${f.reps.join('/')} para ${l.reps.join('/')}).`;
+  else a = `Você está no mesmo nível do início: ${set(l)}.`;
+  const bt = b && (b.kg !== l.kg || (U === 'kg' && b.total !== l.total)) ? ` O seu melhor foi ${set(b)}, em ${ddmm(b.d)}.` : '';
+  const z = r.k === 'up' ? ' No último treino você superou a sua marca.' : r.k === 'flat' ? ` Há ${r.since} ${r.since === 1 ? 'treino' : 'treinos'} sem passar do seu melhor, o que é normal de acontecer.` : r.k === 'stuck' ? ` Há ${r.since} treinos sem passar do seu melhor: vale a gente ajustar alguma coisa aqui.` : r.k === 'down' ? ' Os 2 últimos treinos ficaram abaixo do seu melhor: vamos conversar sobre o que pode ter acontecido (sono, dor, cansaço, carga).' : '';
+  return a + bt + z;
+}
+// a variação que aparece em destaque no cartão
+function rlBadge(r){
+  const f = r.first, l = r.last;
+  if (r.n < 2) return {t: '—', c: RL_C.few, s: ''};
+  if (l.kg !== f.kg){ const d = l.kg - f.kg, c = d > 0 ? RL_C.up : RL_C.down;
+    if (r.U === 'kg' && !r.pl) return {t: rlSign(d) + ' kg', c, s: rlSign(rlPct(f.kg, l.kg)) + '% desde o início'};
+    if (r.U === 'kg') return {t: d > 0 ? 'Subiu' : 'Caiu', c, s: 'carga desde o início'};
+    return {t: rlSign(d) + (r.U === 's' ? ' s' : ' reps'), c, s: rlSign(rlPct(f.kg, l.kg)) + '% desde o início'}; }
+  if (r.U === 'kg' && l.total !== f.total){ const d = l.total - f.total; return {t: rlSign(d) + ' reps', c: d > 0 ? RL_C.up : RL_C.down, s: 'mesma carga, no total das séries'}; }
+  return {t: '=', c: RL_C.flat, s: 'igual ao início'};
+}
+function rlModel(st){
+  const c = state.evoPres, start = epStart(st, c.range);
+  const logs = st.logs.filter(l => !l.cardioOnly && (!start || localISO(new Date(l.date)) >= start)).sort((a, b) => a.date < b.date ? -1 : 1);
+  const d0 = start || (logs.length ? localISO(new Date(logs[0].date)) : isoToday());
+  const weeks = Math.max(1, (new Date(isoToday() + 'T12:00') - new Date(d0 + 'T12:00')) / (7 * 864e5));
+  const vols = logs.map(l => sessVol(l)), sets = vols.reduce((a, v) => a + v.sets, 0), vol = vols.reduce((a, v) => a + v.vol, 0);
+  const sel = id => c.sel && c.sel[id];
+  const used = new Set(), secs = [];
+  pdfSlots(st).filter(k => !c.days || c.days[k] !== false).forEach(k => {
+    const d = st.days[k]; if (!d || !d.ex.length) return;
+    const ids = []; d.ex.forEach(e => e.items.forEach(i => { if (sel(i) && !ids.includes(i)) ids.push(i); }));
+    const rows = ids.map(i => rlRow(st, i, start, k)).filter(Boolean); if (!rows.length) return;
+    rows.forEach(r => used.add(r.id));
+    const dl = logs.filter(l => l.day === k), dv = dl.map(l => ({d: l.date, v: sessVol(l).vol})).filter(x => x.v > 0);
+    secs.push({k, lab: slotFull(st, k), title: d.title || 'Treino', rows, n: dl.length, last: dl.length ? dl[dl.length - 1].date : '', vols: dv});
+  });
+  const allDays = !c.days || pdfSlots(st).every(k => c.days[k] !== false);
+  if (allDays){ const rest = epRows(st, start).filter(r => sel(r.id) && !used.has(r.id)).map(r => rlRow(st, r.id, start, '')).filter(Boolean);
+    if (rest.length) secs.push({k: '', lab: 'Outros exercícios', title: 'Fora da ficha atual', rows: rest, n: 0, last: '', vols: []}); }
+  const rows = secs.flatMap(s => s.rows), cnt = {up: 0, flat: 0, stuck: 0, down: 0, few: 0}; rows.forEach(r => cnt[r.k]++);
+  // treinos por semana (semanas começando na segunda), até 16 semanas
+  const wk = d => { const x = new Date(localISO(new Date(d)) + 'T12:00'); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return localISO(x); };
+  const wmap = {}; logs.forEach(l => { const w = wk(l.date); wmap[w] = (wmap[w] || 0) + 1; });
+  const wl = []; for (let w = wk(d0 + 'T12:00'); w <= isoToday(); ){ wl.push({d: w, v: wmap[w] || 0}); const x = new Date(w + 'T12:00'); x.setDate(x.getDate() + 7); w = localISO(x); }
+  const gain = r => r.n < 2 ? -1e9 : r.U === 'kg' && r.last.kg === r.first.kg ? (r.last.total - r.first.total) / Math.max(1, r.first.total) * 100 : rlPct(r.first.kg, r.last.kg);
+  const tops = rows.filter(r => r.n >= 2 && gain(r) > 0).sort((a, b) => gain(b) - gain(a)).slice(0, 4);
+  const att = rows.filter(r => r.k === 'down' || r.k === 'stuck').sort((a, b) => EPO[a.k] - EPO[b.k] || b.since - a.since).slice(0, 4);
+  return {st, secs, rows, cnt, attN: cnt.down + cnt.stuck, start: d0, logs: logs.length, perWeek: Math.round(logs.length / weeks * 10) / 10, sets, vol, weeks: wl.slice(-16), tops, att, plan: (c.plan || '').trim(),
+    period: (c.range === 'all' ? 'Desde o início' : c.range === 'proto' ? (st.protocol || 'Este protocolo') : 'Últimas ' + c.range + ' semanas') + ' · ' + dueBR(d0) + ' a ' + dueBR(isoToday())};
+}
+function rlResumo(m){
+  const nm = m.st.name.split(' ')[0], R = m.rows.length, ev = m.cnt.up, ok = m.cnt.up + m.cnt.flat;
+  let t = `${nm}, no período você fez ${m.logs} ${m.logs === 1 ? 'treino' : 'treinos'}, uma média de ${String(m.perWeek).replace('.', ',')} por semana.`;
+  if (R) t += ` Dos ${R} exercícios deste relatório, ${ev} ${ev === 1 ? 'está' : 'estão'} evoluindo e ${ok} ${ok === 1 ? 'está' : 'estão'} no caminho certo (evoluindo ou estáveis).`;
+  if (m.tops.length) t += ` O maior avanço foi em ${m.tops[0].name.toLowerCase()}.`;
+  if (m.attN) t += ` ${m.attN === 1 ? 'Um exercício pede' : m.attN + ' exercícios pedem'} atenção (estagnados ou regredindo), e é sobre ${m.attN === 1 ? 'ele' : 'eles'} que vamos conversar.`;
+  return t;
+}
+async function relPDF(m){
+  const jsPDF = await loadPdfLib();
+  const [fonts, logo, preto] = await Promise.all([pdfFonts(), pdfImg(typeof LOGO_HI !== 'undefined' ? LOGO_HI : LOGO), pdfImg('img/logo-preto.webp')]);
+  const doc = new jsPDF({orientation: 'portrait', unit: 'mm', format: 'a4', compress: true});
+  fonts.forEach(([file, fam, sty, b64]) => { doc.addFileToVFS(file, b64); doc.addFont(file, fam, sty); });
+  const NBG = await pdfNoirBg(210, 297);
+  const W = 210, H = 297, M = 14, CW = W - 2 * M, st = m.st, GR = [112, 104, 104], LN = [232, 226, 225], SOFT = [248, 245, 244];
+  const font = (sty, size, color) => { doc.setFont(sty === 'x' ? 'InterX' : 'Inter', sty === 'x' ? 'normal' : sty); doc.setFontSize(size); doc.setTextColor(...(color || PDF_INK)); };
+  const wrap = (txt, x, y, w, size, color, sty, lh) => { font(sty || 'normal', size, color); const ls = doc.splitTextToSize(txt, w); doc.text(ls, x, y, {lineHeightFactor: lh || 1.4}); return y + ls.length * size * 0.3528 * (lh || 1.4); };
+  const page = (title) => {
+    doc.addPage();
+    const lw = 26, lh = lw * preto.h / preto.w; doc.addImage(preto.url, 'PNG', M, 9, lw, lh);
+    font('bold', 7.5, GR); doc.setCharSpace(0.8); doc.text('RELATÓRIO DE EVOLUÇÃO', W - M, 14, {align: 'right'}); doc.setCharSpace(0);
+    font('normal', 9, PDF_INK); doc.text(st.name + (title ? ' · ' + title : ''), W - M, 19.5, {align: 'right', maxWidth: 120});
+    doc.setDrawColor(...PDF_RED); doc.setLineWidth(0.6); doc.line(M, 9 + lh + 3, W - M, 9 + lh + 3);
+    doc.setFillColor(...PDF_RED); doc.rect(0, H - 2.5, W, 2.5, 'F');
+    return 9 + lh + 12;
+  };
+  const pill = (k, x, y, right) => { const t = EPK[k]; font('bold', 7.5, [255, 255, 255]); const w = doc.getTextWidth(t) + 7; const x0 = right ? x - w : x; doc.setFillColor(...RL_C[k]); doc.roundedRect(x0, y - 4.3, w, 6.2, 3.1, 3.1, 'F'); doc.text(t, x0 + 3.5, y); return w; };
+  const niceStep = (range, n) => [0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000, 50000].find(s => range / s <= n) || 100000;
+  const gridY = (x, y, w, h, y0, y1, step, fmt) => { font('normal', 6.5, GR); doc.setDrawColor(...LN); doc.setLineWidth(0.2);
+    for (let v = y0; v <= y1 + 1e-9; v += step){ const yy = y + h - (v - y0) / (y1 - y0) * h; doc.line(x, yy, x + w, yy); doc.text(fmt(v), x - 1.8, yy + 1.1, {align: 'right'}); } };
+  // gráfico de linha (carga, tempo, repetições), com o valor em cada ponto
+  const lineChart = (pts, x, y, w, h, lbl, color, int) => {
+    pts = pts.slice(-12); if (!pts.length) return;
+    const lo = Math.min(...pts.map(p => p.v)), hi = Math.max(...pts.map(p => p.v)), raw = niceStep((hi - lo) || Math.max(hi * 0.2, 2), h < 24 ? 2.5 : 4), step = int ? (raw === 2.5 ? 5 : Math.max(1, raw)) : raw;
+    const y0 = Math.max(0, Math.floor(lo / step) * step - step), y1 = Math.ceil(hi / step) * step + step;
+    gridY(x, y, w, h, y0, y1, step, v => fmtKg(v));
+    const px = i => x + (pts.length === 1 ? w / 2 : 5 + i * (w - 10) / (pts.length - 1)), py = v => y + h - (v - y0) / (y1 - y0) * h;
+    doc.setDrawColor(...color); doc.setLineWidth(0.7); pts.forEach((p, i) => { if (i) doc.line(px(i - 1), py(pts[i - 1].v), px(i), py(p.v)); });
+    const every = pts.length > 8 ? 2 : 1;
+    pts.forEach((p, i) => { doc.setFillColor(...color); doc.circle(px(i), py(p.v), i === pts.length - 1 ? 1.4 : 1, 'F');
+      if (i % every === 0 || i === pts.length - 1){ font('bold', 6.5, PDF_INK); doc.text(lbl(p), px(i), py(p.v) - 2.4, {align: 'center'}); }
+      font('normal', 6, GR); if (i % every === 0 || i === pts.length - 1) doc.text(ddmm(p.d), px(i), y + h + 4, {align: 'center'}); });
+  };
+  // gráfico de barras (volume de cada treino, treinos por semana)
+  const barChart = (pts, x, y, w, h, lbl, xl, color) => {
+    if (!pts.length) return; const hi = Math.max(1, ...pts.map(p => p.v)), step = niceStep(hi, 4), y1 = Math.ceil(hi / step) * step || step;
+    gridY(x, y, w, h, 0, y1, step, lbl); const slot = w / pts.length, bw = Math.min(12, slot * 0.62);
+    pts.forEach((p, i) => { const cx = x + slot * i + slot / 2, bh = p.v / y1 * h, last = i === pts.length - 1;
+      doc.setFillColor(...(last ? color : color.map(c => Math.round(c + (255 - c) * 0.45)))); if (bh > 0.3) doc.roundedRect(cx - bw / 2, y + h - bh, bw, bh, 0.8, 0.8, 'F');
+      if (pts.length <= 12 || last || i % 2 === 0){ font('bold', 6, PDF_INK); if (p.v) doc.text(lbl(p.v), cx, y + h - bh - 1.4, {align: 'center'}); font('normal', 6, GR); doc.text(xl(p), cx, y + h + 4, {align: 'center'}); } });
+  };
+  const secTitle = (t, y, x) => { font('bold', 8, PDF_RED); doc.setCharSpace(0.9); doc.text(t.toUpperCase(), x || M, y); doc.setCharSpace(0); return y + 5; };
+
+  // 1. capa
+  doc.addImage(NBG, 'JPEG', 0, 0, W, H);
+  const lw = 112, lh = lw * logo.h / logo.w; doc.addImage(logo.url, 'PNG', (W - lw) / 2, 52, lw, lh);
+  let y = 52 + lh + 26;
+  font('bold', 10, [255, 255, 255]); doc.setCharSpace(2); doc.text('RELATÓRIO DE EVOLUÇÃO', W / 2, y, {align: 'center'}); doc.setCharSpace(0);
+  doc.setDrawColor(...PDF_RED); doc.setLineWidth(0.8); doc.line(W / 2 - 14, y + 5, W / 2 + 14, y + 5);
+  font('italic', 26, [255, 255, 255]); doc.text(doc.splitTextToSize(st.name, CW), W / 2, y + 19, {align: 'center'});
+  font('normal', 11, [235, 225, 225]); doc.text(m.period, W / 2, y + 30, {align: 'center'});
+  if (m.secs.length && m.secs.length <= 6){ font('normal', 9, [210, 195, 195]); doc.text(m.secs.filter(s => s.k).map(s => s.lab + ': ' + s.title).join('  ·  '), W / 2, y + 39, {align: 'center', maxWidth: CW}); }
+  font('bold', 7.5, [255, 255, 255]); doc.text('Marcelo Júnior · Jau Training · CREF RJ-056749', W / 2, H - 22, {align: 'center'});
+  font('normal', 7.5, [210, 195, 195]); doc.text('Gerado em ' + dueBR(isoToday()), W / 2, H - 16, {align: 'center'});
+
+  // 2. resumo
+  y = page('Resumo');
+  font('x', 20, PDF_INK); doc.text('Como foi o período', M, y + 2); font('normal', 9.5, GR); doc.text(m.period, M, y + 8);
+  y = wrap(rlResumo(m), M, y + 17, CW, 10.5, PDF_INK) + 4;
+  const tiles = [[m.logs, 'treinos feitos'], [String(m.perWeek).replace('.', ','), 'treinos por semana'], [rlNum(m.sets), 'séries feitas'], [m.vol ? rlVol(m.vol) : '—', 'levantados no total']];
+  const tw = (CW - 9) / 4; tiles.forEach(([v, l], i) => { const x = M + i * (tw + 3); doc.setFillColor(...SOFT); doc.roundedRect(x, y, tw, 24, 2.5, 2.5, 'F'); font('x', 17, PDF_RED); doc.text(String(v), x + 5, y + 11); font('normal', 8, PDF_INK); doc.text(l, x + 5, y + 18); });
+  y += 33;
+  if (m.rows.length){
+    y = secTitle('Situação dos exercícios', y);
+    const ks = ['up', 'flat', 'stuck', 'down', 'few'].filter(k => m.cnt[k]); let x = M; const tot = m.rows.length;
+    ks.forEach(k => { const w = CW * m.cnt[k] / tot; doc.setFillColor(...RL_C[k]); doc.rect(x, y, w, 7, 'F'); if (w > 7){ font('bold', 8, [255, 255, 255]); doc.text(String(m.cnt[k]), x + w / 2, y + 4.9, {align: 'center'}); } x += w; });
+    y += 12; x = M;
+    ks.forEach(k => { doc.setFillColor(...RL_C[k]); doc.circle(x + 1.5, y - 1.2, 1.5, 'F'); font('normal', 8.5, PDF_INK); const t = `${EPK[k]} (${m.cnt[k]})`; doc.text(t, x + 4.5, y); x += doc.getTextWidth(t) + 11; });
+    y += 5; font('normal', 7.5, GR);
+    doc.text('Evoluindo: superou a melhor marca no último treino · Estável: 1 ou 2 treinos sem superar · Estagnado: 3 ou mais · Regredindo: os 2 últimos abaixo do melhor', M, y, {maxWidth: CW}); y += 11;
+  }
+  if (m.weeks.length > 1){
+    y = secTitle('Treinos por semana', y);
+    barChart(m.weeks, M + 7, y + 2, CW - 7, 34, v => String(Math.round(v)), p => ddmm(p.d), PDF_RED); y += 47;
+  }
+  const colW = (CW - 8) / 2, yL = y;
+  const list = (title, rows, x, color, fn, more) => { let yy = secTitle(title, yL, x); if (!rows.length){ font('normal', 9, GR); doc.text('Nada por aqui.', x, yy + 2); return yy + 8; }
+    rows.forEach(r => { doc.setFillColor(...color); doc.rect(x, yy - 1, 1, 10, 'F'); font('bold', 9.5, PDF_INK); doc.text(doc.splitTextToSize(r.name, colW - 5)[0], x + 4, yy + 2.5); font('normal', 8.5, GR); doc.text(fn(r), x + 4, yy + 7.3, {maxWidth: colW - 5}); yy += 14; }); if (more){ font('italic', 8.5, GR); doc.text(more, x + 4, yy + 1); yy += 6; } return yy; };
+  const mk = p => p.reps && p.reps.length ? ' (' + p.reps.join('/') + ')' : '';
+  const delta = r => { const b = rlBadge(r), a = epMark(r.first, r.U, r.pl).split(' · ')[0], z = epMark(r.last, r.U, r.pl).split(' · ')[0];
+    return r.first.kg === r.last.kg && r.U === 'kg' ? `${z}: de ${r.first.reps.join('/')} para ${r.last.reps.join('/')} · ${b.t}` : `de ${a} para ${z}${mk(r.last)} · ${b.t}`; };
+  doc.x0 = M; const yA = list('Maiores avanços', m.tops, M, RL_C.up, delta);
+  const yB = list('Pontos de atenção', m.att, M + colW + 8, RL_C.down, r => `${EPK[r.k]} há ${r.since} treinos · melhor: ${epMark(r.best, r.U, r.pl).split(' · ')[0]}${mk(r.best)}`, m.attN > m.att.length ? `e mais ${m.attN - m.att.length}, nas páginas de cada treino` : '');
+  y = Math.max(yA, yB);
+
+  // 3. uma seção por treino
+  const CH = 66;
+  const card = (r, y0) => {
+    const b = rlBadge(r), x = M;
+    doc.setDrawColor(...LN); doc.setLineWidth(0.3); doc.setFillColor(255, 255, 255); doc.roundedRect(x, y0, CW, CH, 3, 3, 'FD');
+    doc.setFillColor(...RL_C[r.k]); doc.rect(x, y0 + 4, 1.2, CH - 8, 'F');
+    font('bold', 12, PDF_INK); doc.text(doc.splitTextToSize(r.name, CW - 70)[0], x + 6, y0 + 9);
+    pill(r.k, x + CW - 5, y0 + 9, true);
+    font('normal', 7.5, GR); doc.text(`${r.n} ${r.n === 1 ? 'treino' : 'treinos'} registrados`, x + 6, y0 + 14);
+    const ty = wrap(rlTxt(r), x + 6, y0 + 20.5, CW - 58, 8.8, PDF_INK, 'normal', 1.35);
+    // variação em destaque, à direita do texto
+    font('x', 17, b.c); doc.text(b.t, x + CW - 6, y0 + 23, {align: 'right'}); font('normal', 7, GR); doc.text(b.s, x + CW - 6, y0 + 28, {align: 'right'});
+    const gy = Math.max(ty + 3, y0 + 33), gh = y0 + CH - 9 - gy;
+    const U = r.U, lbl = p => U === 'kg' ? (r.pl ? plShortV(p.v) : fmtKg(p.v)) : fmtKg(p.v);
+    // carga igual em todos os treinos: o que mudou foram as repetições, então o gráfico mostra a soma delas
+    const sameKg = U === 'kg' && r.pts.length > 1 && r.pts.every(p => p.kg === r.pts[0].kg) && r.pts.some(p => p.total !== r.pts[0].total);
+    font('bold', 6.5, GR); doc.text(sameKg ? 'REPETIÇÕES SOMADAS EM CADA TREINO (MESMA CARGA)' : U === 's' ? 'TEMPO (s) EM CADA TREINO' : U === 'reps' ? 'REPETIÇÕES EM CADA TREINO' : 'CARGA EM CADA TREINO' + (r.pl ? '' : ' (kg)'), x + 6, gy - 1);
+    if (gh > 10) lineChart(r.pts.map(p => ({d: p.d, v: sameKg ? p.total : p.kg})), x + 14, gy + 2, CW - 70, gh - 2, sameKg ? (p => String(p.v)) : lbl, PDF_RED, sameKg || U !== 'kg');
+    // início, melhor e último
+    const bx = x + CW - 46;
+    [['Início', r.first], ['Melhor', r.best], ['Último', r.last]].forEach(([t, p], i) => { const yy = y0 + 32 + i * ((CH - 38) / 3);
+      font('bold', 6.5, GR); doc.text(t.toUpperCase() + ' · ' + ddmm(p.d), bx, yy + 2); font('bold', 9, i === 2 ? PDF_INK : [70, 62, 62]); doc.text(epMark(p, U, r.pl).split(' · ')[0] + (U === 's' ? ' s' : U === 'reps' ? ' reps' : ''), bx, yy + 6.5);
+      if (p.reps && p.reps.length){ font('normal', 7.5, GR); doc.text(p.reps.join(' / ') + ' reps', bx + 40, yy + 6.5, {align: 'right'}); } });
+  };
+  m.secs.forEach(s => {
+    y = page(s.lab);
+    font('bold', 8.5, PDF_RED); doc.setCharSpace(1); doc.text(s.lab.toUpperCase(), M, y); doc.setCharSpace(0);
+    font('x', 20, PDF_INK); doc.text(doc.splitTextToSize(s.title, CW)[0], M, y + 8.5);
+    const up = s.rows.filter(r => r.k === 'up').length, dn = s.rows.filter(r => r.k === 'down' || r.k === 'stuck').length;
+    let line = s.n ? `Você fez este treino ${s.n} ${s.n === 1 ? 'vez' : 'vezes'} no período, o último em ${ddmm(s.last)}.` : 'Exercícios que você fez no período e que não estão na ficha atual.';
+    line += (up ? ` ${up} de ${s.rows.length} ${s.rows.length === 1 ? 'exercício bateu' : 'exercícios bateram'} a própria marca no último treino` : ' Nenhum exercício bateu a própria marca no último treino') + (dn ? `, e ${dn} ${dn === 1 ? 'pede' : 'pedem'} atenção.` : '.');
+    y = wrap(line, M, y + 16, CW, 10, PDF_INK) + 2;
+    if (s.vols.length >= 2){
+      const f = s.vols[0].v, l = s.vols[s.vols.length - 1].v, p = rlPct(f, l);
+      y = secTitle('Volume do treino (kg levantados)', y + 2);
+      font('normal', 8.5, GR); doc.text(`Do primeiro ao último treino: de ${rlVol(f)} para ${rlVol(l)} (${rlSign(p)}%). Volume = carga × repetições, somando todas as séries válidas.`, M, y + 1, {maxWidth: CW});
+      barChart(s.vols.slice(-12), M + 9, y + 6, CW - 9, 30, v => v >= 1000 ? fmtKg(Math.round(v / 100) / 10) + 'k' : String(Math.round(v)), p2 => ddmm(p2.d), PDF_RED);
+      y += 46;
+    }
+    s.rows.forEach(r => { if (y + CH > H - 10) y = page(s.lab); card(r, y); y += CH + 5; });
+  });
+
+  // 4. próximos passos
+  if (m.plan){
+    y = page('Próximos passos');
+    font('x', 20, PDF_INK); doc.text('Próximos passos', M, y + 2);
+    y = wrap(m.plan, M, y + 13, CW, 11, PDF_INK, 'normal', 1.5);
+  }
+  // número das páginas
+  const np = doc.getNumberOfPages(); for (let i = 2; i <= np; i++){ doc.setPage(i); font('normal', 7, GR); doc.text(`${i} de ${np}`, W - M, H - 6, {align: 'right'}); }
+  return doc;
+}
+async function relPDFGo(btn){
+  const c = state.evoPres, st = c && db.students.find(s => s.id === c.sid); if (!st) return;
+  const t0 = btn ? btn.textContent : ''; if (btn){ btn.disabled = true; btn.textContent = 'Gerando o relatório...'; }
+  try { const doc = await relPDF(rlModel(st)); await pdfDeliver(doc, pdfName('Relatório de evolução', st)); toast('Relatório pronto'); }
+  catch (e){ console.error(e); toast('Não consegui gerar o relatório. Verifique a internet e tente de novo.'); }
+  finally { if (btn && btn.isConnected){ btn.disabled = false; btn.textContent = t0; } }
+}
 const ED_RO_OK = new Set(['p-day', 'ex-tog', 'ap-tab', 'apoio-tog', 'ap-col', 'nx-mode', 'pdf-ficha', 'p-back', 'vid-open', 'p-edit', 'p-track', 'p-anam', 'p-open']);
 function edLock(){
   const m = document.querySelector('main.edro'); if (!m) return;
@@ -5026,7 +5260,7 @@ function evolution(st){
   const recent = ser.slice(-6).reverse();
   const nS = Math.max(...ser.map(s => s.sets.length));
   const table = `<details class="ctable"><summary>Ver tabela</summary><div class="tablewrap"><table><thead><tr><th>Data</th>${Array.from({length: nS}, (_, k) => `<th>S${k + 1}</th>`).join('')}</tr></thead><tbody>${recent.map(s => `<tr><td>${ddmm(s.d)}</td>${Array.from({length: nS}, (_, k) => { const p = s.sets[k]; return `<td>${p ? (U === 's' ? fmtKg(p.kg) + ' s' + (p.reps ? ' · ' + esc(p.reps) : '') : (ser.pl ? plShortV(p.kg) : fmtKg(p.kg)) + ' × ' + esc(p.reps || '–')) : '–'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div></details>`;
-  return `${state.mode !== 'aluno' ? `<div class="evpres"><button type="button" class="btn sm" data-act="ep-open" data-v="${st.id}">Apresentar evolução</button></div>` : ''}<section class="card evo-head">
+  return `${state.mode !== 'aluno' ? `<div class="evpres"><button type="button" class="btn sm" data-act="ep-open" data-v="${st.id}">Apresentar evolução</button><button type="button" class="btn sm ghost" data-act="ep-open" data-v="${st.id}" data-kind="rel">Relatório em PDF</button></div>` : ''}<section class="card evo-head">
       <label class="small muted" for="evo-sel">Exercício</label>
       <select id="evo-sel" class="selbox" data-change="evo">${rows.map(r => `<option value="${r.id}" ${r.id === cur.id ? 'selected' : ''}>${esc(lib(r.id).name)}</option>`).join('')}</select>
       ${ctx}
@@ -6169,7 +6403,9 @@ document.addEventListener('click', e => {
   else if (act === 'pq-imgsel'){ const s = PQS.img.sel.includes(v) ? PQS.img.sel.filter(k => k !== v) : Object.keys(PQT).filter(k => k === v || PQS.img.sel.includes(k)); if (!s.length){ toast('Deixe pelo menos uma resposta.'); } else pqImgOpen(PQS.img.id, s); }
   else if (act === 'pq-imgx'){ PQS.img = null; render(); }
   else if (act === 'pq-imgdl'){ pqImgDownload(); }
-  else if (act === 'ep-open'){ state.evoPres = {sid: v, step: 'setup', range: 'proto', sel: null, plan: '', i: 0}; render(); }
+  else if (act === 'ep-open'){ state.evoPres = {sid: v, step: 'setup', range: 'proto', sel: null, plan: '', i: 0, kind: (b && b.dataset.kind) || 'pres', days: null}; render(); }
+  else if (act === 'ep-day'){ const c = state.evoPres; if (c){ c.days = c.days || {}; c.days[v] = c.days[v] === false; render(); } }
+  else if (act === 'rel-pdf'){ relPDFGo(b); }
   else if (act === 'ep-close'){ state.evoPres = null; render(); }
   else if (act === 'ep-range'){ if (state.evoPres){ state.evoPres.range = v; state.evoPres.sel = null; render(); } }
   else if (act === 'ep-selall' || act === 'ep-selatt' || act === 'ep-selnone'){ const c = state.evoPres, st2 = c && db.students.find(x => x.id === c.sid); if (st2){ c.sel = {}; epRows(st2, epStart(st2, c.range)).forEach(r => { if (act === 'ep-selall' || (act === 'ep-selatt' && ['down', 'stuck', 'flat'].includes(r.k))) c.sel[r.id] = true; }); render(); } }

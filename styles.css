@@ -2814,3 +2814,10 @@ body.isdraft{padding-top:22px}
 .anmsgbox textarea{width:100%;resize:vertical;min-height:96px;font:inherit;line-height:1.45}
 .anamre .asmic{align-self:start;margin-top:4px}
 .anamre .anammsg{font-size:.92rem}
+/* relatório de evolução em PDF: escolha dos treinos */
+.epdays{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.epdays .chip{font-size:.86rem;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:8px 12px;border-radius:12px;text-align:left}
+.epdays .chip small{font-size:.72rem;opacity:.75;font-weight:500}
+.epdays .chip[aria-pressed=false]{opacity:.45;text-decoration:line-through}
+.eprelp{margin:-4px 0 14px;max-width:60ch}
+.epdays .chip[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--accent)}
