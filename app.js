@@ -4940,6 +4940,12 @@ function rlRow(st, id, start, k){
   const best = r.best || pts.reduce((a, b) => b.kg > a.kg || (b.kg === a.kg && (b.avg || 0) > (a.avg || 0)) ? b : a, pts[0]);
   return {id, name: lib(id).name, ser, U, pl: !!ser.pl, k: r.k, since: r.since || 0, pts, first: pts[0], last: pts[pts.length - 1], best, n: pts.length};
 }
+// exercícios de um músculo pequeno trabalhado sozinho (elevação lateral, rosca, tríceps, panturrilha, abdômen...):
+// neles a carga sobe devagar, então ficar no mesmo nível é esperado
+const RL_SLOW = new Set(['delt_med', 'delt_post', 'biceps', 'triceps', 'antebraco', 'panturrilha', 'abdomen', 'obliquos', 'abdutores', 'tibial']);
+const rlSlow = id => { const x = lib(id), p = (x && x.primary) || []; return p.length === 1 && RL_SLOW.has(p[0]); };
+// melhorou desde o início? (mais carga, ou a mesma carga com mais repetições)
+const rlBetter = r => r.n >= 2 && (r.last.kg > r.first.kg || (r.U === 'kg' && r.last.kg === r.first.kg && r.last.total > r.first.total));
 // o texto de cada exercício, falando com o aluno
 function rlTxt(r){
   const f = r.first, l = r.last, b = r.best, U = r.U, V = v => U === 'kg' ? ldV(v, r.pl) : fmtKg(v) + (U === 's' ? ' s' : ' repetições');
@@ -4948,9 +4954,14 @@ function rlTxt(r){
   let a;
   if (l.kg !== f.kg) a = `Você começou com ${set(f)} em ${ddmm(f.d)} e no último treino fez ${set(l)}.`;
   else if (U === 'kg' && l.total !== f.total) a = `Mesma carga do início, ${V(l.kg)}, com ${Math.abs(l.total - f.total)} ${Math.abs(l.total - f.total) === 1 ? 'repetição' : 'repetições'} ${l.total > f.total ? 'a mais' : 'a menos'} no total (de ${f.reps.join('/')} para ${l.reps.join('/')}).`;
-  else a = `Você está no mesmo nível do início: ${set(l)}.`;
+  else a = `Você manteve o mesmo nível do início: ${set(l)}.`;
   const bt = b && (b.kg !== l.kg || (U === 'kg' && b.total !== l.total)) ? ` O seu melhor foi ${set(b)}, em ${ddmm(b.d)}.` : '';
-  const z = r.k === 'up' ? ' No último treino você superou a sua marca.' : r.k === 'flat' ? ` Há ${r.since} ${r.since === 1 ? 'treino' : 'treinos'} sem passar do seu melhor, o que é normal de acontecer.` : r.k === 'stuck' ? ` Há ${r.since} treinos sem passar do seu melhor: vale a gente ajustar alguma coisa aqui.` : r.k === 'down' ? ' Os 2 últimos treinos ficaram abaixo do seu melhor: vamos conversar sobre o que pode ter acontecido (sono, dor, cansaço, carga).' : '';
+  const slow = rlSlow(r.id), up0 = rlBetter(r);
+  const z = r.k === 'up' ? ' No último treino você bateu a sua melhor marca. Excelente!'
+    : r.k === 'flat' ? ` ${r.since === 1 ? 'No último treino você não passou' : 'Nos últimos ' + r.since + ' treinos você não passou'} do seu melhor, e tudo bem: a evolução não acontece em linha reta.`
+    : r.k === 'stuck' ? (slow ? ` Você está mantendo esse nível há ${r.since} treinos. Em exercícios como este, que trabalham um músculo menor, a carga sobe devagar mesmo, e manter a carga com boa execução já é um bom sinal.`
+      : ` Você está mantendo esse nível há ${r.since} treinos. É normal a evolução dar uma pausa${up0 ? ' depois de subir' : ''}; vamos ver juntos se é hora de mexer na carga, nas repetições ou na técnica para destravar.`)
+    : r.k === 'down' ? ` Nos últimos treinos você ficou um pouco abaixo do seu melhor. Isso acontece (sono, cansaço, correria da semana) e não apaga o que você já conquistou: vamos conversar e ajustar o que for preciso.` : '';
   return a + bt + z;
 }
 // a variação que aparece em destaque no cartão
@@ -4995,11 +5006,12 @@ function rlModel(st){
     period: (c.range === 'all' ? 'Desde o início' : c.range === 'proto' ? (st.protocol || 'Este protocolo') : 'Últimas ' + c.range + ' semanas') + ' · ' + dueBR(d0) + ' a ' + dueBR(isoToday())};
 }
 function rlResumo(m){
-  const nm = m.st.name.split(' ')[0], R = m.rows.length, ev = m.cnt.up, ok = m.cnt.up + m.cnt.flat;
+  const nm = m.st.name.split(' ')[0], R = m.rows.length, bt = m.rows.filter(rlBetter).length;
   let t = `${nm}, no período você fez ${m.logs} ${m.logs === 1 ? 'treino' : 'treinos'}, uma média de ${String(m.perWeek).replace('.', ',')} por semana.`;
-  if (R) t += ` Dos ${R} exercícios deste relatório, ${ev} ${ev === 1 ? 'está' : 'estão'} evoluindo e ${ok} ${ok === 1 ? 'está' : 'estão'} no caminho certo (evoluindo ou estáveis).`;
+  if (R && bt) t += ` ${bt === R ? (R === 1 ? 'No exercício deste relatório' : `Em todos os ${R} exercícios deste relatório`) : `Em ${bt} dos ${R} exercícios deste relatório`} você está acima de onde começou, com mais carga ou mais repetições.`;
   if (m.tops.length) t += ` O maior avanço foi em ${m.tops[0].name.toLowerCase()}.`;
-  if (m.attN) t += ` ${m.attN === 1 ? 'Um exercício pede' : m.attN + ' exercícios pedem'} atenção (estagnados ou regredindo), e é sobre ${m.attN === 1 ? 'ele' : 'eles'} que vamos conversar.`;
+  if (m.cnt.up) t += ` E em ${m.cnt.up} ${m.cnt.up === 1 ? 'exercício' : 'exercícios'} você bateu a sua melhor marca no último treino.`;
+  if (m.attN) t += ' Em alguns exercícios a evolução deu uma pausa, o que faz parte de qualquer protocolo. Eles estão sinalizados nas próximas páginas, e é por eles que vamos começar a ajustar o treino.';
   return t;
 }
 async function relPDF(m){
@@ -5075,7 +5087,7 @@ async function relPDF(m){
     y += 12; x = M;
     ks.forEach(k => { doc.setFillColor(...RL_C[k]); doc.circle(x + 1.5, y - 1.2, 1.5, 'F'); font('normal', 8.5, PDF_INK); const t = `${EPK[k]} (${m.cnt[k]})`; doc.text(t, x + 4.5, y); x += doc.getTextWidth(t) + 11; });
     y += 5; font('normal', 7.5, GR);
-    doc.text('Evoluindo: superou a melhor marca no último treino · Estável: 1 ou 2 treinos sem superar · Estagnado: 3 ou mais · Regredindo: os 2 últimos abaixo do melhor', M, y, {maxWidth: CW}); y += 11;
+    doc.text('Evoluindo: bateu a melhor marca no último treino · Estável: 1 ou 2 treinos sem passar do melhor · Estagnado: manteve o nível por 3 treinos ou mais · Regredindo: os 2 últimos treinos um pouco abaixo do melhor', M, y, {maxWidth: CW}); y += 11;
   }
   if (m.weeks.length > 1){
     y = secTitle('Treinos por semana', y);
@@ -5088,7 +5100,7 @@ async function relPDF(m){
   const delta = r => { const b = rlBadge(r), a = epMark(r.first, r.U, r.pl).split(' · ')[0], z = epMark(r.last, r.U, r.pl).split(' · ')[0];
     return r.first.kg === r.last.kg && r.U === 'kg' ? `${z}: de ${r.first.reps.join('/')} para ${r.last.reps.join('/')} · ${b.t}` : `de ${a} para ${z}${mk(r.last)} · ${b.t}`; };
   doc.x0 = M; const yA = list('Maiores avanços', m.tops, M, RL_C.up, delta);
-  const yB = list('Pontos de atenção', m.att, M + colW + 8, RL_C.down, r => `${EPK[r.k]} há ${r.since} treinos · melhor: ${epMark(r.best, r.U, r.pl).split(' · ')[0]}${mk(r.best)}`, m.attN > m.att.length ? `e mais ${m.attN - m.att.length}, nas páginas de cada treino` : '');
+  const yB = list('Onde vamos ajustar', m.att, M + colW + 8, RL_C.stuck, r => `${r.k === 'down' ? 'Um pouco abaixo do seu melhor, que foi' : 'Mantendo o nível há ' + r.since + ' treinos · seu melhor:'} ${epMark(r.best, r.U, r.pl).split(' · ')[0]}${mk(r.best)}`, m.attN > m.att.length ? 'Os outros estão nas páginas de cada treino.' : '');
   y = Math.max(yA, yB);
 
   // 3. uma seção por treino
@@ -5119,9 +5131,10 @@ async function relPDF(m){
     y = page(s.lab);
     font('bold', 8.5, PDF_RED); doc.setCharSpace(1); doc.text(s.lab.toUpperCase(), M, y); doc.setCharSpace(0);
     font('x', 20, PDF_INK); doc.text(doc.splitTextToSize(s.title, CW)[0], M, y + 8.5);
-    const up = s.rows.filter(r => r.k === 'up').length, dn = s.rows.filter(r => r.k === 'down' || r.k === 'stuck').length;
+    const up = s.rows.filter(r => r.k === 'up').length;
     let line = s.n ? `Você fez este treino ${s.n} ${s.n === 1 ? 'vez' : 'vezes'} no período, o último em ${ddmm(s.last)}.` : 'Exercícios que você fez no período e que não estão na ficha atual.';
-    line += (up ? ` ${up} de ${s.rows.length} ${s.rows.length === 1 ? 'exercício bateu' : 'exercícios bateram'} a própria marca no último treino` : ' Nenhum exercício bateu a própria marca no último treino') + (dn ? `, e ${dn} ${dn === 1 ? 'pede' : 'pedem'} atenção.` : '.');
+    const bt = s.rows.filter(rlBetter).length;
+    line += bt ? ` ${bt === s.rows.length ? (bt === 1 ? 'No exercício deste treino' : `Em todos os ${bt} exercícios`) : `Em ${bt} de ${s.rows.length} exercícios`} você está acima de onde começou` + (up ? `, e em ${up} bateu a melhor marca no último treino.` : '.') : up ? ` Em ${up} ${up === 1 ? 'exercício' : 'exercícios'} você bateu a melhor marca no último treino.` : '';
     y = wrap(line, M, y + 16, CW, 10, PDF_INK) + 2;
     if (s.vols.length >= 2){
       const f = s.vols[0].v, l = s.vols[s.vols.length - 1].v, p = rlPct(f, l);
