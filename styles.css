@@ -31,7 +31,7 @@
     --bg:#130D0D; --surface:#1E1616; --sunk:#281E1E; --ink:#F4ECEB; --muted:#AA9C9B; --line:#382B2A;
     --band:#7A0B0B; --on-band:#FFFFFF; --accent:#F0645B; --fill:#B3161A; --on-fill:#FFFFFF; --soft:#3A1918;
     --ok:#56C892; --ok-soft:#163427;
-    --m0:#3A2D2C; --nb:#2C2221; --m1:#83403B; --m2:#E8473E; color-scheme:dark;
+    --m0:#3A2D2C; --nb:#2C2221; --m1:#83403B; --m2:#E8473E; --hair:#120C0C; --m0b:#3A2D2C; color-scheme:dark;
     --t-aq:#45C97E; --t-prep:#F2C230; --t-trab:#F0564D; --gold:#D9A93F; --c1:#E8473E; --c2:#3987e5; --c3:#c98500; --c4:#9085e9; --c5:#199e70; --c6:#d95926;
   }
 }
@@ -39,7 +39,7 @@
   --bg:#130D0D; --surface:#1E1616; --sunk:#281E1E; --ink:#F4ECEB; --muted:#AA9C9B; --line:#382B2A;
   --band:#7A0B0B; --on-band:#FFFFFF; --accent:#F0645B; --fill:#B3161A; --on-fill:#FFFFFF; --soft:#3A1918;
   --ok:#56C892; --ok-soft:#163427;
-  --m0:#3A2D2C; --nb:#2C2221; --m1:#83403B; --m2:#E8473E; color-scheme:dark;
+  --m0:#3A2D2C; --nb:#2C2221; --m1:#83403B; --m2:#E8473E; --hair:#120C0C; --m0b:#3A2D2C; color-scheme:dark;
   --t-aq:#45C97E; --t-prep:#F2C230; --t-trab:#F0564D; --gold:#D9A93F; --c1:#E8473E; --c2:#3987e5; --c3:#c98500; --c4:#9085e9; --c5:#199e70; --c6:#d95926;
 }
 *{box-sizing:border-box}
@@ -860,7 +860,7 @@ body.noscroll{overflow:hidden}
   --bg:#0B0707 !important; --surface:#171010 !important; --sunk:#211818 !important; --ink:#F7F0EF !important; --muted:#A89A99 !important; --line:rgba(255,255,255,.09) !important;
   --band:#A50000 !important; --on-band:#FFFFFF !important; --accent:#F0463C !important; --fill:#C8141B !important; --on-fill:#FFFFFF !important; --soft:rgba(240,70,60,.14) !important;
   --ok:#3FCB8A !important; --ok-soft:rgba(63,203,138,.14) !important;
-  --m0:#3A2D2C !important; --nb:#2C2221 !important; --m1:#83403B !important; --m2:#F0463C !important;
+  --m0:#3A2D2C !important; --nb:#2C2221 !important; --m1:#83403B !important; --m2:#F0463C !important;  --hair:#120C0C !important; --m0b:#3A2D2C !important;
   --t-aq:#45C97E !important; --t-prep:#F2C230 !important; --t-trab:#F0463C !important; --gold:#E2B04A !important;
   --c1:#F0463C !important; --c2:#4C9BFF !important; --c3:#F5B800 !important; --c4:#9C8CFF !important; --c5:#2FC48D !important; --c6:#FF8A3D !important;
   --glass:linear-gradient(160deg,rgba(255,255,255,.075),rgba(255,255,255,.022)); --gline:rgba(255,255,255,.085);
@@ -879,7 +879,7 @@ body.noscroll{overflow:hidden}
   --bg:#0B0707 !important; --surface:#171010 !important; --sunk:#211818 !important; --ink:#F7F0EF !important; --muted:#A89A99 !important; --line:rgba(255,255,255,.09) !important;
   --band:#A50000 !important; --on-band:#FFFFFF !important; --accent:#F0463C !important; --fill:#C8141B !important; --on-fill:#FFFFFF !important; --soft:rgba(240,70,60,.14) !important;
   --ok:#3FCB8A !important; --ok-soft:rgba(63,203,138,.14) !important;
-  --m0:#3A2D2C !important; --nb:#2C2221 !important; --m1:#83403B !important; --m2:#F0463C !important;
+  --m0:#3A2D2C !important; --nb:#2C2221 !important; --m1:#83403B !important; --m2:#F0463C !important;  --hair:#120C0C !important; --m0b:#3A2D2C !important;
   --t-aq:#45C97E !important; --t-prep:#F2C230 !important; --t-trab:#F0463C !important; --gold:#E2B04A !important;
   --c1:#F0463C !important; --c2:#4C9BFF !important; --c3:#F5B800 !important; --c4:#9C8CFF !important; --c5:#2FC48D !important; --c6:#FF8A3D !important;
   --glass:linear-gradient(160deg,rgba(255,255,255,.075),rgba(255,255,255,.022)); --gline:rgba(255,255,255,.085);
@@ -2832,3 +2832,31 @@ body.isdraft{padding-top:22px}
 .epday[aria-pressed=false]{opacity:.6}
 .epday[aria-pressed=false] .epdnm b{color:#e9dedd}
 .eprelp{margin:-4px 0 14px;max-width:60ch}
+/* mapa muscular novo (corpo masculino e feminino) */
+.bodymap.bm2{gap:10px}
+.bm2 .mu{stroke:var(--surface);stroke-width:2.2}
+.bm2 .nb{stroke:var(--surface);stroke-width:2.2}
+.bm2 .hr{fill:var(--hair);stroke:none}
+:root{--hair:#CDBFBD;--m0b:#D9CBC9}
+.bm2 .mu.l0{fill:var(--m0b)}
+.bodymap.bm2{max-width:250px}
+.bodymap.bm2.sm{max-width:210px}
+@media (min-width:560px){.mapcard.sm:has(.bm2){grid-template-columns:210px minmax(0,1fr)}.mapcard:not(.sm):has(.bm2){grid-template-columns:270px minmax(0,1fr)}}
+/* cartão do mapa muscular: título no topo, mapa com a legenda, músculos em dois grupos */
+.mapcard.mc2{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "fig" "list";align-items:start}
+.mc2 .mhead{grid-area:head}.mc2 .mhead h3{margin:2px 0 0}
+.mc2 .mfig{grid-area:fig;display:grid;justify-items:center;gap:10px}
+.mc2 .mlist{grid-area:list;display:grid;gap:14px;align-content:start}
+.mc2 .legend{justify-content:center;gap:12px}
+.mgrp{display:grid;gap:8px}
+.mglab{margin:0;font-size:.64rem;letter-spacing:.14em;text-transform:uppercase;font-weight:800;color:var(--muted)}
+.mc2 .mtag{font-size:.8rem;padding:6px 11px 6px 9px;background:color-mix(in srgb,var(--m2) 13%,var(--surface));color:var(--ink)}
+.mc2 .mtag.s{background:var(--sunk)}
+.mc2 .mtag i{width:8px;height:8px}
+.mc2 .mtag small{font-size:.72rem}
+@media (min-width:560px){
+  .mapcard.mc2{grid-template-columns:250px minmax(0,1fr);grid-template-areas:"fig head" "fig list";column-gap:22px;row-gap:12px}
+  .mapcard.mc2.sm{grid-template-columns:200px minmax(0,1fr)}
+}
+.edside .mapcard.mc2.sm, body.pm .edside .mapcard.mc2.sm{grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "fig" "list"}
+.edside .mc2 .bodymap.bm2.sm{max-width:230px}
