@@ -5064,7 +5064,7 @@ async function relPDF(m){
   font('italic', 26, [255, 255, 255]); doc.text(doc.splitTextToSize(st.name, CW), W / 2, y + 19, {align: 'center'});
   font('normal', 11, [235, 225, 225]); doc.text(m.period, W / 2, y + 30, {align: 'center'});
   if (m.secs.length && m.secs.length <= 6){ font('normal', 9, [210, 195, 195]); doc.text(m.secs.filter(s => s.k).map(s => s.lab + ': ' + s.title).join('  ·  '), W / 2, y + 39, {align: 'center', maxWidth: CW}); }
-  font('bold', 7.5, [255, 255, 255]); doc.text('Marcelo Júnior · Jau Training · CREF RJ-056749', W / 2, H - 22, {align: 'center'});
+  font('bold', 7.5, [255, 255, 255]); doc.text('Jau Training', W / 2, H - 22, {align: 'center'});
   font('normal', 7.5, [210, 195, 195]); doc.text('Gerado em ' + dueBR(isoToday()), W / 2, H - 16, {align: 'center'});
 
   // 2. resumo
