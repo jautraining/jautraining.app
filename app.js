@@ -3661,7 +3661,7 @@ function anamForm(){
   const mst = ANF.manual ? db.students.find(x => x.id === ANF.manual) : null;
   if (ANF.sent && mst) return `<section class="card anfcard anfdone"><span class="anok">${ICON_CHECK}</span><p class="eyebrow">${ANF.kind === 'fotos' ? 'Fotos salvas' : 'Anamnese salva'}</p><h2 class="serif">${esc(mst.name)}</h2><p>${ANF.kind === 'fotos' ? 'As fotos já aparecem no perfil e na aba Anamnese, junto com as outras para comparar.' : 'As respostas já aparecem no perfil, na aba Anamnese e no painel de apoio.'}</p><button class="btn block" type="button" data-act="anf-close">Voltar</button></section>`;
   if (ANF.sent) return `<section class="card anfcard anfdone"><span class="anok">${ICON_CHECK}</span><p class="eyebrow">${ANF.kind === 'fotos' ? 'Fotos enviadas' : 'Anamnese enviada'}</p><h2 class="serif">Tudo certo!</h2>
-    <p>${ANF.kind === 'fotos' ? 'O seu personal já recebeu as fotos e vai usar na sua avaliação.' : 'O Marcelo já recebeu as suas respostas e vai usar para montar o seu treino.'}</p><button class="btn block" type="button" data-act="anf-close">Voltar ao app</button></section>`;
+    <p>${ANF.kind === 'fotos' ? 'O seu personal já recebeu as fotos e vai usar na sua avaliação.' : 'O seu personal já recebeu as suas respostas e vai usar para montar o seu treino.'}</p><button class="btn block" type="button" data-act="anf-close">Voltar ao app</button></section>`;
   const pct = Math.round(100 * (ANF.step + 1) / steps.length);
   const intro = mst && ANF.kind === 'fotos' ? (ANF.step === 0 ? `<div class="anintro"><p><b>Adicionando fotos de ${esc(mst.name)}.</b> Escolha pelo menos uma foto e a data em que foram tiradas.</p></div>` : '') : mst ? (ANF.step === 0 ? `<div class="anintro"><p><b>${ANF.edit ? 'Corrigindo' : 'Preenchendo'} a anamnese de ${esc(mst.name)}.</b> Nenhuma pergunta é obrigatória aqui. O aluno não recebe nada.</p>${ANF.edit ? '' : `<details class="anpaste" ${ANF.pasteMsg ? 'open' : ''}><summary>Importar do Google Forms (PDF ou planilha)</summary><div class="anpdf"><label class="btn sm">Escolher o PDF da resposta<input type="file" id="anf-pdf" accept="application/pdf,.pdf" hidden></label><span class="small muted">O PDF com a resposta do aluno, baixado do Forms.</span></div><p class="small muted">Ou, pela planilha: na planilha de respostas do Forms, selecione a linha do aluno (de preferência junto com a linha de títulos), copie e cole aqui. Confira tudo na revisão antes de salvar.</p><textarea id="anf-paste" rows="3" placeholder="Cole aqui a linha copiada da planilha"></textarea><button type="button" class="btn sm" data-act="anf-paste">Preencher com o que colei</button>${ANF.pasteMsg ? `<p class="small">${esc(ANF.pasteMsg)}</p>` : ''}</details>`}</div>` : '') : ANF.step === 0 && ANF.kind === 'anamnese' ? `<div class="anintro"><p><b>Vamos dar o primeiro passo para esse novo movimento!</b> Saber da sua rotina e das suas particularidades me ajuda a montar o treino certo para você. Responda de forma bem completa e específica.</p><p class="small muted">Supervisionado por Marcelo Júnior · CREF RJ-056749. As respostas ficam guardadas só para o seu personal.</p></div>` : '';
   const body = s.review ? anfReview() : (s.photos ? (s.q ? s.q.map(anfField).join('') : '') + anfPhotos() : s.q.filter(anfVisible).map(anfField).join(''));
@@ -5064,7 +5064,7 @@ async function relPDF(m){
   font('italic', 26, [255, 255, 255]); doc.text(doc.splitTextToSize(st.name, CW), W / 2, y + 19, {align: 'center'});
   font('normal', 11, [235, 225, 225]); doc.text(m.period, W / 2, y + 30, {align: 'center'});
   if (m.secs.length && m.secs.length <= 6){ font('normal', 9, [210, 195, 195]); doc.text(m.secs.filter(s => s.k).map(s => s.lab + ': ' + s.title).join('  ·  '), W / 2, y + 39, {align: 'center', maxWidth: CW}); }
-  font('bold', 7.5, [255, 255, 255]); doc.text('Marcelo Júnior · Jau Training · CREF RJ-056749', W / 2, H - 22, {align: 'center'});
+  font('bold', 7.5, [255, 255, 255]); doc.text('Jau Training', W / 2, H - 22, {align: 'center'});
   font('normal', 7.5, [210, 195, 195]); doc.text('Gerado em ' + dueBR(isoToday()), W / 2, H - 16, {align: 'center'});
 
   // 2. resumo
@@ -5785,7 +5785,7 @@ function studentView(){
       <div class="dhr">${trainOpen() ? wclockHTML() : ''}${d.ex.length ? `<span class="prog" id="prog">${progText(d)}</span>` : ''}</div>
     </header>
     ${newProtoMsg(st, state.day)}${body}${guide()}
-    <p class="foot">Protocolo de treino fiscalizado e supervisionado pelo profissional Marcelo Júnior, CREF RJ-056749</p>
+    <p class="foot">Supervisionado por Marcelo Júnior · CREF RJ-056749</p>
   </main>${state.sumOpen && d.ex.length ? `<div class="sumov" role="dialog" aria-modal="true" aria-label="Resumo do treino"><div class="sumov-in"><div class="sumov-top"><span class="small muted">Mostre ao professor ou tire uma foto</span><button type="button" class="icon" data-act="sum-close">Fechar</button></div>${summaryCard(st, d, df)}</div></div>` : ''}${onboardHTML(st)}`;
 }
 function progText(d){
