@@ -1899,13 +1899,27 @@ function figure(shapes, lv, cap){
   const h = half(shapes, lv);
   return `<figure><svg viewBox="18 0 84 256" role="img" aria-label="Corpo, vista de ${cap.toLowerCase()}">${HEAD}<g>${h}</g><g transform="translate(120 0) scale(-1 1)">${h}</g></svg><figcaption>${cap}</figcaption></figure>`;
 }
-function bodyMap(lv, sm){ return `<div class="bodymap ${sm ? 'sm' : ''}">${figure(FRONT, lv, 'Frente')}${figure(BACK, lv, 'Costas')}</div>`; }
+// mapa novo (bodymap.js): corpo masculino ou feminino, conforme o cadastro do aluno; sem o arquivo, usa o desenho antigo
+const BODY_NM = {'delt_ant delt_med delt_post': 'Deltoides', 'gluteos abdutores': 'Glúteos'};
+function figure2(v, lv, cap){
+  // cada forma pode ter vários traços; cada traço vira um <path> (alguns começam com movimento relativo)
+  const p = v.s.map(([k, ds]) => { const c = k === 'hr' ? 'hr' : !k ? 'nb' : 'mu l' + Math.max(...k.split(' ').map(m => lv[m] || 0));
+    const tt = k && k !== 'hr' ? `<title>${BODY_NM[k] || MNAME[k] || ''}</title>` : '';
+    return ds.map(d => `<path class="${c}" d="${d}">${tt}</path>`).join(''); }).join('');
+  return `<figure><svg viewBox="${v.vb}" role="img" aria-label="Corpo, vista de ${cap.toLowerCase()}">${p}</svg><figcaption>${cap}</figcaption></figure>`;
+}
+const bodySexOf = s => s && s.sex === 'f' ? 'f' : 'm';
+function bodyMap(lv, sm, sex){
+  const B = window.JAU_BODY && window.JAU_BODY[sex === 'f' ? 'f' : 'm'];
+  if (B) return `<div class="bodymap bm2 ${sm ? 'sm' : ''}">${figure2(B.front, lv, 'Frente')}${figure2(B.back, lv, 'Costas')}</div>`;
+  return `<div class="bodymap ${sm ? 'sm' : ''}">${figure(FRONT, lv, 'Frente')}${figure(BACK, lv, 'Costas')}</div>`;
+}
 function legend(){ return '<div class="legend"><span><i></i>Principal</span><span><i class="s"></i>Auxiliar</span><span><i class="z"></i>Não treinado</span></div>'; }
 function muscleCard(day, title, sm){
   const {levels, prim, sec} = dayMuscles(day);
   const p = Object.entries(prim).filter(([k]) => levels[k] === 2).sort((a, b) => b[1] - a[1]);
   const s = Object.keys(sec).filter(k => levels[k] === 1);
-  return `<section class="card mapcard ${sm ? 'sm' : ''}">${bodyMap(levels, sm)}
+  return `<section class="card mapcard ${sm ? 'sm' : ''}">${bodyMap(levels, sm, bodySexOf(stu0()))}
     <div class="mlist"><div><p class="eyebrow">Mapa muscular</p><h3>${esc(title)}</h3></div>
       <div class="mtags">${p.map(([k, n]) => `<span class="mtag"><i></i>${MNAME[k]}${n ? ` <small>${n} ${n === 1 ? 'série' : 'séries'}</small>` : ''}</span>`).join('')}${s.map(k => `<span class="mtag s"><i></i>${MNAME[k]}</span>`).join('')}</div>
       ${legend()}</div></section>`;
@@ -5965,7 +5979,7 @@ function editView(){
     <div class="form">
       <label>Nome<input id="f-name" data-sf="name" value="${esc(s.name)}"></label>
       <div class="duerow"><label>Vencimento do plano <span class="hint">${s.planDue ? (planState(s) === 'vencido' ? 'Vencido. O aluno vê o aviso "Seu plano venceu".' : planState(s) === 'hoje' ? 'Vence hoje. O aluno vê o aviso.' : 'Em dia.') : 'Opcional.'}</span><input id="f-due" type="date" data-sf="planDue" data-rerender="1" value="${esc(s.planDue || '')}"></label><button type="button" class="icon" data-act="due-plus">${renLbl(s)}</button></div>
-      <div class="grid2al"><label>Plano<select id="f-plan" data-sf="plan"><option value="">Não definido</option>${PLANS.map(([k, l]) => `<option value="${k}" ${s.plan === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label>Anamnese<select id="f-anam" data-sf="anam"><option value="" ${anamOk(s) ? '' : 'selected'}>Pendente</option><option value="ok" ${anamOk(s) ? 'selected' : ''}>Respondida</option></select></label></div>
+      <div class="grid2al"><label>Plano<select id="f-plan" data-sf="plan"><option value="">Não definido</option>${PLANS.map(([k, l]) => `<option value="${k}" ${s.plan === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label>Sexo <span class="hint">Define o corpo do mapa muscular.</span><select id="f-sex" data-sexo="1"><option value="" ${s.sex ? '' : 'selected'}>Não informado</option><option value="f" ${s.sex === 'f' ? 'selected' : ''}>Feminino</option><option value="m" ${s.sex === 'm' ? 'selected' : ''}>Masculino</option></select></label><label>Anamnese<select id="f-anam" data-sf="anam"><option value="" ${anamOk(s) ? '' : 'selected'}>Pendente</option><option value="ok" ${anamOk(s) ? 'selected' : ''}>Respondida</option></select></label></div>
       ${fbEditHTML(s)}
       <label>E-mail de acesso <span class="hint">O aluno cria a conta no app com este e-mail e a ficha aparece pra ele. ${s.userId ? 'Situação: app ativo.' : s.email ? 'Situação: ainda não criou a conta.' : ''}</span><input id="f-email" type="email" inputmode="email" data-sf="email" value="${esc(s.email || '')}" placeholder="aluno@email.com"></label>
       <label class="nofalta"><input type="checkbox" data-nofalta="1" ${s.noFaltaMail ? 'checked' : ''}> Não enviar o e-mail de falta para este aluno</label>
@@ -6675,6 +6689,7 @@ document.addEventListener('input', e => {
   if (t.dataset.impday && state.imp){ state.imp.data.dias[t.dataset.impday].titulo = t.value; return; }
   if (t.dataset.setwa){ const n = t.value.replace(/\D/g, ''); db.settings = db.settings || {}; db.settings.wa = n ? (n.length <= 11 ? '55' + n : n) : ''; save(); return; }
   if (t.dataset.nx){ const r = stu0(); if (!r.next) return; if (t.dataset.nx === 'start'){ if (!t.value) return; if (t.value <= localISO()){ toast('Escolha uma data a partir de amanhã. Para trocar hoje, use Ativar agora.'); t.value = r.next.start; return; } r.next.start = t.value; } else r.next.name = t.value; save(); return; }
+  if (t.dataset.sexo){ const s0 = stu0(); if (s0){ if (t.value === 'f' || t.value === 'm') s0.sex = t.value; else delete s0.sex; save(); render(); } return; }
   if (t.dataset.sf){ stu()[t.dataset.sf] = t.dataset.sf === 'email' ? t.value.trim().toLowerCase() : t.value; save(); return; }
   if (t.dataset.dt){ stu().days[state.editDay].title = t.value; save(); return; }
   if (t.dataset.cd){ const d0 = stu().days[state.editDay]; if (d0.cardio && d0.cardio[+t.dataset.i]){ d0.cardio[+t.dataset.i][t.dataset.cd] = t.value; save(); if (t.dataset.cd === 'fmt') render(); } return; }
