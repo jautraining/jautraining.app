@@ -1901,10 +1901,12 @@ function figure(shapes, lv, cap){
 }
 // mapa novo (bodymap.js): corpo masculino ou feminino, conforme o cadastro do aluno; sem o arquivo, usa o desenho antigo
 const BODY_NM = {'delt_ant delt_med delt_post': 'Deltoides', 'gluteos abdutores': 'Glúteos'};
+// deltoide por vista: na frente acende pelo anterior e medial; nas costas, pelo posterior e medial
+const BODY_VIEW = {Frente: {'delt_ant delt_med delt_post': 'delt_ant delt_med'}, Costas: {'delt_ant delt_med delt_post': 'delt_post delt_med'}};
 function figure2(v, lv, cap){
   // cada forma pode ter vários traços; cada traço vira um <path> (alguns começam com movimento relativo)
-  const p = v.s.map(([k, ds]) => { const c = k === 'hr' ? 'hr' : !k ? 'nb' : 'mu l' + Math.max(...k.split(' ').map(m => lv[m] || 0));
-    const tt = k && k !== 'hr' ? `<title>${BODY_NM[k] || MNAME[k] || ''}</title>` : '';
+  const p = v.s.map(([k0, ds]) => { const k = (BODY_VIEW[cap] && BODY_VIEW[cap][k0]) || k0, c = k === 'hr' ? 'hr' : !k ? 'nb' : 'mu l' + Math.max(...k.split(' ').map(m => lv[m] || 0));
+    const tt = k && k !== 'hr' ? `<title>${BODY_NM[k0] || MNAME[k] || ''}</title>` : '';
     return ds.map(d => `<path class="${c}" d="${d}">${tt}</path>`).join(''); }).join('');
   return `<figure><svg viewBox="${v.vb}" role="img" aria-label="Corpo, vista de ${cap.toLowerCase()}">${p}</svg><figcaption>${cap}</figcaption></figure>`;
 }
@@ -1919,10 +1921,12 @@ function muscleCard(day, title, sm){
   const {levels, prim, sec} = dayMuscles(day);
   const p = Object.entries(prim).filter(([k]) => levels[k] === 2).sort((a, b) => b[1] - a[1]);
   const s = Object.keys(sec).filter(k => levels[k] === 1);
-  return `<section class="card mapcard ${sm ? 'sm' : ''}">${bodyMap(levels, sm, bodySexOf(stu0()))}
-    <div class="mlist"><div><p class="eyebrow">Mapa muscular</p><h3>${esc(title)}</h3></div>
-      <div class="mtags">${p.map(([k, n]) => `<span class="mtag"><i></i>${MNAME[k]}${n ? ` <small>${n} ${n === 1 ? 'série' : 'séries'}</small>` : ''}</span>`).join('')}${s.map(k => `<span class="mtag s"><i></i>${MNAME[k]}</span>`).join('')}</div>
-      ${legend()}</div></section>`;
+  // título no topo; mapa e legenda juntos; músculos em dois grupos com nome
+  const grp = (lab, items) => items.length ? `<div class="mgrp"><p class="mglab">${lab}</p><div class="mtags">${items.join('')}</div></div>` : '';
+  return `<section class="card mapcard mc2 ${sm ? 'sm' : ''}">
+    <div class="mhead"><p class="eyebrow">Mapa muscular</p><h3>${esc(title)}</h3></div>
+    <div class="mfig">${bodyMap(levels, sm, bodySexOf(stu0()))}${legend()}</div>
+    <div class="mlist">${grp('Principais', p.map(([k, n]) => `<span class="mtag"><i></i>${MNAME[k]}${n ? ` <small>${n} ${n === 1 ? 'série' : 'séries'}</small>` : ''}</span>`))}${grp('Auxiliares', s.map(k => `<span class="mtag s"><i></i>${MNAME[k]}</span>`))}${p.length || s.length ? '' : '<p class="small muted">Os exercícios deste treino ainda não têm músculos definidos.</p>'}</div></section>`;
 }
 
 /* ---------- alternativas, recordes, conquistas, alertas ---------- */

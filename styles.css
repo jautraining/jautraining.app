@@ -2842,3 +2842,21 @@ body.isdraft{padding-top:22px}
 .bodymap.bm2{max-width:250px}
 .bodymap.bm2.sm{max-width:210px}
 @media (min-width:560px){.mapcard.sm:has(.bm2){grid-template-columns:210px minmax(0,1fr)}.mapcard:not(.sm):has(.bm2){grid-template-columns:270px minmax(0,1fr)}}
+/* cartão do mapa muscular: título no topo, mapa com a legenda, músculos em dois grupos */
+.mapcard.mc2{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "fig" "list";align-items:start}
+.mc2 .mhead{grid-area:head}.mc2 .mhead h3{margin:2px 0 0}
+.mc2 .mfig{grid-area:fig;display:grid;justify-items:center;gap:10px}
+.mc2 .mlist{grid-area:list;display:grid;gap:14px;align-content:start}
+.mc2 .legend{justify-content:center;gap:12px}
+.mgrp{display:grid;gap:8px}
+.mglab{margin:0;font-size:.64rem;letter-spacing:.14em;text-transform:uppercase;font-weight:800;color:var(--muted)}
+.mc2 .mtag{font-size:.8rem;padding:6px 11px 6px 9px;background:color-mix(in srgb,var(--m2) 13%,var(--surface));color:var(--ink)}
+.mc2 .mtag.s{background:var(--sunk)}
+.mc2 .mtag i{width:8px;height:8px}
+.mc2 .mtag small{font-size:.72rem}
+@media (min-width:560px){
+  .mapcard.mc2{grid-template-columns:250px minmax(0,1fr);grid-template-areas:"fig head" "fig list";column-gap:22px;row-gap:12px}
+  .mapcard.mc2.sm{grid-template-columns:200px minmax(0,1fr)}
+}
+.edside .mapcard.mc2.sm, body.pm .edside .mapcard.mc2.sm{grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "fig" "list"}
+.edside .mc2 .bodymap.bm2.sm{max-width:230px}
